@@ -2,6 +2,7 @@ import { Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { HeaderComponent } from './header.component';
 import { CartEntryBarComponent } from './cart-entry-bar.component';
+import { CartEntryBarStore } from './cart-entry-bar.store';
 
 @Component({
   selector: 'tal-customer-shell',
@@ -12,11 +13,17 @@ import { CartEntryBarComponent } from './cart-entry-bar.component';
         Skip to main content
       </a>
       <tal-header />
-      <main id="main-content" class="mx-auto w-full max-w-6xl flex-1 px-3 py-6 pb-16 sm:px-6 sm:py-9 lg:px-9">
+      <main
+        id="main-content"
+        class="mx-auto w-full max-w-6xl flex-1 px-3 py-6 sm:px-6 sm:py-9 lg:px-9"
+        [attr.data-cart-entry]="bar.visible() ? 'shown' : null"
+      >
         <router-outlet />
       </main>
       <tal-cart-entry-bar />
     </div>
   `,
 })
-export class CustomerShellComponent {}
+export class CustomerShellComponent {
+  protected readonly bar = inject(CartEntryBarStore);
+}

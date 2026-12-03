@@ -64,6 +64,10 @@
 
 :root {
   --tal-touch-target: 42px;
+  /* Floating cart entry: the shell reserves exactly the space the entry occupies (design D5). */
+  --tal-cart-entry-size: 3rem;
+  --tal-cart-entry-offset: 1rem;
+  --tal-cart-entry-space: calc(var(--tal-cart-entry-size) + 2 * var(--tal-cart-entry-offset) + env(safe-area-inset-bottom));
   --tal-focus-ring: 0 0 0 3px rgb(142 27 58 / 30%);
   --tal-status-delivered-bg: #e2eee6;
   --tal-status-preparing-bg: #f8ecd2;
@@ -356,6 +360,19 @@ tal-spinner {
     border: 1px solid #e7bcc6;
     background: var(--color-action-tint);
   }
+}
+
+.tal-cart-entry {
+  position: fixed;
+  z-index: 40;
+  inset-block-end: calc(var(--tal-cart-entry-offset) + env(safe-area-inset-bottom));
+  inset-inline-end: var(--tal-cart-entry-offset);
+  block-size: var(--tal-cart-entry-size);
+  min-inline-size: var(--tal-cart-entry-size);
+}
+
+main[data-cart-entry='shown'] {
+  padding-block-end: var(--tal-cart-entry-space);
 }
 
 .tal-dialog-backdrop {

@@ -10,7 +10,7 @@ import { CartEntryBarStore } from './cart-entry-bar.store';
     @if (bar.visible()) {
     <a
       routerLink="/cart"
-      class="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] end-[max(1rem,env(safe-area-inset-right))] z-40 inline-flex min-h-12 min-w-12 items-center justify-center rounded-full bg-action px-5 shadow-tal-lg no-underline transition-colors hover:bg-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action focus-visible:ring-offset-2"
+      class="tal-cart-entry inline-flex items-center justify-center rounded-full bg-action px-5 shadow-tal-lg no-underline transition-colors hover:bg-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action focus-visible:ring-offset-2"
       aria-label="View cart{{ cart.totalItemCount() > 0 ? ', ' + cart.totalItemCount() + ' item' + (cart.totalItemCount() === 1 ? '' : 's') : '' }}"
     >
       @if (cart.totalItemCount() > 0) {
