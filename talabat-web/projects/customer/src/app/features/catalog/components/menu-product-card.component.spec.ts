@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MenuProductDto } from '@talabat/api-customer';
 
@@ -62,5 +65,54 @@ describe('MenuProductCardComponent', () => {
     button.click();
 
     expect(emitted).toHaveLength(0);
+  });
+
+  it('menu product card renders the product image, or the placeholder when imageUrl is null', () => {
+    const host = fixture.nativeElement as HTMLElement;
+
+    // null imageUrl: sand placeholder, no icon, no <img>.
+    const placeholder = host.querySelector('[data-image-placeholder]');
+    expect(host.querySelector('img')).toBeNull();
+    expect(placeholder).toBeTruthy();
+    expect(placeholder?.classList.contains('bg-sand')).toBe(true);
+    expect(host.querySelector('svg')).toBeNull();
+
+    // An imageUrl from the API: rendered as-is and decorative (the name is the heading).
+    const imageUrl = 'https://api.example.test/images/products/burger.webp';
+    fixture.componentRef.setInput('product', { ...product, imageUrl });
+    fixture.detectChanges();
+
+    const image = host.querySelector('img') as HTMLImageElement;
+    expect(image).toBeTruthy();
+    expect(image.getAttribute('src')).toBe(imageUrl);
+    expect(image.getAttribute('alt')).toBe('');
+    expect(host.querySelector('[data-image-placeholder]')).toBeNull();
+    expect(host.querySelector('h3')?.textContent?.trim()).toBe(product.name);
+  });
+
+  it('menu product card add-to-cart action is a 42px target and never covered by the cart entry bar', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    const action = host.querySelector('[data-add-to-cart] button') as HTMLButtonElement;
+    expect(action).toBeTruthy();
+    expect(action.textContent).toContain('Add to cart');
+    expect(action.classList.contains('tal-button--size-lg')).toBe(true);
+
+    // The size comes from tokens: lg (3.125rem = 50px) is above the 42px customer touch target.
+    const css = readFileSync(join(process.cwd(), 'projects/customer/src/styles.css'), 'utf8').replace(/s+/g, ' ');
+    const ruleBody = (selector: string): string => {
+      const start = css.indexOf(`${selector} {`);
+      expect(start, `no "${selector}" rule in styles.css`).toBeGreaterThanOrEqual(0);
+      return css.slice(start, css.indexOf('}', start));
+    };
+    expect(css).toContain('--tal-touch-target: 42px;');
+    expect(ruleBody('.tal-button')).toContain('min-height: var(--tal-touch-target);');
+    expect(ruleBody('.tal-button--size-lg')).toContain('min-height: 3.125rem;');
+
+    // The action stays in normal flow, so the shell's reserved bottom space (test 21) keeps it
+    // clear of the fixed cart entry bar: nothing in the card is fixed or sticky.
+    for (const element of Array.from(host.querySelectorAll<HTMLElement>('*'))) {
+      expect(element.classList.contains('fixed')).toBe(false);
+      expect(element.classList.contains('sticky')).toBe(false);
+    }
   });
 });

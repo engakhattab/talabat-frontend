@@ -16,6 +16,34 @@ describe('RestaurantCardComponent', () => {
     }).compileComponents();
   });
 
+  it('restaurant card renders the restaurant image with an empty alt and the name as the heading', () => {
+    const imageUrl = 'https://api.example.test/images/restaurants/koshary.webp';
+    const fixture = TestBed.createComponent(RestaurantCardComponent);
+    fixture.componentRef.setInput('restaurant', { ...restaurant, imageUrl });
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const image = host.querySelector('img') as HTMLImageElement;
+    expect(image).toBeTruthy();
+    // The API owns the URL: the card renders it byte for byte, never building one.
+    expect(image.getAttribute('src')).toBe(imageUrl);
+    expect(image.getAttribute('alt')).toBe('');
+    expect(host.querySelector('h2')?.textContent?.trim()).toBe(restaurant.name);
+  });
+
+  it('restaurant card renders the sand placeholder without an icon when imageUrl is null', () => {
+    const fixture = TestBed.createComponent(RestaurantCardComponent);
+    fixture.componentRef.setInput('restaurant', restaurant);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const placeholder = host.querySelector('[data-image-placeholder]');
+    expect(host.querySelector('img')).toBeNull();
+    expect(placeholder).toBeTruthy();
+    expect(placeholder?.classList.contains('bg-sand')).toBe(true);
+    expect(host.querySelector('svg')).toBeNull();
+  });
+
   it('uses an accessible fallback when the restaurant has no image', () => {
     const fixture = TestBed.createComponent(RestaurantCardComponent);
     fixture.componentRef.setInput('restaurant', restaurant);
