@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Proposed — awaiting owner acceptance** |
+| **Status** | **Accepted — 2026-12-03** |
 | **Milestone / Phase** | M1 Order Lifecycle Spine → Phase 3 (Customer order tracking, frontend + two backend prerequisites) |
 | **Roadmap** | Backend repo `ROADMAP.md` (`engakhattab/Talabat_API`), row 3. The Phase 3 row amendment, the plan table and Phase 9b are written there by `/to-tickets`, not by this document's PR. |
 | **Builds on** | Backend `specs/011-order-lifecycle/design.md` (accepted): D1 (`Order` is an immutable purchase record), D7 (cancellation matrix, `409 ConcurrencyConflict`), D9 (derived *Customer Order Status*), D13 (*Reason Codes*), D14 (`advance-order`) |
@@ -510,7 +510,7 @@ Phase 9b, and the note that Phases 5/7/9 build on `talabat-web/DESIGN.md`.
 
 ## 8. Phase 3 completion gate
 
-- [ ] Owner accepts this document (status → *Accepted*).
+- [x] Owner accepts this document (status → *Accepted*).
 - [ ] B1 and B2 merged into backend `main`; Customer contract committed and parity-tested.
 - [ ] T1–T8 merged into `feature/phase-3-customer-tracking`, each with its walkthrough.
 - [ ] §4 tests written first and green; gate checks 70–75 pass, with screenshots of every *Customer Order Status* and the
