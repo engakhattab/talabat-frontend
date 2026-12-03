@@ -32,6 +32,7 @@ export function createOidcRuntimeConfig(
       authority: config.identityAuthority,
       client_id: config.clientId,
       redirect_uri: `${origin}${SIGNIN_CALLBACK_PATH}`,
+      silent_redirect_uri: `${origin}${SIGNIN_CALLBACK_PATH}`,
       post_logout_redirect_uri: `${origin}${SIGNOUT_CALLBACK_PATH}`,
       response_type: 'code',
       scope: config.scopes,

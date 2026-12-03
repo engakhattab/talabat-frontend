@@ -5,4 +5,6 @@ export * from './lib/auth.store';
 export * from './lib/oidc-adapter';
 export * from './lib/oidc-config';
 export * from './lib/provide-auth';
+export * from './lib/provide-auth-session-restore';
 export * from './lib/return-url';
+export * from './lib/silent-sign-in-frame';
