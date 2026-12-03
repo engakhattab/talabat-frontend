@@ -1,4 +1,4 @@
-import { Component, booleanAttribute, input, output } from '@angular/core';
+import { Component, booleanAttribute, computed, input, output, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { MenuProductDto } from '@talabat/api-customer';
 import { ButtonComponent } from '@talabat/shared-ui';
@@ -24,23 +24,22 @@ export interface CartEntryRequest {
             }
           </p>
         </div>
-        <div
-          class="flex h-20 w-20 flex-shrink-0 items-center justify-center rounded-tal-md bg-action-tint"
-          role="img"
-          [attr.aria-label]="product().name + ' image placeholder'"
-        >
-          <svg aria-hidden="true" class="h-8 w-8 text-muted-ink" fill="none" viewBox="0 0 24 24">
-            <path
-              d="m4 16 4-5 3 3 3-4 6 6M5 20h14a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1v14a1 1 0 0 0 1 1Z"
-              stroke="currentColor"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="1.5"
+        <div class="h-20 w-20 flex-shrink-0 overflow-hidden rounded-tal-md bg-sand">
+          @if (hasUsableImage()) {
+            <img
+              alt=""
+              [src]="product().imageUrl"
+              class="h-full w-full object-cover"
+              decoding="async"
+              loading="lazy"
+              (error)="onImageError()"
             />
-          </svg>
+          } @else {
+            <div aria-hidden="true" class="h-full w-full bg-sand" data-image-placeholder></div>
+          }
         </div>
       </div>
-      <div class="mt-4">
+      <div class="mt-4" data-add-to-cart>
         @if (product().isAvailable) {
           <tal-button
             class="tal-button--fluid"
@@ -71,6 +70,16 @@ export class MenuProductCardComponent {
   readonly justAdded = input(false, { transform: booleanAttribute });
 
   readonly cartEntry = output<CartEntryRequest>();
+
+  private readonly imageFailed = signal(false);
+
+  protected readonly hasUsableImage = computed(
+    () => this.product().imageUrl !== null && !this.imageFailed(),
+  );
+
+  protected onImageError(): void {
+    this.imageFailed.set(true);
+  }
 
   protected onAddToCart(): void {
     this.cartEntry.emit({
