@@ -247,8 +247,8 @@ poll.
 - **`OrderNoLongerCancellable` and `ConcurrencyConflict`** (both 409; the second is the RowVersion race with accept,
   backend D7): refetch, and the new status decides — still `Placed` → the customer may retry; accepted → the "already
   accepted" message. Any other error: generic message inside the dialog, dialog stays open.
-- `AppErrorCode` gains `OrderNotFound`, `OrderNoLongerCancellable` and `ConcurrencyConflict` (the `errorCode` values
-  the backend already emits).
+- `AppErrorCode` gains `OrderNoLongerCancellable` and `ConcurrencyConflict` in T7, and `OrderNotFound` in T6 (the
+  `errorCode` values the backend already emits).
 
 Rejected: cancel on the list; a generic "Are you sure?"; a new code for "Prefer not to say"; pausing polling while the
 dialog is open.
@@ -380,7 +380,8 @@ Order details (`order-details.page.spec.ts`):
 46. `details polls every orderStatusPollMs and stops at a terminal status`
 47. `details pauses while the tab is hidden and stops on destroy`
 48. `failed details poll keeps the order and backs off 10, 20, 40, 60s; success resets to 10s`
-49. `OrderNotFound renders not-found and stops polling`
+49. `OrderNotFound renders not-found and stops polling`; `problem details errorCode OrderNotFound maps to AppErrorCode`
+    (`problem-details.interceptor.spec.ts`)
 50. `aria-live announces a status change, not the first load nor an unchanged poll`
 51. `no hard-coded "Order confirmed" chip remains` (retires the chip assertion in `order-confirmation.page.spec.ts` per D16)
 
@@ -399,7 +400,7 @@ Config (`provide-app-config.spec.ts`):
 60. `ConcurrencyConflict refetches; still Placed allows retry, accepted shows already accepted`
 61. `a poll that moves the order out of Placed while the dialog is open disables confirm with the already accepted message`
 62. `any other error keeps the dialog open with a generic message`
-63. `problem details errorCode OrderNoLongerCancellable, ConcurrencyConflict and OrderNotFound map to AppErrorCode`
+63. `problem details errorCode OrderNoLongerCancellable and ConcurrencyConflict map to AppErrorCode`
     (`problem-details.interceptor.spec.ts`)
 
 ### T8 — Cart and checkout polish (Vitest)
