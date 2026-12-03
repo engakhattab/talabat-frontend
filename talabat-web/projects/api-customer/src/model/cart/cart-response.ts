@@ -15,6 +15,7 @@ export interface CartResponse {
     id: number | null;
     customerId: number;
     restaurantId: number | null;
+    restaurantName: string | null;
     status: string;
     items: Array<CartLineItemDto>;
     total: MoneyDto;

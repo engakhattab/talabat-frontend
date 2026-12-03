@@ -7,8 +7,11 @@
  * https://openapi-generator.tech
  * Do not edit the class manually.
  */
+import { CancelOrderRequestReasonCode } from './cancel-order-request-reason-code';
 import { MoneyDto } from '../shared/money-dto';
+import { OrderDetailResponseCancelledBy } from './order-detail-response-cancelled-by';
 import { OrderLineItemDto } from './order-line-item-dto';
+import { CustomerOrderStatus } from './customer-order-status';
 import { OrderDeliveryAddressDto } from './order-delivery-address-dto';
 
 
@@ -16,9 +19,16 @@ export interface OrderDetailResponse {
     id: number;
     customerId: number;
     restaurantId: number;
+    restaurantName: string;
     deliveryAddress: OrderDeliveryAddressDto;
     items: Array<OrderLineItemDto>;
     total: MoneyDto;
     placedAt: string;
+    status: CustomerOrderStatus;
+    deliveryAgentAssigned: boolean;
+    cancelledBy: OrderDetailResponseCancelledBy | null;
+    reasonCode: CancelOrderRequestReasonCode | null;
 }
+
+
 

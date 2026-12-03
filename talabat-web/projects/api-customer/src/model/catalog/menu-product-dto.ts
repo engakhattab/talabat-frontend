@@ -14,6 +14,7 @@ export interface MenuProductDto {
     id: number;
     name: string;
     description: string;
+    imageUrl: string | null;
     price: MoneyDto;
     isAvailable: boolean;
 }

@@ -28,6 +28,15 @@ const requiredSettings = {
   npmName: '@talabat/api-customer',
 };
 
+export function selfReferencingAlias(source) {
+  for (const match of source.matchAll(/export\s+type\s+(\w+)\s*=\s*(\w+)\s*;/g)) {
+    if (match[1] === match[2]) {
+      return match[1];
+    }
+  }
+  return null;
+}
+
 function kebabCase(value) {
   return value
     .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
@@ -200,7 +209,7 @@ function runStructuralChecks() {
     catalog: 4,
     checkout: 4,
     customer: 2,
-    orders: 5,
+    orders: 10,
     shared: 4,
   };
   const actualDomainCounts = Object.fromEntries(
@@ -288,6 +297,8 @@ function runStructuralChecks() {
     .filter((file) => extname(file) === '.ts');
   for (const file of typescriptFiles) {
     assertRelativeImportsResolve(file);
+    const alias = selfReferencingAlias(readFileSync(file, 'utf8'));
+    assert.equal(alias, null, `${relative(workspaceRoot, file)} aliases ${alias} to itself`);
   }
 
   const index = readFileSync(join(sourceRoot, 'index.ts'), 'utf8');
