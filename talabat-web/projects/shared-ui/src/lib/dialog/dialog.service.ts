@@ -7,6 +7,8 @@ export interface TalDialogConfig<D> {
   readonly ariaLabel: string;
   readonly data?: D;
   readonly maxWidth?: string;
+  /** CDK autofocus target: `first-heading` (default) or a CSS selector inside the dialog. */
+  readonly autoFocus?: string;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -18,7 +20,7 @@ export class DialogService {
     return this.dialog.open<R, D, C>(component, {
       ariaLabel: config.ariaLabel,
       ariaModal: true,
-      autoFocus: 'first-heading',
+      autoFocus: config.autoFocus ?? 'first-heading',
       backdropClass: 'tal-dialog-backdrop',
       closeOnNavigation: true,
       disableClose: false,
@@ -34,7 +36,7 @@ export class DialogService {
     return this.dialog.open<R, D, C>(component, {
       ariaLabel: config.ariaLabel,
       ariaModal: true,
-      autoFocus: 'first-heading',
+      autoFocus: config.autoFocus ?? 'first-heading',
       backdropClass: 'tal-dialog-backdrop',
       closeOnNavigation: true,
       disableClose: false,
