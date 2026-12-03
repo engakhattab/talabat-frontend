@@ -34,12 +34,12 @@ interface AddressFormModel {
           type="text"
           autocomplete="street-address"
           class="tal-input w-full"
-          [class.border-clay-ink]="form.street().invalid()"
+          [class.border-clay-ink]="showError(form.street)"
           [formField]="form.street"
-          [attr.aria-invalid]="form.street().invalid() ? 'true' : null"
-          [attr.aria-describedby]="form.street().invalid() ? 'address-street-error' : undefined"
+          [attr.aria-invalid]="showError(form.street) ? 'true' : null"
+          [attr.aria-describedby]="showError(form.street) ? 'address-street-error' : undefined"
         />
-        @if (form.street().invalid()) {
+        @if (showError(form.street)) {
           <p id="address-street-error" class="mt-1 text-sm text-clay-ink" role="alert">
             {{ form.street().errors()[0]?.message }}
           </p>
@@ -54,14 +54,14 @@ interface AddressFormModel {
           id="address-buildingNumber"
           type="text"
           class="tal-input w-full"
-          [class.border-clay-ink]="form.buildingNumber().invalid()"
+          [class.border-clay-ink]="showError(form.buildingNumber)"
           [formField]="form.buildingNumber"
-          [attr.aria-invalid]="form.buildingNumber().invalid() ? 'true' : null"
+          [attr.aria-invalid]="showError(form.buildingNumber) ? 'true' : null"
           [attr.aria-describedby]="
-            form.buildingNumber().invalid() ? 'address-buildingNumber-error' : undefined
+            showError(form.buildingNumber) ? 'address-buildingNumber-error' : undefined
           "
         />
-        @if (form.buildingNumber().invalid()) {
+        @if (showError(form.buildingNumber)) {
           <p
             id="address-buildingNumber-error"
             class="mt-1 text-sm text-clay-ink"
@@ -93,12 +93,12 @@ interface AddressFormModel {
           type="text"
           autocomplete="address-level2"
           class="tal-input w-full"
-          [class.border-clay-ink]="form.city().invalid()"
+          [class.border-clay-ink]="showError(form.city)"
           [formField]="form.city"
-          [attr.aria-invalid]="form.city().invalid() ? 'true' : null"
-          [attr.aria-describedby]="form.city().invalid() ? 'address-city-error' : undefined"
+          [attr.aria-invalid]="showError(form.city) ? 'true' : null"
+          [attr.aria-describedby]="showError(form.city) ? 'address-city-error' : undefined"
         />
-        @if (form.city().invalid()) {
+        @if (showError(form.city)) {
           <p id="address-city-error" class="mt-1 text-sm text-clay-ink" role="alert">
             {{ form.city().errors()[0]?.message }}
           </p>
@@ -173,6 +173,11 @@ export class AddressFormModalComponent {
       );
     },
   );
+
+  /** A field shows its error only after the customer touched it or pressed Save (spec D10). */
+  protected showError(field: FieldTree<string>): boolean {
+    return field().touched() && field().invalid();
+  }
 
   protected toggleDefault(): void {
     this.model.update((current) => ({ ...current, makeDefault: !current.makeDefault }));

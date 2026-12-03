@@ -232,6 +232,49 @@ describe('CartPage', () => {
 
     expect(harness.store.loadCart).toHaveBeenCalled();
   });
+
+  describe('cart and checkout polish (T8)', () => {
+    it('cart shows the restaurant name from the cart response', () => {
+      harness.setCart(populatedCart);
+      createPage();
+
+      expect(fixture.nativeElement.textContent).toContain('Koshary Corner');
+    });
+
+    it('item count reads "1 item" and "2 items"', () => {
+      harness.setCart(populatedCart);
+      createPage();
+      expect(fixture.nativeElement.textContent).toContain('2 items');
+
+      harness.setCart({
+        ...populatedCart,
+        items: [
+          {
+            productId: 101,
+            productName: 'Super Chicken Burger',
+            unitPrice: { amount: 150, currency: 'EGP' },
+            quantity: 1,
+            lineTotal: { amount: 150, currency: 'EGP' },
+          },
+        ],
+      });
+      fixture.detectChanges();
+
+      const text = fixture.nativeElement.textContent as string;
+      expect(text).toContain('1 item');
+      expect(text).not.toContain('1 items');
+    });
+
+    it('every money value uses the Money pipe in one format', () => {
+      harness.setCart(populatedCart);
+      createPage();
+
+      const text = fixture.nativeElement.textContent as string;
+      expect(text).toContain('EGP 150.00');
+      expect(text).toContain('EGP 300.00');
+      expect(text).not.toMatch(/EGP(?! \d)/);
+    });
+  });
 });
 
 function createStoreHarness() {

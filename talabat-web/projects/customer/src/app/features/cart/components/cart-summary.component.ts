@@ -17,14 +17,9 @@ import { CartStore } from '../cart.store';
           {{ store.total() | talMoney }}
         </p>
       </div>
-      @if (currency()) {
-        <p class="mt-1 text-xs text-muted-ink">All prices in {{ currency() }}</p>
-      }
     </section>
   `,
 })
 export class CartSummaryComponent {
   protected readonly store = inject(CartStore);
-
-  protected readonly currency = () => this.store.total()?.currency ?? null;
 }

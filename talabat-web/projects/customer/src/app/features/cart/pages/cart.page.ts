@@ -2,6 +2,7 @@ import { Component, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom, take } from 'rxjs';
 import { CartLineItemDto } from '@talabat/api-customer';
+import { CountPipe } from '@talabat/shared-util';
 import {
   ButtonComponent,
   DialogService,
@@ -20,6 +21,7 @@ import { ClearCartDialogComponent } from '../components/clear-cart-dialog.compon
   imports: [
     ButtonComponent,
     CartItemRowComponent,
+    CountPipe,
     CartSummaryComponent,
     EmptyStateComponent,
     ErrorStateComponent,
@@ -70,6 +72,12 @@ import { ClearCartDialogComponent } from '../components/clear-cart-dialog.compon
           />
         </div>
       } @else if (store.status() === 'loaded' && !store.isEmpty()) {
+        <p class="mt-1 text-sm leading-5 text-muted-ink">
+          @if (store.cart()?.restaurantName; as restaurantName) {
+            <span class="font-semibold text-ink">{{ restaurantName }}</span> &middot;
+          }
+          {{ store.totalItemCount() | talCount: 'item' }}
+        </p>
         <ul class="mt-6 list-none space-y-3 p-0" role="list">
           @for (item of store.items(); track item.productId) {
             <li>
