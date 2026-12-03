@@ -203,4 +203,18 @@ describe('problemDetailsInterceptor', () => {
       isNetworkError: false,
     } satisfies AppError);
   });
+  it('problem details errorCode OrderNotFound maps to AppErrorCode', async () => {
+    const body = { title: 'Order not found', detail: 'Order was not found.', errorCode: 'OrderNotFound' };
+    const response = firstValueFrom(http.get('/test'));
+
+    httpTesting.expectOne('/test').flush(body, { status: 404, statusText: 'Not Found' });
+
+    await expect(response).rejects.toEqual({
+      status: 404,
+      code: AppErrorCode.OrderNotFound,
+      title: 'Order not found',
+      detail: 'Order was not found.',
+      isNetworkError: false,
+    } satisfies AppError);
+  });
 });
