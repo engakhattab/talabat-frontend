@@ -217,4 +217,16 @@ describe('problemDetailsInterceptor', () => {
       isNetworkError: false,
     } satisfies AppError);
   });
+  it.each(['OrderNoLongerCancellable', 'ConcurrencyConflict'] as const)(
+    'problem details errorCode OrderNoLongerCancellable and ConcurrencyConflict map to AppErrorCode (%s)',
+    async (errorCode) => {
+      const body = { title: 'Conflict', detail: 'The order changed.', errorCode };
+      const response = firstValueFrom(http.get('/test'));
+
+      httpTesting.expectOne('/test').flush(body, { status: 409, statusText: 'Conflict' });
+
+      await expect(response).rejects.toMatchObject({ status: 409, code: errorCode });
+      expect(Object.values(AppErrorCode)).toContain(errorCode);
+    },
+  );
 });

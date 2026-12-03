@@ -1,3 +1,4 @@
+import { Dialog } from '@angular/cdk/dialog';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
@@ -26,7 +27,7 @@ describe('OrderDetailsPage', () => {
 
   let fixture: ComponentFixture<OrderDetailsPage>;
   let component: OrderDetailsPage;
-  let api: { getOrderDetails: ReturnType<typeof vi.fn> };
+  let api: { getOrderDetails: ReturnType<typeof vi.fn>; cancelOrder: ReturnType<typeof vi.fn> };
 
   const money = (amount: number) => ({ amount, currency: 'EGP' });
 
@@ -54,7 +55,7 @@ describe('OrderDetailsPage', () => {
   };
 
   beforeEach(async () => {
-    api = { getOrderDetails: vi.fn() };
+    api = { getOrderDetails: vi.fn(), cancelOrder: vi.fn() };
 
     await TestBed.configureTestingModule({
       imports: [OrderDetailsPage],
@@ -610,4 +611,258 @@ describe('OrderDetailsPage', () => {
     });
   });
 
+  describe('customer cancel (T7)', () => {
+    const accepted = "The restaurant already accepted your order — it can't be cancelled now";
+
+    const withStatus = (
+      status: CustomerOrderStatus,
+      extra: Partial<OrderDetailResponse> = {},
+    ): OrderDetailResponse => ({ ...order, status, ...extra });
+
+    const cancelledByCustomer = withStatus(CustomerOrderStatus.Cancelled, {
+      cancelledBy: CancellationActor.Customer,
+      reasonCode: null,
+    });
+
+    const cancelResponse = {
+      orderId: 1042,
+      status: CustomerOrderStatus.Cancelled,
+      reasonCode: null,
+      cancelledAt: '2026-08-06T14:35:00Z',
+    };
+
+    const conflict = (code: AppErrorCode): AppError => ({
+      status: 409,
+      code,
+      title: 'Conflict',
+      isNetworkError: false,
+    });
+
+    const settle = async (): Promise<void> => {
+      for (let i = 0; i < 4; i += 1) await Promise.resolve();
+      fixture.detectChanges();
+      TestBed.tick();
+    };
+
+    const render = async (response: OrderDetailResponse): Promise<HTMLElement> => {
+      api.getOrderDetails.mockReturnValue(of(response));
+      fixture = createFixture('1042');
+      await settle();
+      return fixture.nativeElement as HTMLElement;
+    };
+
+    const cancelButton = (): HTMLButtonElement | null =>
+      fixture.nativeElement.querySelector('[data-testid="cancel-order"] button') as HTMLButtonElement | null;
+
+    const dialog = (): HTMLElement | null =>
+      document.querySelector<HTMLElement>('[data-testid="cancel-order-dialog"]');
+
+    const inDialog = <T extends Element>(selector: string): T => {
+      const found = dialog()?.querySelector<T>(selector) ?? null;
+      if (found === null) throw new Error(`missing ${selector} in the cancel dialog`);
+      return found;
+    };
+
+    const confirmButton = (): HTMLButtonElement =>
+      inDialog<HTMLButtonElement>('[data-testid="cancel-confirm"] button');
+    const keepButton = (): HTMLButtonElement => inDialog<HTMLButtonElement>('[data-testid="cancel-keep"]');
+    const reasonRadio = (value: string): HTMLInputElement =>
+      inDialog<HTMLInputElement>(`input[type="radio"][value="${value}"]`);
+
+    const openDialog = async (): Promise<void> => {
+      const button = cancelButton();
+      if (button === null) throw new Error('missing Cancel order button');
+      button.click();
+      await settle();
+    };
+
+    const chooseReason = async (value: string): Promise<void> => {
+      reasonRadio(value).click();
+      await settle();
+    };
+
+    const typeNote = async (text: string): Promise<void> => {
+      const note = inDialog<HTMLTextAreaElement>('textarea');
+      note.value = text;
+      note.dispatchEvent(new Event('input', { bubbles: true }));
+      await settle();
+    };
+
+    const confirm = async (): Promise<void> => {
+      confirmButton().click();
+      await settle();
+    };
+
+    afterEach(() => {
+      TestBed.inject(Dialog).closeAll();
+      vi.useRealTimers();
+    });
+
+    it.each(Object.values(CustomerOrderStatus))(
+      'Cancel order button shows only while status is Placed (%s)',
+      async (status) => {
+        await render(withStatus(status));
+
+        if (status === CustomerOrderStatus.Placed) {
+          expect(cancelButton()?.textContent).toContain('Cancel order');
+        } else {
+          expect(cancelButton()).toBeNull();
+        }
+      },
+    );
+
+    it('dialog opens with Prefer not to say selected, Keep order focused and no validation message', async () => {
+      await render(withStatus(CustomerOrderStatus.Placed));
+      await openDialog();
+
+      expect(dialog()).not.toBeNull();
+      expect(dialog()?.textContent).toContain('You can cancel until the restaurant accepts your order.');
+      expect(reasonRadio('none').checked).toBe(true);
+      expect(reasonRadio(FulfillmentReasonCode.ChangedMind).checked).toBe(false);
+      expect(reasonRadio(FulfillmentReasonCode.OrderedByMistake)).not.toBeNull();
+      expect(reasonRadio(FulfillmentReasonCode.Other)).not.toBeNull();
+      expect(document.activeElement).toBe(keepButton());
+      expect(dialog()?.querySelector('[role="alert"]')).toBeNull();
+      expect(confirmButton().disabled).toBe(false);
+    });
+
+    it('Prefer not to say sends reasonCode null', async () => {
+      await render(withStatus(CustomerOrderStatus.Placed));
+      api.cancelOrder.mockReturnValue(new Subject());
+      await openDialog();
+      await confirm();
+
+      expect(api.cancelOrder).toHaveBeenCalledWith({
+        orderId: 1042,
+        cancelOrderBody: { reasonCode: null, note: null },
+      });
+    });
+
+    it('Other requires a note, counts to 500 and blocks submit above 500', async () => {
+      await render(withStatus(CustomerOrderStatus.Placed));
+      api.cancelOrder.mockReturnValue(new Subject());
+      await openDialog();
+      await chooseReason(FulfillmentReasonCode.Other);
+
+      expect(dialog()?.textContent).toContain('0/500');
+      expect(dialog()?.querySelector('[role="alert"]')).toBeNull();
+
+      await confirm();
+      expect(api.cancelOrder).not.toHaveBeenCalled();
+      expect(dialog()?.querySelector('[role="alert"]')?.textContent).toContain('Tell us why');
+
+      await typeNote('x'.repeat(501));
+      expect(dialog()?.textContent).toContain('501/500');
+      await confirm();
+      expect(api.cancelOrder).not.toHaveBeenCalled();
+
+      await typeNote('x'.repeat(500));
+      expect(dialog()?.textContent).toContain('500/500');
+      await confirm();
+      expect(api.cancelOrder).toHaveBeenCalledWith({
+        orderId: 1042,
+        cancelOrderBody: { reasonCode: FulfillmentReasonCode.Other, note: 'x'.repeat(500) },
+      });
+    });
+
+    it('confirm is disabled with a spinner while submitting (no double submit)', async () => {
+      await render(withStatus(CustomerOrderStatus.Placed));
+      api.cancelOrder.mockReturnValue(new Subject());
+      await openDialog();
+      await chooseReason(FulfillmentReasonCode.ChangedMind);
+      await confirm();
+
+      expect(confirmButton().disabled).toBe(true);
+      expect(confirmButton().getAttribute('aria-busy')).toBe('true');
+      confirmButton().click();
+      await settle();
+      expect(api.cancelOrder).toHaveBeenCalledTimes(1);
+      expect(api.cancelOrder).toHaveBeenCalledWith({
+        orderId: 1042,
+        cancelOrderBody: { reasonCode: FulfillmentReasonCode.ChangedMind, note: null },
+      });
+    });
+
+    it('success closes the dialog, refetches and shows the Cancelled card', async () => {
+      const root = await render(withStatus(CustomerOrderStatus.Placed));
+      api.cancelOrder.mockReturnValue(of(cancelResponse));
+      api.getOrderDetails.mockReturnValue(of(cancelledByCustomer));
+      await openDialog();
+      await confirm();
+      await settle();
+
+      expect(dialog()).toBeNull();
+      expect(api.getOrderDetails).toHaveBeenCalledTimes(2);
+      expect(root.querySelector('[data-testid="order-stopped-card"]')?.textContent).toContain(
+        'You cancelled this order',
+      );
+      expect(cancelButton()).toBeNull();
+    });
+
+    it('OrderNoLongerCancellable refetches and shows already accepted when the order left Placed', async () => {
+      await render(withStatus(CustomerOrderStatus.Placed));
+      api.cancelOrder.mockReturnValue(throwError(() => conflict(AppErrorCode.OrderNoLongerCancellable)));
+      api.getOrderDetails.mockReturnValue(of(withStatus(CustomerOrderStatus.Accepted)));
+      await openDialog();
+      await confirm();
+      await settle();
+
+      expect(api.getOrderDetails).toHaveBeenCalledTimes(2);
+      expect(dialog()?.textContent).toContain(accepted);
+      expect(confirmButton().disabled).toBe(true);
+    });
+
+    it('ConcurrencyConflict refetches; still Placed allows retry, accepted shows already accepted', async () => {
+      await render(withStatus(CustomerOrderStatus.Placed));
+      api.cancelOrder.mockReturnValue(throwError(() => conflict(AppErrorCode.ConcurrencyConflict)));
+      await openDialog();
+      await confirm();
+      await settle();
+
+      expect(api.getOrderDetails).toHaveBeenCalledTimes(2);
+      expect(dialog()).not.toBeNull();
+      expect(dialog()?.textContent).not.toContain(accepted);
+      expect(confirmButton().disabled).toBe(false);
+
+      api.getOrderDetails.mockReturnValue(of(withStatus(CustomerOrderStatus.Accepted)));
+      await confirm();
+      await settle();
+
+      expect(api.cancelOrder).toHaveBeenCalledTimes(2);
+      expect(api.getOrderDetails).toHaveBeenCalledTimes(3);
+      expect(dialog()?.textContent).toContain(accepted);
+      expect(confirmButton().disabled).toBe(true);
+    });
+
+    it('a poll that moves the order out of Placed while the dialog is open disables confirm with the already accepted message', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+      await render(withStatus(CustomerOrderStatus.Placed));
+      await openDialog();
+      expect(confirmButton().disabled).toBe(false);
+
+      api.getOrderDetails.mockReturnValue(of(withStatus(CustomerOrderStatus.Accepted)));
+      await vi.advanceTimersByTimeAsync(10000);
+      await settle();
+
+      expect(api.getOrderDetails).toHaveBeenCalledTimes(2);
+      expect(dialog()?.textContent).toContain(accepted);
+      expect(confirmButton().disabled).toBe(true);
+    });
+
+    it('any other error keeps the dialog open with a generic message', async () => {
+      await render(withStatus(CustomerOrderStatus.Placed));
+      const offline: AppError = { status: 0, code: AppErrorCode.Unknown, title: 'Offline', isNetworkError: true };
+      api.cancelOrder.mockReturnValue(throwError(() => offline));
+      await openDialog();
+      await confirm();
+      await settle();
+
+      expect(dialog()).not.toBeNull();
+      expect(dialog()?.querySelector('[role="alert"]')?.textContent).toContain(
+        "We couldn't cancel your order. Please try again.",
+      );
+      expect(confirmButton().disabled).toBe(false);
+      expect(api.getOrderDetails).toHaveBeenCalledTimes(1);
+    });
+  });
 });
