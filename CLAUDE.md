@@ -6,7 +6,7 @@ Angular 22 SPAs for a Talabat-style food-delivery platform. Only the **Customer*
   The Angular CLI workspace lives in `talabat-web/` (run npm/ng commands there).
 - Backend (system of record for every rule and contract): `D:\link-dev\talabat` →
   `github.com/engakhattab/Talabat_API` (`main`). Its `CLAUDE.md` and `PROJECT_STATUS_REPORT.md` describe the APIs.
-- Governing rules: `.specify/memory/constitution.md` (v1.1.0). It wins over tutorials or general Angular habits;
+- Governing rules: `.specify/memory/constitution.md` (v2.0.0). It wins over tutorials or general Angular habits;
   report conflicts to the user instead of working around them.
 
 ## Workspace (`talabat-web/angular.json`)
@@ -41,11 +41,15 @@ Customer app layout: `projects/customer/src/app/{core,layout,ui,features/<featur
   the single "no profile" signal.
 - **UI**: Tailwind v4 `@theme` tokens + Angular CDK only; logical CSS properties only (`ps/pe/ms/me`); responsive at
   320/768/1280px and 200% zoom; touch targets ≥ 42px (customer) / 56px (delivery). Design source:
-  `fooddash-DESIGN.md` (`genesis-DESIGN.md` is parked).
+  `talabat-web/DESIGN.md` only (direction A, "Cairo evening market"; written by ticket T3; see `docs/adr/0001-replace-fooddash-with-direction-a.md`).
 - **Naming**: `*.page.ts`, `*.component.ts`, `*.store.ts`, `*.guard.ts`, `*.interceptor.ts`, `*.pipe.ts`; one public
   symbol per file; barrels only at library roots. Strict TS — no `any`, no non-null assertions on API data.
-- **Git**: clean baseline before each phase; contract/client regeneration in its own commit, separate from features;
+- **Git**: follows `ROADMAP.md` working rule 5: integration branch `feature/phase-<n>-<slug>` off `master`, one branch
+  and PR per ticket into it, one final PR into `master` after the phase gate; **merge commits on every PR, never squash**.
+  Clean baseline before each ticket; contract/client regeneration in its own commit, separate from features;
   Conventional Commits; never weaken or delete tests to pass a gate.
+- **Learning walkthroughs**: every change ships a learning walkthrough; the rule, file name and format are in
+  `docs/learning/README.md` (constitution Quality Gate 6).
 - **Git attribution (strict, permanent):** Never add Claude, Anthropic, or AI attribution as git commit author or via
   `Co-authored-by` trailer. All commits must strictly use the local git config user and email with zero AI
   co-authorship metadata.
@@ -99,16 +103,12 @@ npm run e2e:preflight
 - `RestaurantSummaryDto.isActive` actually means "open now".
 - Order confirmation copy "Order confirmed" / "Cash on Delivery" has no backend counterpart (no order status, no payment model).
 
-## Current status and next work (2026-10-13)
+## Current status and next work
 
-- `master` @ `a252e0c`. Customer app phases 1–10 are committed; Phase 11 release hardening (`specs/005-release-hardening`)
-  is committed but tasks T036 (manual address acceptance), T038 (runbook finalization) and T039 (ordered release gate)
-  are open.
-- Re-verified on this machine (2026-10-13): 352/352 unit tests, `api:verify`, production build + bundle audit, and a
-  live sign-in → cart → checkout → orders journey against the local backend all pass. Playwright E2E not yet run.
-- The Delivery app is no longer blocked on the backend: applicant status/profile, agent status, Admin approval, and
-  pickup data now exist. Plan: `docs/talabat-delivery-frontend-roadmap.md` (start with its Phase 1, app-neutral
-  `core-*`; note the constitution's Scope Guard still lists `delivery` as deferred — confirm with the user).
+Current position: see [`ROADMAP.md`](https://github.com/engakhattab/Talabat_API/blob/main/ROADMAP.md) in the backend repository (`D:\link-dev\talabat\ROADMAP.md`) (kept up to date there only). This file carries no phase number.
+
+- The Delivery app plan is `docs/talabat-delivery-frontend-roadmap.md`; the constitution's Scope Guard still lists
+  `delivery` as deferred, so confirm with the user before starting it.
 - Admin and Restaurant Owner apps are out of scope per the constitution's Scope Guard.
 
 ## Agent skills
