@@ -4,6 +4,7 @@ import { Router, provideRouter, withComponentInputBinding } from '@angular/route
 import { RouterTestingHarness } from '@angular/router/testing';
 import { signal } from '@angular/core';
 import { AuthStore } from '@talabat/core-auth';
+import { APP_CONFIG } from '@talabat/core-config';
 import { CatalogApiService } from '@talabat/api-customer';
 import { of } from 'rxjs';
 
@@ -70,6 +71,17 @@ describe('Routing and Navigation Architecture', () => {
       providers: [
         provideRouter(routes, withComponentInputBinding()),
         { provide: CatalogApiService, useValue: mockCatalogApi },
+        {
+          provide: APP_CONFIG,
+          useValue: {
+            identityAuthority: 'https://identity.example.test',
+            customerApiBaseUrl: 'https://api.example.test',
+            clientId: 'customer-spa',
+            scopes: 'openid profile',
+            orderStatusPollMs: 10000,
+            orderListPollMs: 20000,
+          },
+        },
         { provide: ProfileStore, useValue: mockProfileStore },
         { provide: AuthStore, useValue: mockAuthStore },
         { provide: CartStore, useValue: mockCartStore },

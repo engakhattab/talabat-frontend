@@ -11,6 +11,7 @@ export const AppErrorCode = {
   RestaurantClosed: 'RestaurantClosed',
   RestaurantInactive: 'RestaurantInactive',
   InvalidQuantity: 'InvalidQuantity',
+  OrderNotFound: 'OrderNotFound',
   Unknown: 'Unknown',
 } as const;
 export type AppErrorCode = (typeof AppErrorCode)[keyof typeof AppErrorCode];

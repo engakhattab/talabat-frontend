@@ -319,6 +319,70 @@ tal-spinner {
     color: var(--color-muted-ink);
   }
 
+  /* Order status stepper (spec D14): vertical, so the rail sits on the inline-start side and
+     follows the writing direction without a flip. */
+  .tal-stepper__step {
+    position: relative;
+    display: flex;
+    gap: 0.75rem;
+    color: var(--color-muted-ink);
+  }
+
+  .tal-stepper__step:not(:last-child)::before {
+    content: '';
+    position: absolute;
+    inset-block: 1.75rem 0;
+    inset-inline-start: calc(0.875rem - 1px);
+    border-inline-start: 2px solid var(--color-line);
+  }
+
+  .tal-stepper__step[data-state='done']:not(:last-child)::before {
+    border-inline-start-color: var(--color-open);
+  }
+
+  .tal-stepper__marker {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border: 2px solid var(--color-line);
+    border-radius: 9999px;
+    background: #fff;
+    font-size: 0.75rem;
+    font-weight: 700;
+  }
+
+  .tal-stepper__step[data-state='done'],
+  .tal-stepper__step[data-state='current'] {
+    color: var(--color-ink);
+  }
+
+  .tal-stepper__step[data-state='done'] .tal-stepper__marker {
+    border-color: var(--color-open);
+    background: var(--color-open);
+    color: #fff;
+  }
+
+  .tal-stepper__step[data-state='current'] .tal-stepper__marker {
+    border-color: var(--color-action);
+    box-shadow: inset 0 0 0 4px var(--color-action-tint);
+  }
+
+  .tal-stepper__step[data-state='failed'] {
+    color: var(--color-clay-ink);
+  }
+
+  .tal-stepper__step[data-state='failed'] .tal-stepper__marker {
+    border-color: var(--color-clay-ink);
+    background: var(--tal-status-cancelled-bg);
+  }
+
+  /* RTL-ready rule (DESIGN.md §6): directional icons mirror in right-to-left documents. */
+  :dir(rtl) .tal-icon-directional {
+    transform: scaleX(-1);
+  }
+
   .tal-spinner {
     display: inline-flex;
     align-items: center;

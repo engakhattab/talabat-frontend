@@ -289,8 +289,12 @@ describe('OrdersPage', () => {
       document.dispatchEvent(new Event('visibilitychange'));
     };
 
+    // A poll calls resource.reload(); the loader starts during change detection, so settle
+    // once more after it to render the outcome.
     const advance = async (ms: number): Promise<void> => {
       await vi.advanceTimersByTimeAsync(ms);
+      fixture.detectChanges();
+      await vi.advanceTimersByTimeAsync(0);
       fixture.detectChanges();
     };
 
