@@ -184,13 +184,29 @@ own).
 
 ### D12 — Session restored on public pages after a refresh (T4)
 
-A refresh or deep link on a public page (restaurants, menu) shows a signed-in customer as signed in, without forcing a
-redirect to Identity. Tokens stay in memory only; the mechanism (initialising the auth store at app start rather than
-only in `authGuard`) is settled at T4's `/tdd` seam review. A customer with no Identity session stays a guest with no
-error shown.
+Goal: a refresh or deep link on a public page (restaurants, menu) shows a signed-in customer as signed in, without
+forcing a redirect to Identity. A customer with no Identity session stays a guest with no error shown.
 
-Rejected: persisting tokens to storage (constitution: tokens in memory only); restoring only when the customer clicks
-"Sign in" (the reported bug).
+With tokens in memory only, a restore without a redirect needs a **silent sign-in** (hidden iframe, `prompt=none`).
+That depends on the Identity session cookie being sent in a third-party context, and `http://localhost:4200` and
+`https://localhost:7237` are **cross-site** (different scheme), so the browser may block it (risk R1, §9).
+
+- **T4 starts with a spike** (a throwaway `/prototype` on a `prototype/silent-restore` branch) that proves silent
+  restore works in Chrome with the current settings (scheme, ports, cookie `SameSite`, Identity's iframe/CSP headers).
+  The spike changes no backend setting.
+- **If the spike passes**, T4 initialises the auth store at app start (not only in `authGuard`) and restores silently;
+  the seams are settled at T4's `/tdd` review.
+- **If the spike fails, T4 stops and asks the owner** to choose one of:
+  - **(a)** one silent **top-level** redirect to Identity (`prompt=none`) when the app opens, returning to the same URL;
+    first-party cookie, so no third-party block; costs a visible round-trip on every app load.
+  - **(b)** refresh token in `sessionStorage`; restores without any redirect, but **requires a constitution amendment**
+    (tokens in memory only) and its own decision record (XSS exposure of a long-lived token).
+  - **(c)** accept the guest header on public pages until the customer opens a protected page (today's behaviour,
+    documented as known); T4's tests then cover only that no error is shown and the protected route restores.
+
+Rejected: persisting tokens to storage without an amendment (constitution: tokens in memory only); restoring only when
+the customer clicks "Sign in" (the reported bug); changing Identity's scheme or cookie policy inside Phase 3 (backend,
+not a Phase 3 contract change).
 
 ### D13 — Polling (no real-time)
 
@@ -344,6 +360,10 @@ No tests (docs-only); short walkthrough (sections 1 and 3).
 
 ### T4 — Session restore (Vitest)
 
+**First:** the silent-restore spike (D12) — a manual check in Chrome, result recorded in the T4 PR. Tests 24–27 are
+binding **only if the spike passes**; if it fails, the owner picks D12 (a), (b) or (c) and T4's tests are re-named for
+that option before any code.
+
 24. `public route after refresh shows the signed-in header when an Identity session exists` (shell)
 25. `public route stays a guest without error when no Identity session exists`
 26. `auth store initializes once even when a guard also initializes it` (`auth.store.spec.ts`)
@@ -486,6 +506,7 @@ Phase 9b, and the note that Phases 5/7/9 build on `talabat-web/DESIGN.md`.
 | G12 | Timeline? | Stepper without timestamps (except `placedAt` on Placed); card for Rejected/Cancelled; partial for DeliveryFailed; chip + dots on the list; "Other reason" fallback; `aria-live` on change only; `System` → "Cancelled automatically" |
 | G13 | Cancel UX? | Details only, while `Placed`; optional reason (`null` for "Prefer not to say"), `Other` needs a note ≤ 500; `OrderNoLongerCancellable` and `ConcurrencyConflict` → refetch, the new status decides |
 | G14 | Ticket cut? | **B1, B2, T1 (governance, docs only), T2 contract, T3 design system, T4–T8**, blocked-by as §5; B2 has no blocking link |
+| G15 | Silent restore across `http://localhost:4200` ↔ `https://localhost:7237`? (spec review) | **T4 starts with a spike**; on failure stop and ask: (a) top-level silent redirect, (b) refresh token in `sessionStorage` + amendment, (c) guest header until a protected page |
 
 ## 8. Phase 3 completion gate
 
@@ -495,3 +516,10 @@ Phase 9b, and the note that Phases 5/7/9 build on `talabat-web/DESIGN.md`.
 - [ ] §4 tests written first and green; gate checks 70–75 pass, with screenshots of every *Customer Order Status* and the
       RTL smoke screenshots attached to the final PR.
 - [ ] Final PR into `master` merged with a merge commit; `ROADMAP.md` marks Phase 3 complete and Phase 4 next.
+
+## 9. Risks and further notes
+
+| # | Risk | Impact | Mitigation |
+|---|---|---|---|
+| R1 | Silent sign-in (iframe, `prompt=none`) needs the Identity cookie in a third-party context; `http://localhost:4200` and `https://localhost:7237` are cross-site (scheme differs), so Chrome may block the cookie | D12 cannot restore the session without a redirect; gate check 75 cannot pass as written | T4 starts with a spike; on failure the owner picks D12 (a), (b) or (c), and gate check 75 is re-worded to the chosen behaviour |
+| R2 | Good CC0 food photos may be scarce | Weak photos undermine direction A | B1 stops and asks the owner before accepting weak photos (D6) |
