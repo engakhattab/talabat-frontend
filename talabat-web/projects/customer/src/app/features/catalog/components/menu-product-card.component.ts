@@ -12,24 +12,24 @@ export interface CartEntryRequest {
   selector: 'tal-menu-product-card',
   imports: [ButtonComponent, DecimalPipe],
   template: `
-    <article class="flex flex-col rounded-food border border-food-border bg-white p-4 shadow-food-sm">
+    <article class="flex flex-col rounded-food border border-line bg-white p-4 shadow-tal-sm">
       <div class="flex items-start justify-between gap-4">
         <div class="min-w-0 flex-1">
-          <h3 class="text-[1.125rem] leading-6 font-semibold text-food-ink">{{ product().name }}</h3>
-          <p class="mt-1 line-clamp-2 text-sm leading-5 text-food-muted">{{ product().description }}</p>
-          <p class="mt-2 text-base font-bold text-food-ink">
+          <h3 class="text-[1.125rem] leading-6 font-semibold text-ink">{{ product().name }}</h3>
+          <p class="mt-1 line-clamp-2 text-sm leading-5 text-muted-ink">{{ product().description }}</p>
+          <p class="mt-2 text-base font-bold text-ink">
             {{ product().price.amount | number:'1.2-2' }}
             @if (product().price.currency) {
-              <span class="ms-1 text-sm font-medium text-food-muted">{{ product().price.currency }}</span>
+              <span class="ms-1 text-sm font-medium text-muted-ink">{{ product().price.currency }}</span>
             }
           </p>
         </div>
         <div
-          class="flex h-20 w-20 flex-shrink-0 items-center justify-center rounded-food-md bg-food-tint"
+          class="flex h-20 w-20 flex-shrink-0 items-center justify-center rounded-tal-md bg-action-tint"
           role="img"
           [attr.aria-label]="product().name + ' image placeholder'"
         >
-          <svg aria-hidden="true" class="h-8 w-8 text-food-muted" fill="none" viewBox="0 0 24 24">
+          <svg aria-hidden="true" class="h-8 w-8 text-muted-ink" fill="none" viewBox="0 0 24 24">
             <path
               d="m4 16 4-5 3 3 3-4 6 6M5 20h14a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1v14a1 1 0 0 0 1 1Z"
               stroke="currentColor"
@@ -51,7 +51,7 @@ export interface CartEntryRequest {
             {{ busy() ? 'Adding to cart' : 'Add to cart' }}
           </tal-button>
           @if (justAdded()) {
-            <p class="mt-2 text-center text-sm font-medium text-food-success" role="status">
+            <p class="mt-2 text-center text-sm font-medium text-open" role="status">
               Added to your cart
             </p>
           }

@@ -8,10 +8,10 @@ import { ButtonComponent } from '@talabat/shared-ui';
   imports: [ButtonComponent, RouterLink],
   template: `
     <div class="mx-auto w-full max-w-2xl">
-      <h1 class="font-display text-[1.75rem] leading-[2.125rem] font-bold text-food-ink">
+      <h1 class="font-display text-[1.75rem] leading-[2.125rem] font-bold text-ink">
         Profile unavailable
       </h1>
-      <p class="mt-2 text-sm leading-6 text-food-muted">
+      <p class="mt-2 text-sm leading-6 text-muted-ink">
         We couldn't load your profile. Please try again.
       </p>
       <div class="mt-6 flex flex-col gap-3 sm:flex-row">

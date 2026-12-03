@@ -13,18 +13,18 @@ import { CheckoutSummaryComponent } from '../components/checkout-summary.compone
   imports: [AddressSelectorComponent, ButtonComponent, CheckoutSummaryComponent],
   template: `
     <div class="mx-auto w-full max-w-2xl">
-      <h1 class="font-display text-[1.75rem] leading-[2.125rem] font-bold text-food-ink">
+      <h1 class="font-display text-[1.75rem] leading-[2.125rem] font-bold text-ink">
         Checkout
       </h1>
 
       @if (store.notice(); as notice) {
         <div
-          class="mt-3 rounded-food border border-food-warning bg-food-subtle px-3 py-2"
+          class="mt-3 rounded-food border border-saffron-ink bg-sand px-3 py-2"
           role="alert"
         >
-          <p class="text-sm font-medium text-food-ink">{{ notice.title }}</p>
+          <p class="text-sm font-medium text-ink">{{ notice.title }}</p>
           @if (notice.detail) {
-            <p class="mt-0.5 text-xs text-food-muted">{{ notice.detail }}</p>
+            <p class="mt-0.5 text-xs text-muted-ink">{{ notice.detail }}</p>
           }
         </div>
       }
@@ -36,11 +36,11 @@ import { CheckoutSummaryComponent } from '../components/checkout-summary.compone
       } @else {
         <div class="mt-6">
           <section
-            class="rounded-food border border-food-border bg-white p-4 shadow-food-sm"
+            class="rounded-food border border-line bg-white p-4 shadow-tal-sm"
             aria-label="No saved delivery address"
           >
-            <h2 class="text-base font-semibold text-food-ink">Delivery address</h2>
-            <p class="mt-2 text-sm text-food-muted">
+            <h2 class="text-base font-semibold text-ink">Delivery address</h2>
+            <p class="mt-2 text-sm text-muted-ink">
               You need a saved delivery address to place an order.
             </p>
           </section>
@@ -58,7 +58,7 @@ import { CheckoutSummaryComponent } from '../components/checkout-summary.compone
       </div>
 
       <div class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p class="text-sm text-food-muted">Payment is collected when your order arrives.</p>
+        <p class="text-sm text-muted-ink">Payment is collected when your order arrives.</p>
         <tal-button
           size="lg"
           variant="primary"

@@ -9,11 +9,11 @@ import { CardComponent, StatusChipComponent } from '@talabat/shared-ui';
   template: `
     <a
       [routerLink]="['/restaurants', restaurant().id]"
-      class="block text-inherit no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-food-primary focus-visible:ring-offset-2 rounded-food-md"
+      class="block text-inherit no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action focus-visible:ring-offset-2 rounded-tal-md"
       (click)="select.emit(restaurant().id)"
     >
-      <tal-card elevated class="h-full transition-shadow hover:shadow-food-md">
-        <div card-media class="relative h-40 overflow-hidden bg-food-subtle">
+      <tal-card elevated class="h-full transition-shadow hover:shadow-tal-md">
+        <div card-media class="relative h-40 overflow-hidden bg-sand">
           @if (hasUsableImage()) {
             <img
               [alt]="restaurant().name + ' restaurant'"
@@ -24,7 +24,7 @@ import { CardComponent, StatusChipComponent } from '@talabat/shared-ui';
           } @else {
             <div
               [attr.aria-label]="restaurant().name + ' image unavailable'"
-              class="flex h-full w-full items-center justify-center bg-food-tint text-food-muted"
+              class="flex h-full w-full items-center justify-center bg-action-tint text-muted-ink"
               role="img"
             >
               <svg aria-hidden="true" class="h-12 w-12" fill="none" viewBox="0 0 24 24">
@@ -41,10 +41,10 @@ import { CardComponent, StatusChipComponent } from '@talabat/shared-ui';
         </div>
         <div class="flex items-start justify-between gap-3 p-4">
           <div class="min-w-0">
-            <h2 class="font-display text-[1.125rem] leading-6 font-semibold text-food-ink">
+            <h2 class="font-display text-[1.125rem] leading-6 font-semibold text-ink">
               {{ restaurant().name }}
             </h2>
-            <p class="mt-1 line-clamp-2 text-sm leading-5 text-food-muted">{{ restaurant().description }}</p>
+            <p class="mt-1 line-clamp-2 text-sm leading-5 text-muted-ink">{{ restaurant().description }}</p>
           </div>
           <tal-status-chip [label]="availabilityLabel()" [tone]="availabilityTone()" />
         </div>

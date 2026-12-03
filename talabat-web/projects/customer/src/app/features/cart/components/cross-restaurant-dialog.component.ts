@@ -7,10 +7,10 @@ import { ButtonComponent } from '@talabat/shared-ui';
   imports: [ButtonComponent],
   template: `
     <div class="tal-dialog-card">
-      <h2 id="cross-restaurant-dialog-title" class="font-display text-xl font-semibold text-food-ink">
+      <h2 id="cross-restaurant-dialog-title" class="font-display text-xl font-semibold text-ink">
         Clear Cart &amp; Add New Item?
       </h2>
-      <p id="cross-restaurant-dialog-desc" class="mt-3 text-sm text-food-muted">
+      <p id="cross-restaurant-dialog-desc" class="mt-3 text-sm text-muted-ink">
         Your cart already contains items from another restaurant. You can clear the current cart and
         add this item, or keep your current cart.
       </p>

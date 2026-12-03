@@ -14,13 +14,13 @@ type OrderViewState = 'loading' | 'loaded' | 'error';
   imports: [ErrorStateComponent, SpinnerComponent, StatusChipComponent, RouterLink, MoneyPipe],
   template: `
     <div class="mx-auto w-full max-w-2xl">
-      <h1 class="font-display text-[1.75rem] leading-[2.125rem] font-bold text-food-ink">
+      <h1 class="font-display text-[1.75rem] leading-[2.125rem] font-bold text-ink">
         Order Details
       </h1>
 
       @switch (viewState()) {
         @case ('loading') {
-          <div class="mt-6 grid min-h-56 place-items-center rounded-food-md bg-white shadow-food-sm">
+          <div class="mt-6 grid min-h-56 place-items-center rounded-tal-md bg-white shadow-tal-sm">
             <tal-spinner label="Loading your order" />
           </div>
         }
@@ -37,32 +37,32 @@ type OrderViewState = 'loading' | 'loaded' | 'error';
         @case ('loaded') {
           @if (order(); as order) {
             <section
-              class="mt-6 rounded-food border border-food-border bg-white p-4 shadow-food-sm"
+              class="mt-6 rounded-food border border-line bg-white p-4 shadow-tal-sm"
               aria-label="Order details"
             >
               <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 class="text-lg font-semibold text-food-ink">
+                  <h2 class="text-lg font-semibold text-ink">
                     Order <span class="font-mono text-base font-semibold">#{{ order.id }}</span>
                   </h2>
-                  <p class="mt-0.5 text-sm text-food-muted">
+                  <p class="mt-0.5 text-sm text-muted-ink">
                     Placed {{ placedAt() }}
                   </p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                   <tal-status-chip label="Order confirmed" tone="success" />
-                  <span class="rounded-food bg-food-tint px-2 py-1 text-xs font-medium text-food-primary">
+                  <span class="rounded-food bg-action-tint px-2 py-1 text-xs font-medium text-action">
                     Cash on Delivery
                   </span>
                 </div>
               </div>
 
-              <div class="mt-4 border-t border-food-border pt-3">
-                <h3 class="text-base font-semibold text-food-ink">Delivery address</h3>
-                <p class="mt-1 text-sm text-food-ink">
+              <div class="mt-4 border-t border-line pt-3">
+                <h3 class="text-base font-semibold text-ink">Delivery address</h3>
+                <p class="mt-1 text-sm text-ink">
                   {{ order.deliveryAddress.street }}
                 </p>
-                <p class="text-xs text-food-muted">
+                <p class="text-xs text-muted-ink">
                   Building {{ order.deliveryAddress.buildingNumber }}
                   @if (order.deliveryAddress.floor !== null) {
                     · Floor {{ order.deliveryAddress.floor }}
@@ -71,26 +71,26 @@ type OrderViewState = 'loading' | 'loaded' | 'error';
                 </p>
               </div>
 
-              <ul class="mt-4 list-none space-y-3 border-t border-food-border p-0 pt-3" role="list">
+              <ul class="mt-4 list-none space-y-3 border-t border-line p-0 pt-3" role="list">
                 @for (item of order.items; track item.productName) {
                   <li class="flex items-baseline justify-between gap-3">
                     <div class="min-w-0">
-                      <p class="break-words text-sm font-medium text-food-ink">{{ item.productName }}</p>
-                      <p class="text-xs text-food-muted">
+                      <p class="break-words text-sm font-medium text-ink">{{ item.productName }}</p>
+                      <p class="text-xs text-muted-ink">
                         {{ item.quantity }} × {{ item.unitPrice | talMoney }}
                       </p>
                     </div>
-                    <p class="shrink-0 text-sm font-semibold text-food-ink">
+                    <p class="shrink-0 text-sm font-semibold text-ink">
                       {{ item.lineTotal | talMoney }}
                     </p>
                   </li>
                 }
               </ul>
 
-              <dl class="mt-4 border-t border-food-border pt-3">
+              <dl class="mt-4 border-t border-line pt-3">
                 <div class="flex items-center justify-between gap-3">
-                  <dt class="text-sm font-semibold text-food-ink">Total</dt>
-                  <dd class="text-[1.125rem] leading-6 font-bold text-food-ink">
+                  <dt class="text-sm font-semibold text-ink">Total</dt>
+                  <dd class="text-[1.125rem] leading-6 font-bold text-ink">
                     <span class="tal-visually-hidden">Total:</span>
                     {{ order.total | talMoney }}
                   </dd>

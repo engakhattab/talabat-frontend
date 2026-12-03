@@ -27,19 +27,19 @@ import { ClearCartDialogComponent } from '../components/clear-cart-dialog.compon
   ],
   template: `
     <div class="mx-auto w-full max-w-2xl">
-      <h1 class="font-display text-[1.75rem] leading-[2.125rem] font-bold text-food-ink">
+      <h1 class="font-display text-[1.75rem] leading-[2.125rem] font-bold text-ink">
         Your Cart
       </h1>
 
       @if (store.notice(); as notice) {
         <div
-          class="mt-3 flex items-center justify-between gap-3 rounded-food border border-food-warning bg-food-subtle px-3 py-2"
+          class="mt-3 flex items-center justify-between gap-3 rounded-food border border-saffron-ink bg-sand px-3 py-2"
           role="alert"
         >
           <div class="min-w-0">
-            <p class="text-sm font-medium text-food-ink">{{ notice.title }}</p>
+            <p class="text-sm font-medium text-ink">{{ notice.title }}</p>
             @if (notice.detail) {
-              <p class="text-xs text-food-muted">{{ notice.detail }}</p>
+              <p class="text-xs text-muted-ink">{{ notice.detail }}</p>
             }
           </div>
           @if (notice.kind === 'network') {
@@ -49,7 +49,7 @@ import { ClearCartDialogComponent } from '../components/clear-cart-dialog.compon
       }
 
       @if (store.status() === 'loading') {
-        <div class="mt-6 grid min-h-56 place-items-center rounded-food-md bg-white shadow-food-sm">
+        <div class="mt-6 grid min-h-56 place-items-center rounded-tal-md bg-white shadow-tal-sm">
           <tal-spinner label="Loading your cart" />
         </div>
       } @else if (store.status() === 'error') {

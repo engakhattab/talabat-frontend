@@ -10,14 +10,14 @@ import { ButtonComponent, SpinnerComponent } from '@talabat/shared-ui';
     <main class="mx-auto grid min-h-[60vh] max-w-xl place-items-center px-3 py-8">
       <section class="text-center" aria-live="polite">
         @if (failed()) {
-          <h1 class="font-display text-xl font-semibold text-food-ink">Sign-in was not completed</h1>
-          <p class="mt-2 text-sm text-food-muted">
+          <h1 class="font-display text-xl font-semibold text-ink">Sign-in was not completed</h1>
+          <p class="mt-2 text-sm text-muted-ink">
             The response could not be verified. Start sign-in again safely.
           </p>
           <div class="mt-4"><tal-button (pressed)="retry()">Try sign-in again</tal-button></div>
         } @else {
           <tal-spinner label="Completing sign-in" />
-          <h1 class="mt-3 font-display text-xl font-semibold text-food-ink">Completing sign-in</h1>
+          <h1 class="mt-3 font-display text-xl font-semibold text-ink">Completing sign-in</h1>
         }
       </section>
     </main>

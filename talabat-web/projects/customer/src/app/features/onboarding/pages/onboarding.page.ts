@@ -12,10 +12,10 @@ import { OnboardingFormComponent } from '../components/onboarding-form.component
   imports: [OnboardingFormComponent, SpinnerComponent],
   template: `
     <div class="mx-auto w-full max-w-lg">
-      <h1 class="font-display text-[1.75rem] leading-[2.125rem] font-bold text-food-ink">
+      <h1 class="font-display text-[1.75rem] leading-[2.125rem] font-bold text-ink">
         Create your profile
       </h1>
-      <p class="mt-2 text-sm leading-6 text-food-muted">
+      <p class="mt-2 text-sm leading-6 text-muted-ink">
         Tell us a little about yourself to get started ordering.
       </p>
 

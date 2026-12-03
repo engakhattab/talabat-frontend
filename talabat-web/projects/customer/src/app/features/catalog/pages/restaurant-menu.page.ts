@@ -31,7 +31,7 @@ type MenuViewState =
   ],
   template: `
     @if (viewState() === 'loading') {
-      <div class="grid min-h-56 place-items-center rounded-food-md bg-white shadow-food-sm">
+      <div class="grid min-h-56 place-items-center rounded-tal-md bg-white shadow-tal-sm">
         <tal-spinner label="Loading menu" />
       </div>
     } @else if (viewState() === 'error-retryable') {
