@@ -7,7 +7,7 @@ import { CartStore } from '../cart.store';
   imports: [MoneyPipe],
   template: `
     <section
-      class="rounded-food border border-line bg-white p-4 shadow-tal-sm"
+      class="rounded-tal-md border border-line bg-white p-4 shadow-tal-sm"
       aria-label="Cart summary"
     >
       <div class="flex items-center justify-between gap-3">

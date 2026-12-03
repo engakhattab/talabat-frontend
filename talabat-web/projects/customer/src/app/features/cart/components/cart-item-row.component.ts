@@ -6,7 +6,7 @@ import { CartLineItemDto } from '@talabat/api-customer';
   selector: 'tal-cart-item-row',
   imports: [DecimalPipe],
   template: `
-    <article class="rounded-food border border-line bg-white p-4 shadow-tal-sm">
+    <article class="rounded-tal-md border border-line bg-white p-4 shadow-tal-sm">
       <div class="flex items-start justify-between gap-3">
         <div class="min-w-0">
           <h3 class="truncate text-[1.125rem] leading-6 font-semibold text-ink">

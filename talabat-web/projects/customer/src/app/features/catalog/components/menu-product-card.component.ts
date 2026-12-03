@@ -12,7 +12,7 @@ export interface CartEntryRequest {
   selector: 'tal-menu-product-card',
   imports: [ButtonComponent, DecimalPipe],
   template: `
-    <article class="flex flex-col rounded-food border border-line bg-white p-4 shadow-tal-sm">
+    <article class="flex flex-col rounded-tal-md border border-line bg-white p-4 shadow-tal-sm">
       <div class="flex items-start justify-between gap-4">
         <div class="min-w-0 flex-1">
           <h3 class="text-[1.125rem] leading-6 font-semibold text-ink">{{ product().name }}</h3>

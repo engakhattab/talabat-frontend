@@ -6,7 +6,7 @@ import { CheckoutStore } from '../checkout.store';
   selector: 'tal-address-selector',
   template: `
     <section
-      class="rounded-food border border-line bg-white p-4 shadow-tal-sm"
+      class="rounded-tal-md border border-line bg-white p-4 shadow-tal-sm"
       aria-label="Delivery address"
     >
       <h2 class="text-sm font-semibold text-ink">Delivery address</h2>
@@ -15,7 +15,7 @@ import { CheckoutStore } from '../checkout.store';
         <legend class="sr-only">Choose a delivery address</legend>
         @for (address of addresses(); track address.id) {
           <label
-            class="flex min-h-[42px] cursor-pointer items-center gap-3 rounded-food border px-3 py-2 transition-colors"
+            class="flex min-h-[42px] cursor-pointer items-center gap-3 rounded-tal-md border px-3 py-2 transition-colors"
             [class.border-action]="isSelected(address.id)"
             [class.bg-action-tint]="isSelected(address.id)"
             [class.border-line]="!isSelected(address.id)"
@@ -36,7 +36,7 @@ import { CheckoutStore } from '../checkout.store';
                 </span>
                 @if (address.isDefault) {
                   <span
-                    class="shrink-0 rounded-food bg-action-tint px-1.5 py-0.5 text-xs font-medium text-action"
+                    class="shrink-0 rounded-tal-md bg-action-tint px-1.5 py-0.5 text-xs font-medium text-action"
                   >
                     Default
                   </span>

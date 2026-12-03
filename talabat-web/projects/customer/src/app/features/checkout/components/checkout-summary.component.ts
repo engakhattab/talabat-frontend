@@ -9,13 +9,13 @@ import { CartStore } from '../../cart/cart.store';
   imports: [MoneyPipe],
   template: `
     <section
-      class="rounded-food border border-line bg-white p-4 shadow-tal-sm"
+      class="rounded-tal-md border border-line bg-white p-4 shadow-tal-sm"
       aria-label="Order summary"
     >
       <div class="flex items-center justify-between gap-3">
         <h2 class="text-base font-semibold text-ink">Order summary</h2>
         <span
-          class="rounded-food bg-action-tint px-2 py-1 text-xs font-medium text-action"
+          class="rounded-tal-md bg-action-tint px-2 py-1 text-xs font-medium text-action"
         >
           Cash on Delivery
         </span>

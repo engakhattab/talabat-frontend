@@ -116,7 +116,7 @@ interface AddressFormModel {
       </label>
 
       @if (serverError()) {
-        <div class="mt-4 rounded-food border border-clay-ink bg-action-tint px-3 py-2" role="alert">
+        <div class="mt-4 rounded-tal-md border border-clay-ink bg-action-tint px-3 py-2" role="alert">
           <p class="text-sm font-medium text-clay-ink">{{ serverError()?.title }}</p>
           @if (serverError()?.detail) {
             <p class="mt-1 text-sm text-clay-ink">{{ serverError()?.detail }}</p>

@@ -50,7 +50,7 @@ import { firstValueFrom } from 'rxjs';
               <li>
                 <a
                   routerLink="/orders/{{ order.id }}"
-                  class="block rounded-food border border-line bg-white p-4 shadow-tal-sm no-underline transition-shadow hover:shadow-tal-md"
+                  class="block rounded-tal-md border border-line bg-white p-4 shadow-tal-sm no-underline transition-shadow hover:shadow-tal-md"
                 >
                   <div class="flex items-center justify-between gap-3">
                     <span class="font-display text-[1.125rem] leading-6 font-semibold text-ink">

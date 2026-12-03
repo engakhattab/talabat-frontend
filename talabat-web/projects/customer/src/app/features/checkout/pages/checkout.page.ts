@@ -19,7 +19,7 @@ import { CheckoutSummaryComponent } from '../components/checkout-summary.compone
 
       @if (store.notice(); as notice) {
         <div
-          class="mt-3 rounded-food border border-saffron-ink bg-sand px-3 py-2"
+          class="mt-3 rounded-tal-md border border-saffron-ink bg-sand px-3 py-2"
           role="alert"
         >
           <p class="text-sm font-medium text-ink">{{ notice.title }}</p>
@@ -36,7 +36,7 @@ import { CheckoutSummaryComponent } from '../components/checkout-summary.compone
       } @else {
         <div class="mt-6">
           <section
-            class="rounded-food border border-line bg-white p-4 shadow-tal-sm"
+            class="rounded-tal-md border border-line bg-white p-4 shadow-tal-sm"
             aria-label="No saved delivery address"
           >
             <h2 class="text-base font-semibold text-ink">Delivery address</h2>

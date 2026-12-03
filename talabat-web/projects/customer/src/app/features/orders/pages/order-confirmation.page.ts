@@ -37,7 +37,7 @@ type OrderViewState = 'loading' | 'loaded' | 'error';
         @case ('loaded') {
           @if (order(); as order) {
             <section
-              class="mt-6 rounded-food border border-line bg-white p-4 shadow-tal-sm"
+              class="mt-6 rounded-tal-md border border-line bg-white p-4 shadow-tal-sm"
               aria-label="Order details"
             >
               <div class="flex flex-wrap items-center justify-between gap-3">
@@ -51,7 +51,7 @@ type OrderViewState = 'loading' | 'loaded' | 'error';
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                   <tal-status-chip label="Order confirmed" tone="success" />
-                  <span class="rounded-food bg-action-tint px-2 py-1 text-xs font-medium text-action">
+                  <span class="rounded-tal-md bg-action-tint px-2 py-1 text-xs font-medium text-action">
                     Cash on Delivery
                   </span>
                 </div>

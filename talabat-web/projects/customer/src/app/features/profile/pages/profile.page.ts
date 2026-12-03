@@ -51,7 +51,7 @@ interface ProfileFormModel {
 
             @if (saveErrorMessage(); as message) {
               <div
-                class="mt-4 rounded-food border border-clay-ink bg-action-tint px-3 py-2"
+                class="mt-4 rounded-tal-md border border-clay-ink bg-action-tint px-3 py-2"
                 role="alert"
               >
                 <p class="text-sm font-medium text-clay-ink">{{ message }}</p>
@@ -137,7 +137,7 @@ interface ProfileFormModel {
 
             @if (saveSuccess()) {
               <p
-                class="mt-4 rounded-food border border-open bg-sand px-3 py-2 text-sm font-medium text-open"
+                class="mt-4 rounded-tal-md border border-open bg-sand px-3 py-2 text-sm font-medium text-open"
                 role="status"
               >
                 Your profile has been updated.
@@ -176,7 +176,7 @@ interface ProfileFormModel {
 
           @if (addressErrorMessage(); as message) {
             <div
-              class="mt-4 rounded-food border border-clay-ink bg-action-tint px-3 py-2"
+              class="mt-4 rounded-tal-md border border-clay-ink bg-action-tint px-3 py-2"
               role="alert"
             >
               <p class="text-sm font-medium text-clay-ink">{{ message }}</p>
@@ -196,7 +196,7 @@ interface ProfileFormModel {
             <ul class="mt-4 list-none space-y-3 p-0" role="list">
               @for (address of p.addresses; track address.id) {
                 <li>
-                  <div class="rounded-food border border-line bg-white p-4 shadow-tal-sm">
+                  <div class="rounded-tal-md border border-line bg-white p-4 shadow-tal-sm">
                     <div class="flex flex-wrap items-start justify-between gap-3">
                       <div class="min-w-0">
                         <p class="truncate text-sm font-medium text-ink">
