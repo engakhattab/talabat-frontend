@@ -122,6 +122,8 @@ reads the **same** signal (both name the field `cartEntry`) and sets `data-cart-
 | `fix(customer): replace the removed rounded-food radius with rounded-tal-md (green: test 22)` | Same 0.75rem radius, under a direction A token. |
 | `refactor(customer): tokenise the last design hexes and name the cart entry store field` | Review follow-ups: `ink-hover` / `action-line` tokens, `cartEntry` field name, DESIGN.md notes. |
 | `docs(learning): add the T3 technical walkthrough` | This file. |
+| `fix(customer): draw the cart entry icon in white on hibiscus` | Found on the live screenshot pass: the icon inherited ink (about 1.9:1 on hibiscus); white is 8.87:1. |
+| `docs(screenshots): add the T3 out-of-scope and RTL screenshots` | Test 23 evidence, with the test customer name and phone replaced by placeholders in the page before capture. |
 
 ## 6. Self-check questions
 
