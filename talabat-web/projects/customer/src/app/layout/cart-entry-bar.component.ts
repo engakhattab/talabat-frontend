@@ -1,11 +1,13 @@
 import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CartStore } from '../features/cart/cart.store';
+import { CartEntryBarStore } from './cart-entry-bar.store';
 
 @Component({
   selector: 'tal-cart-entry-bar',
   imports: [RouterLink],
   template: `
+    @if (bar.visible()) {
     <a
       routerLink="/cart"
       class="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] end-[max(1rem,env(safe-area-inset-right))] z-40 inline-flex min-h-12 min-w-12 items-center justify-center rounded-full bg-action px-5 shadow-tal-lg no-underline transition-colors hover:bg-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action focus-visible:ring-offset-2"
@@ -35,8 +37,10 @@ import { CartStore } from '../features/cart/cart.store';
       </svg>
       <span class="sr-only">Cart</span>
     </a>
+    }
   `,
 })
 export class CartEntryBarComponent {
   protected readonly cart = inject(CartStore);
+  protected readonly bar = inject(CartEntryBarStore);
 }
