@@ -35,11 +35,14 @@ Phase 3 (M1, Customer order tracking) · GitHub issue #12 · spec `specs/006-cus
 
 ## 3. File-by-file breakdown
 
-- `projects/core-http/src/lib/app-error.ts` — two new `AppErrorCode` members. The interceptor maps any `errorCode`
+- `projects/core-http/src/lib/app-error.ts` — two new `AppErrorCode` members, and an `isAppError` type guard so a
+  feature narrows an unknown rejection instead of casting it (`AppError` is an interface, so `instanceof` cannot work). The interceptor maps any `errorCode`
   that is a key of `AppErrorCode`, so adding the key is the whole mapping. `core-http` stays domain-neutral: these are
   just the wire values the backend emits.
-- `projects/shared-ui/src/lib/dialog/dialog.service.ts` — optional `autoFocus` (default `first-heading`, or a CSS
-  selector). Domain-free: any dialog can choose its initial focus.
+- `projects/shared-ui/src/lib/dialog/dialog.service.ts` — optional `autoFocus: 'first-heading' | 'marked'`. `marked`
+  focuses the button tagged `data-autofocus` (a native button or the inner button of a `tal-button`). A named mode
+  instead of a free selector means a typo is a compile error. `openModal` and `openSheet` now share one private
+  `open()`, so a new option is one edit. Domain-free: any dialog can choose its initial focus.
 - `features/orders/components/cancel-order-dialog.component.ts` — new presentational dialog. Signal Forms model
   `{ reason, note }`; `validate` makes the note required only for `Other`, `maxLength` caps it at 500. It owns only UI
   state (`submitting`, `failed`, `attempted`); it does not call the API — the page does, through the `submit` callback,
@@ -60,9 +63,12 @@ Phase 3 (M1, Customer order tracking) · GitHub issue #12 · spec `specs/006-cus
 - **Validation without nagging**: no message on open. The note error shows after a submit attempt, or as soon as the
   note goes over 500. The counter is `aria-live="polite"`.
 - **Focus**: "Keep order" is the safe default, so it receives initial focus. CDK's `first-tabbable` relies on layout
-  (fails in jsdom and is fragile), so the dialog uses a CSS selector autofocus. The CDK dialog traps focus, closes on
+  (fails in jsdom and is fragile), so the dialog marks the button with `data-autofocus` and opens with
+  `autoFocus: 'marked'`. The CDK dialog traps focus, closes on
   Escape and restores focus to the "Cancel order" button.
-- **Touch targets**: each radio row is `min-h-[42px]`; buttons use `.tal-button` (≥ 42px).
+- **Retry hint**: when a 409 refetch finds the order still `Placed`, the dialog says "Your order changed while you
+  were cancelling. Please try again." so the customer knows the first attempt did not go through.
+- **Touch targets**: each radio row uses `min-h-(--tal-touch-target)` (the 42px token); buttons use `.tal-button` (≥ 42px).
 - Not taken: pausing polling while the dialog is open (spec rejects it); cancel on the order list (rejected).
 
 ## 5. Commit trail
@@ -72,6 +78,8 @@ Phase 3 (M1, Customer order tracking) · GitHub issue #12 · spec `specs/006-cus
 - `feat(orders): let the customer cancel a Placed order with a reason code` — green: all 298 customer tests and every
   library suite pass; production build and bundle audit pass.
 - `docs(learning): add the T7 technical walkthrough` — this file.
+- `refactor(orders): address T7 review findings` — type guard, destructive button, `tal-button` for Keep order,
+  touch-target token, shared dialog `open()`, retry hint; tests still green.
 
 ## 6. Self-check questions
 

@@ -10,7 +10,7 @@ import {
   OrdersApiService,
 } from '@talabat/api-customer';
 import { APP_CONFIG } from '@talabat/core-config';
-import { AppError, AppErrorCode } from '@talabat/core-http';
+import { AppError, AppErrorCode, isAppError } from '@talabat/core-http';
 import {
   ButtonComponent,
   DialogService,
@@ -186,7 +186,7 @@ const CANCELLED_BY_COPY: Readonly<Record<CancellationActor, string>> = {
 
             @if (order.status === placedStatus) {
               <div class="mt-4 flex justify-end">
-                <tal-button data-testid="cancel-order" variant="secondary" (pressed)="openCancel()">
+                <tal-button data-testid="cancel-order" variant="destructive" (pressed)="openCancel()">
                   Cancel order
                 </tal-button>
               </div>
@@ -296,7 +296,7 @@ export class OrderDetailsPage {
     this.dialog.openModal<boolean, CancelOrderDialogData, CancelOrderDialogComponent>(CancelOrderDialogComponent, {
       ariaLabel: 'Cancel order',
       // The safe choice, "Keep order", has default focus (spec D15).
-      autoFocus: '[data-testid="cancel-keep"]',
+      autoFocus: 'marked',
       data: { status: this.liveStatus, submit: (request) => this.cancel(request) },
     });
   }
@@ -309,7 +309,7 @@ export class OrderDetailsPage {
       await this.load(orderId, 'poll');
       return 'cancelled';
     } catch (error) {
-      const code = (error as AppError).code;
+      const code = isAppError(error) ? error.code : null;
       if (code === AppErrorCode.OrderNoLongerCancellable || code === AppErrorCode.ConcurrencyConflict) {
         // The backend refused because the order moved on (or raced with accept): the fresh status decides.
         await this.load(orderId, 'poll');

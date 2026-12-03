@@ -13,6 +13,7 @@ import {
 import { APP_CONFIG, AppConfig } from '@talabat/core-config';
 import { AppError, AppErrorCode } from '@talabat/core-http';
 
+import { NO_REASON } from '../components/cancel-order-dialog.component';
 import { OrderDetailsPage } from './order-details.page';
 
 describe('OrderDetailsPage', () => {
@@ -665,7 +666,7 @@ describe('OrderDetailsPage', () => {
 
     const confirmButton = (): HTMLButtonElement =>
       inDialog<HTMLButtonElement>('[data-testid="cancel-confirm"] button');
-    const keepButton = (): HTMLButtonElement => inDialog<HTMLButtonElement>('[data-testid="cancel-keep"]');
+    const keepButton = (): HTMLButtonElement => inDialog<HTMLButtonElement>('[data-testid="cancel-keep"] button');
     const reasonRadio = (value: string): HTMLInputElement =>
       inDialog<HTMLInputElement>(`input[type="radio"][value="${value}"]`);
 
@@ -717,7 +718,7 @@ describe('OrderDetailsPage', () => {
 
       expect(dialog()).not.toBeNull();
       expect(dialog()?.textContent).toContain('You can cancel until the restaurant accepts your order.');
-      expect(reasonRadio('none').checked).toBe(true);
+      expect(reasonRadio(NO_REASON).checked).toBe(true);
       expect(reasonRadio(FulfillmentReasonCode.ChangedMind).checked).toBe(false);
       expect(reasonRadio(FulfillmentReasonCode.OrderedByMistake)).not.toBeNull();
       expect(reasonRadio(FulfillmentReasonCode.Other)).not.toBeNull();

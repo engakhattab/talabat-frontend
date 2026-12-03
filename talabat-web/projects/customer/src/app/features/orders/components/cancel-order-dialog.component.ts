@@ -16,25 +16,22 @@ export interface CancelOrderDialogData {
 }
 
 const NOTE_MAX = 500;
-const NO_REASON = 'none';
-
-type ReasonChoice =
-  | typeof NO_REASON
-  | typeof FulfillmentReasonCode.ChangedMind
-  | typeof FulfillmentReasonCode.OrderedByMistake
-  | typeof FulfillmentReasonCode.Other;
+/** The "Prefer not to say" choice: a UI-only value, sent as `reasonCode: null` (spec D15). */
+export const NO_REASON = 'none';
 
 interface CancelModel {
   reason: ReasonChoice;
   note: string;
 }
 
-const REASONS: readonly { readonly value: ReasonChoice; readonly label: string }[] = [
+const REASONS = [
   { value: NO_REASON, label: 'Prefer not to say' },
   { value: FulfillmentReasonCode.ChangedMind, label: 'I changed my mind' },
   { value: FulfillmentReasonCode.OrderedByMistake, label: 'I ordered by mistake' },
   { value: FulfillmentReasonCode.Other, label: 'Other' },
-];
+] as const;
+
+type ReasonChoice = (typeof REASONS)[number]['value'];
 
 /**
  * Customer cancel while `Placed` (spec D15): an optional *Reason Code*, a note required for
@@ -52,7 +49,7 @@ const REASONS: readonly { readonly value: ReasonChoice; readonly label: string }
         <fieldset class="m-0 border-0 p-0" [disabled]="submitting() || !placed()">
           <legend class="mb-2 text-sm font-semibold text-ink">Reason (optional)</legend>
           @for (reason of reasons; track reason.value) {
-            <label class="flex min-h-[42px] cursor-pointer items-center gap-3 text-sm text-ink">
+            <label class="flex min-h-(--tal-touch-target) cursor-pointer items-center gap-3 text-sm text-ink">
               <input
                 type="radio"
                 class="size-5 accent-action"
@@ -87,19 +84,17 @@ const REASONS: readonly { readonly value: ReasonChoice; readonly label: string }
             The restaurant already accepted your order — it can't be cancelled now
           </p>
         }
+        @if (retryHint() && placed()) {
+          <p class="mt-3 text-sm text-ink" role="status">Your order changed while you were cancelling. Please try again.</p>
+        }
         @if (failed()) {
           <p class="mt-3 text-sm text-clay-ink" role="alert">We couldn't cancel your order. Please try again.</p>
         }
 
         <div class="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end">
-          <button
-            type="button"
-            data-testid="cancel-keep"
-            class="tal-button tal-button--secondary"
-            (click)="keepOrder()"
-          >
+          <tal-button data-testid="cancel-keep" data-autofocus variant="secondary" (pressed)="keepOrder()">
             Keep order
-          </button>
+          </tal-button>
           <tal-button
             data-testid="cancel-confirm"
             type="submit"
@@ -134,6 +129,8 @@ export class CancelOrderDialogComponent {
   private readonly attempted = signal(false);
   protected readonly submitting = signal(false);
   protected readonly failed = signal(false);
+  /** A 409 refetch found the order still `Placed`: tell the customer the retry is theirs to make. */
+  protected readonly retryHint = signal(false);
 
   protected readonly placed = computed(() => this.data.status() === CustomerOrderStatus.Placed);
   protected readonly otherSelected = computed(() => this.model().reason === FulfillmentReasonCode.Other);
@@ -159,6 +156,7 @@ export class CancelOrderDialogComponent {
         : { reasonCode: reason, note: reason === FulfillmentReasonCode.Other ? note.trim() : null };
 
     this.failed.set(false);
+    this.retryHint.set(false);
     this.submitting.set(true);
     const outcome = await this.data.submit(request);
     this.submitting.set(false);
@@ -167,6 +165,8 @@ export class CancelOrderDialogComponent {
       this.dialogRef.close(true);
     } else if (outcome === 'failed') {
       this.failed.set(true);
+    } else {
+      this.retryHint.set(true);
     }
     // 'refetched': the fresh status decides — still Placed lets the customer retry, otherwise the
     // "already accepted" message shows and confirm stays disabled.
