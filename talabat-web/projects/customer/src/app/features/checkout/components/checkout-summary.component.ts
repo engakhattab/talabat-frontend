@@ -1,19 +1,22 @@
 import { Component, computed, inject } from '@angular/core';
 
-import { MoneyPipe } from '@talabat/shared-util';
+import { CountPipe, MoneyPipe } from '@talabat/shared-util';
 
 import { CartStore } from '../../cart/cart.store';
 
 @Component({
   selector: 'tal-checkout-summary',
-  imports: [MoneyPipe],
+  imports: [CountPipe, MoneyPipe],
   template: `
     <section
       class="rounded-tal-md border border-line bg-white p-4 shadow-tal-sm"
       aria-label="Order summary"
     >
       <div class="flex items-center justify-between gap-3">
-        <h2 class="text-base font-semibold text-ink">Order summary</h2>
+        <div class="min-w-0">
+          <h2 class="text-base font-semibold text-ink">Order summary</h2>
+          <p class="text-xs text-muted-ink">{{ store.totalItemCount() | talCount: 'item' }}</p>
+        </div>
         <span
           class="rounded-tal-md bg-action-tint px-2 py-1 text-xs font-medium text-action"
         >

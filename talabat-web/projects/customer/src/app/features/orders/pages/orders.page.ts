@@ -10,7 +10,7 @@ import {
   SpinnerComponent,
   StatusChipComponent,
 } from '@talabat/shared-ui';
-import { formatDateTime, MoneyPipe } from '@talabat/shared-util';
+import { CountPipe, formatDateTime, MoneyPipe } from '@talabat/shared-util';
 import { firstValueFrom } from 'rxjs';
 
 import { OrderProgressDotsComponent } from '../components/order-progress-dots.component';
@@ -21,6 +21,7 @@ import { createPollScheduler } from '../polling/poll-scheduler';
   selector: 'tal-orders-page',
   imports: [
     ButtonComponent,
+    CountPipe,
     EmptyStateComponent,
     ErrorStateComponent,
     MoneyPipe,
@@ -99,7 +100,7 @@ import { createPollScheduler } from '../polling/poll-scheduler';
                     <span aria-hidden="true" class="tal-icon-directional ms-auto text-lg text-muted-ink">›</span>
                   </div>
                   <div class="mt-2 flex items-center justify-between gap-3">
-                    <span class="text-sm leading-5 text-muted-ink">{{ order.itemCount }} items</span>
+                    <span class="text-sm leading-5 text-muted-ink">{{ order.itemCount | talCount: 'item' }}</span>
                     <span class="text-base font-semibold text-ink">{{ order.total | talMoney }}</span>
                   </div>
                 </a>

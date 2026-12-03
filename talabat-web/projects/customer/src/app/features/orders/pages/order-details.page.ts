@@ -20,6 +20,8 @@ import {
 } from '@talabat/shared-ui';
 import { formatDateTime, MoneyPipe } from '@talabat/shared-util';
 
+import { PlacedOrderNoticeStore } from '../../../core/placed-order/placed-order-notice.store';
+
 import {
   CancelOrderDialogComponent,
   CancelOrderDialogData,
@@ -62,6 +64,19 @@ const CANCELLED_BY_COPY: Readonly<Record<CancellationActor, string>> = {
       </h1>
 
       <p class="tal-visually-hidden" aria-live="polite">{{ announcement() }}</p>
+
+      @if (justPlaced()) {
+        <div
+          class="mt-3 rounded-tal-md border border-action bg-action-tint px-3 py-2"
+          role="status"
+          data-testid="order-placed"
+        >
+          <p class="text-sm font-semibold text-ink">Order placed</p>
+          <p class="mt-0.5 text-xs text-muted-ink">
+            Thanks! The restaurant has your order. Follow its progress below.
+          </p>
+        </div>
+      }
 
       @switch (viewState()) {
         @case ('loading') {
@@ -233,6 +248,10 @@ export class OrderDetailsPage {
 
   readonly orderId = signal<number | null>(null);
 
+  private readonly placedOrderNotice = inject(PlacedOrderNoticeStore);
+  /** The success moment after checkout (spec D10): shown once, for the order just placed. */
+  protected readonly justPlaced = signal(false);
+
   protected readonly placedStatus = CustomerOrderStatus.Placed;
   private readonly liveStatus = computed(() => this.orderState()?.status ?? null);
 
@@ -260,6 +279,7 @@ export class OrderDetailsPage {
       const id = Number.isInteger(parsed) && parsed > 0 ? parsed : null;
       untracked(() => {
         this.orderId.set(id);
+        this.justPlaced.set(id !== null && this.placedOrderNotice.consume(id));
         void this.load(id, 'initial');
       });
     });

@@ -472,7 +472,7 @@ describe('OrdersPage', () => {
 
       const text = fixture.nativeElement.textContent as string;
       expect(text).toContain('EGP 350.00');
-      expect(text).not.toMatch(/\d\s*EGP/);
+      expect(text).not.toMatch(/EGP(?! \d)/);
     });
   });
 });

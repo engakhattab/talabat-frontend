@@ -25,6 +25,7 @@ describe('CheckoutSummaryComponent', () => {
           useValue: {
             items: signal(items).asReadonly(),
             total: signal(money(350)).asReadonly(),
+            totalItemCount: signal(3).asReadonly(),
           },
         },
       ],
@@ -103,7 +104,7 @@ describe('CheckoutSummaryComponent', () => {
       expect(text).toContain('EGP 150.00');
       expect(text).toContain('EGP 300.00');
       expect(text).toContain('EGP 350.00');
-      expect(text).not.toMatch(/\d\s*EGP/);
+      expect(text).not.toMatch(/EGP(?! \d)/);
     });
   });
 });

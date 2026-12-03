@@ -1,10 +1,10 @@
 import { Component, booleanAttribute, input, output } from '@angular/core';
-import { DecimalPipe } from '@angular/common';
+import { MoneyPipe } from '@talabat/shared-util';
 import { CartLineItemDto } from '@talabat/api-customer';
 
 @Component({
   selector: 'tal-cart-item-row',
-  imports: [DecimalPipe],
+  imports: [MoneyPipe],
   template: `
     <article class="rounded-tal-md border border-line bg-white p-4 shadow-tal-sm">
       <div class="flex items-start justify-between gap-3">
@@ -13,18 +13,11 @@ import { CartLineItemDto } from '@talabat/api-customer';
             {{ item().productName }}
           </h3>
           <p class="mt-1 text-sm leading-5 text-muted-ink">
-            {{ item().unitPrice.amount | number:'1.2-2' }}
-            @if (item().unitPrice.currency) {
-              <span>{{ item().unitPrice.currency }}</span>
-            }
-            &middot; each
+            {{ item().unitPrice | talMoney }} &middot; each
           </p>
         </div>
         <p class="shrink-0 text-base font-bold text-ink">
-          {{ item().lineTotal.amount | number:'1.2-2' }}
-          @if (item().lineTotal.currency) {
-            <span class="ms-1 text-sm font-medium text-muted-ink">{{ item().lineTotal.currency }}</span>
-          }
+          {{ item().lineTotal | talMoney }}
         </p>
       </div>
 
