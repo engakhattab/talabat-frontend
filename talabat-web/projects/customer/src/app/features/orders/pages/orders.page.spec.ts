@@ -3,6 +3,7 @@ import { provideRouter, Router } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 
 import { CustomerOrderStatus, OrdersApiService, OrderListResponse, OrderSummaryDto } from '@talabat/api-customer';
+import { APP_CONFIG, AppConfig } from '@talabat/core-config';
 import { AppError, AppErrorCode } from '@talabat/core-http';
 
 import { OrdersPage } from './orders.page';
@@ -12,6 +13,15 @@ describe('OrdersPage', () => {
   let component: OrdersPage;
   const api = {
     getOrders: vi.fn(),
+  };
+
+  const config: AppConfig = {
+    identityAuthority: 'https://identity.example.test',
+    customerApiBaseUrl: 'https://api.example.test',
+    clientId: 'customer-spa',
+    scopes: 'openid profile',
+    orderStatusPollMs: 10000,
+    orderListPollMs: 20000,
   };
 
   const money = (amount: number) => ({ amount, currency: 'EGP' });
@@ -66,7 +76,11 @@ describe('OrdersPage', () => {
 
     await TestBed.configureTestingModule({
       imports: [OrdersPage],
-      providers: [provideRouter([]), { provide: OrdersApiService, useValue: api }],
+      providers: [
+        provideRouter([]),
+        { provide: OrdersApiService, useValue: api },
+        { provide: APP_CONFIG, useValue: config },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(OrdersPage);
@@ -260,5 +274,178 @@ describe('OrdersPage', () => {
     browseButton.click();
 
     expect(navigateByUrl).toHaveBeenCalledWith('/restaurants');
+  });
+  describe('status and polling (T6)', () => {
+    let visibility: DocumentVisibilityState = 'visible';
+
+    const nth = <T,>(list: readonly T[], index: number): T => {
+      const item = list[index];
+      if (item === undefined) throw new Error(`missing item ${index}`);
+      return item;
+    };
+
+    const setVisibility = (state: DocumentVisibilityState): void => {
+      visibility = state;
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+
+    // A poll calls resource.reload(); the loader starts during change detection, so settle
+    // once more after it to render the outcome.
+    const advance = async (ms: number): Promise<void> => {
+      await vi.advanceTimersByTimeAsync(ms);
+      fixture.detectChanges();
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.detectChanges();
+    };
+
+    const activeResponse: OrderListResponse = { ...pageOneResponse, totalCount: 2 };
+    const terminalResponse: OrderListResponse = {
+      items: [
+        order8,
+        { ...order7, id: 9, status: CustomerOrderStatus.Cancelled },
+        { ...order7, id: 10, status: CustomerOrderStatus.Rejected },
+        { ...order7, id: 11, status: CustomerOrderStatus.DeliveryFailed },
+      ],
+      page: 1,
+      pageSize: 10,
+      totalCount: 4,
+    };
+
+    beforeEach(() => {
+      visibility = 'visible';
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        get: () => visibility,
+      });
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    });
+
+    afterEach(() => {
+      fixture.destroy();
+      Reflect.deleteProperty(document, 'visibilityState');
+      vi.useRealTimers();
+    });
+
+    it('order card shows the restaurant name, status chip and progress dots', async () => {
+      api.getOrders.mockReturnValue(
+        of({
+          ...activeResponse,
+          items: [{ ...order7, status: CustomerOrderStatus.OnTheWay }, order8],
+        }),
+      );
+      fixture.detectChanges();
+      await advance(0);
+
+      const cards = Array.from(fixture.nativeElement.querySelectorAll('li a')) as HTMLElement[];
+      expect(cards).toHaveLength(2);
+      expect(nth(cards, 0).textContent).toContain('Koshary Corner');
+      expect(nth(cards, 0).querySelector('tal-status-chip')?.textContent?.trim()).toBe('On the way');
+      expect(nth(cards, 1).querySelector('tal-status-chip')?.textContent?.trim()).toBe('Delivered');
+
+      const dots = (card: HTMLElement): string[] =>
+        Array.from(card.querySelectorAll('[data-testid="progress-dots"] [data-dot]')).map(
+          (dot) => dot.getAttribute('data-dot') ?? '',
+        );
+      expect(dots(nth(cards, 0))).toEqual(['done', 'done', 'done', 'done', 'done', 'todo']);
+      expect(dots(nth(cards, 1))).toEqual(['done', 'done', 'done', 'done', 'done', 'done']);
+      expect(
+        nth(cards, 0).querySelector('[data-testid="progress-dots"]')?.getAttribute('aria-label'),
+      ).toBe('Step 5 of 6');
+    });
+
+    it('list polls the current page every orderListPollMs while a non-terminal order is shown', async () => {
+      api.getOrders.mockReturnValue(of(activeResponse));
+      fixture.detectChanges();
+      await advance(0);
+      expect(api.getOrders).toHaveBeenCalledTimes(1);
+
+      await advance(19999);
+      expect(api.getOrders).toHaveBeenCalledTimes(1);
+      await advance(1);
+      expect(api.getOrders).toHaveBeenCalledTimes(2);
+      expect(api.getOrders).toHaveBeenLastCalledWith({ page: 1, pageSize: 10 });
+      expect(fixture.nativeElement.textContent).not.toContain('Loading your orders');
+
+      await advance(20000);
+      expect(api.getOrders).toHaveBeenCalledTimes(3);
+    });
+
+    it('list does not poll when every shown order is terminal', async () => {
+      api.getOrders.mockReturnValue(of(terminalResponse));
+      fixture.detectChanges();
+      await advance(0);
+
+      await advance(300000);
+      expect(api.getOrders).toHaveBeenCalledTimes(1);
+    });
+
+    it('list pauses while the tab is hidden and fetches immediately when it is visible again', async () => {
+      api.getOrders.mockReturnValue(of(activeResponse));
+      fixture.detectChanges();
+      await advance(0);
+
+      setVisibility('hidden');
+      await advance(120000);
+      expect(api.getOrders).toHaveBeenCalledTimes(1);
+
+      setVisibility('visible');
+      await advance(0);
+      expect(api.getOrders).toHaveBeenCalledTimes(2);
+
+      await advance(20000);
+      expect(api.getOrders).toHaveBeenCalledTimes(3);
+    });
+
+    it('failed list poll keeps the orders, shows the refresh notice and backs off to 60s', async () => {
+      const networkError: AppError = {
+        status: 0,
+        code: AppErrorCode.Unknown,
+        title: 'Cannot reach the server',
+        isNetworkError: true,
+      };
+      api.getOrders
+        .mockReturnValueOnce(of(activeResponse))
+        .mockReturnValue(throwError(() => networkError));
+      fixture.detectChanges();
+      await advance(0);
+
+      await advance(20000);
+      expect(api.getOrders).toHaveBeenCalledTimes(2);
+      expect(fixture.nativeElement.textContent).toContain('Order #7');
+      expect(fixture.nativeElement.textContent).toContain("Couldn't refresh");
+      expect(fixture.nativeElement.querySelector('tal-error-state')).toBeNull();
+
+      for (const [delay, calls] of [
+        [40000, 3],
+        [60000, 4],
+        [60000, 5],
+      ] as const) {
+        await advance(delay - 1);
+        expect(api.getOrders).toHaveBeenCalledTimes(calls - 1);
+        await advance(1);
+        expect(api.getOrders).toHaveBeenCalledTimes(calls);
+      }
+      expect(fixture.nativeElement.textContent).toContain('Order #7');
+    });
+
+    it('refresh button refetches the current page', async () => {
+      api.getOrders.mockReturnValueOnce(of(pageOneResponse)).mockReturnValue(of(pageTwoResponse));
+      fixture.detectChanges();
+      await advance(0);
+
+      (fixture.nativeElement.querySelector('button[aria-label="Next page"]') as HTMLButtonElement).click();
+      await advance(0);
+      expect(api.getOrders).toHaveBeenCalledTimes(2);
+
+      const refresh = fixture.nativeElement.querySelector(
+        'button[aria-label="Refresh orders"]',
+      ) as HTMLButtonElement;
+      expect(refresh).not.toBeNull();
+      refresh.click();
+      await advance(0);
+
+      expect(api.getOrders).toHaveBeenCalledTimes(3);
+      expect(api.getOrders).toHaveBeenLastCalledWith({ page: 2, pageSize: 10 });
+    });
   });
 });

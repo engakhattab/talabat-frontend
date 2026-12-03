@@ -51,6 +51,8 @@ describe('provideAppConfig', () => {
       customerApiBaseUrl: 'https://api.example.test',
       clientId: 'customer-spa',
       scopes: 'openid profile',
+      orderStatusPollMs: 10000,
+      orderListPollMs: 20000,
     };
     const fetchMock = stubConfigResponse(runtimeConfig);
 
@@ -121,6 +123,8 @@ describe('provideAppConfig', () => {
       customerApiBaseUrl: 'https://api.example.test',
       clientId: 'customer-spa',
       scopes: 'openid profile',
+      orderStatusPollMs: 10000,
+      orderListPollMs: 20000,
     });
 
     TestBed.configureTestingModule({ providers: [provideAppConfig()] });
@@ -128,5 +132,21 @@ describe('provideAppConfig', () => {
 
     expect(allowed).toHaveBeenCalledTimes(1);
     expect(TestBed.inject(APP_CONFIG).clientId).toBe('customer-spa');
+  });
+  it.each([
+    ['missing orderStatusPollMs', { orderListPollMs: 20000 }],
+    ['missing orderListPollMs', { orderStatusPollMs: 10000 }],
+    ['zero orderStatusPollMs', { orderStatusPollMs: 0, orderListPollMs: 20000 }],
+    ['negative orderListPollMs', { orderStatusPollMs: 10000, orderListPollMs: -1 }],
+    ['fractional orderStatusPollMs', { orderStatusPollMs: 10000.5, orderListPollMs: 20000 }],
+    ['string orderListPollMs', { orderStatusPollMs: 10000, orderListPollMs: '20000' }],
+  ])('orderStatusPollMs and orderListPollMs are required positive integers in runtime config (%s)', async (_label, polls) => {
+    await expectRejected({
+      identityAuthority: 'https://identity.example.test',
+      customerApiBaseUrl: 'https://api.example.test',
+      clientId: 'customer-spa',
+      scopes: 'openid profile',
+      ...polls,
+    });
   });
 });
