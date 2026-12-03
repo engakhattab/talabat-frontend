@@ -2,12 +2,29 @@ import { Component, computed, effect, inject, input, signal, untracked } from '@
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
-import { CancellationActor, CustomerOrderStatus, OrderDetailResponse, OrdersApiService } from '@talabat/api-customer';
+import {
+  CancellationActor,
+  CancelOrderRequest,
+  CustomerOrderStatus,
+  OrderDetailResponse,
+  OrdersApiService,
+} from '@talabat/api-customer';
 import { APP_CONFIG } from '@talabat/core-config';
-import { AppError, AppErrorCode } from '@talabat/core-http';
-import { ErrorStateComponent, SpinnerComponent, StatusChipComponent } from '@talabat/shared-ui';
+import { AppError, AppErrorCode, isAppError } from '@talabat/core-http';
+import {
+  ButtonComponent,
+  DialogService,
+  ErrorStateComponent,
+  SpinnerComponent,
+  StatusChipComponent,
+} from '@talabat/shared-ui';
 import { formatDateTime, MoneyPipe } from '@talabat/shared-util';
 
+import {
+  CancelOrderDialogComponent,
+  CancelOrderDialogData,
+  CancelOrderOutcome,
+} from '../components/cancel-order-dialog.component';
 import { OrderTimelineComponent } from '../components/order-timeline.component';
 import { orderReasonCopy } from '../copy/order-reason-copy';
 import { ORDER_STATUS_COPY } from '../copy/order-status-copy';
@@ -30,6 +47,7 @@ const CANCELLED_BY_COPY: Readonly<Record<CancellationActor, string>> = {
 @Component({
   selector: 'tal-order-details-page',
   imports: [
+    ButtonComponent,
     ErrorStateComponent,
     MoneyPipe,
     OrderTimelineComponent,
@@ -166,6 +184,14 @@ const CANCELLED_BY_COPY: Readonly<Record<CancellationActor, string>> = {
               </dl>
             </section>
 
+            @if (order.status === placedStatus) {
+              <div class="mt-4 flex justify-end">
+                <tal-button data-testid="cancel-order" variant="destructive" (pressed)="openCancel()">
+                  Cancel order
+                </tal-button>
+              </div>
+            }
+
             <div class="mt-4 flex flex-col gap-2 sm:flex-row sm:justify-between">
               <a routerLink="/orders" class="tal-button tal-button--secondary no-underline">
                 Back to orders
@@ -185,6 +211,7 @@ export class OrderDetailsPage {
 
   private readonly ordersApi = inject(OrdersApiService);
   private readonly config = inject(APP_CONFIG);
+  private readonly dialog = inject(DialogService);
 
   private readonly viewStateState = signal<OrderViewState>('loading');
   private readonly orderState = signal<OrderDetailResponse | null>(null);
@@ -205,6 +232,9 @@ export class OrderDetailsPage {
   readonly announcement = this.announcementState.asReadonly();
 
   readonly orderId = signal<number | null>(null);
+
+  protected readonly placedStatus = CustomerOrderStatus.Placed;
+  private readonly liveStatus = computed(() => this.orderState()?.status ?? null);
 
   protected readonly statusCopy = computed(() =>
     ORDER_STATUS_COPY[this.orderState()?.status ?? CustomerOrderStatus.Placed],
@@ -259,6 +289,34 @@ export class OrderDetailsPage {
 
   protected retry(): void {
     void this.load(this.orderId(), 'initial');
+  }
+
+  /** Opens the cancel dialog (spec D15); polling keeps running so the dialog sees the live status. */
+  protected openCancel(): void {
+    this.dialog.openModal<boolean, CancelOrderDialogData, CancelOrderDialogComponent>(CancelOrderDialogComponent, {
+      ariaLabel: 'Cancel order',
+      // The safe choice, "Keep order", has default focus (spec D15).
+      autoFocus: 'marked',
+      data: { status: this.liveStatus, submit: (request) => this.cancel(request) },
+    });
+  }
+
+  private async cancel(request: CancelOrderRequest): Promise<CancelOrderOutcome> {
+    const orderId = this.orderId();
+    if (orderId === null) return 'failed';
+    try {
+      await firstValueFrom(this.ordersApi.cancelOrder({ orderId, cancelOrderBody: request }));
+      await this.load(orderId, 'poll');
+      return 'cancelled';
+    } catch (error) {
+      const code = isAppError(error) ? error.code : null;
+      if (code === AppErrorCode.OrderNoLongerCancellable || code === AppErrorCode.ConcurrencyConflict) {
+        // The backend refused because the order moved on (or raced with accept): the fresh status decides.
+        await this.load(orderId, 'poll');
+        return 'refetched';
+      }
+      return 'failed';
+    }
   }
 
   private async load(orderId: number | null, mode: LoadMode): Promise<void> {
