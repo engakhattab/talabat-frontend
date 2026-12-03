@@ -33,6 +33,7 @@ describe('RestaurantMenuPage', () => {
         description: 'A burger',
         price: { amount: 50, currency: 'EGP' },
         isAvailable: true,
+        imageUrl: null,
       },
       {
         id: 2,
@@ -40,6 +41,7 @@ describe('RestaurantMenuPage', () => {
         description: 'A pizza',
         price: { amount: 75, currency: 'EGP' },
         isAvailable: false,
+        imageUrl: null,
       },
     ],
   };

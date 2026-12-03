@@ -14,6 +14,7 @@ describe('MenuProductCardComponent', () => {
     description: 'A delicious burger',
     price: { amount: 25.5, currency: 'EGP' },
     isAvailable: true,
+    imageUrl: null,
   };
 
   beforeEach(async () => {

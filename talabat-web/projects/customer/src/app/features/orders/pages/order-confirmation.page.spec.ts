@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 
-import { OrdersApiService, OrderDetailResponse } from '@talabat/api-customer';
+import { OrdersApiService, CustomerOrderStatus, OrderDetailResponse } from '@talabat/api-customer';
 import { AppError, AppErrorCode } from '@talabat/core-http';
 
 import { OrderConfirmationPage } from './order-confirmation.page';
@@ -18,6 +18,11 @@ describe('OrderConfirmationPage', () => {
     id: 1042,
     customerId: 12,
     restaurantId: 5,
+    restaurantName: 'Koshary Corner',
+    status: CustomerOrderStatus.Placed,
+    deliveryAgentAssigned: false,
+    cancelledBy: null,
+    reasonCode: null,
     placedAt: '2026-08-06T14:30:00Z',
     deliveryAddress: {
       street: '10 Talaat Harb',
