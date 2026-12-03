@@ -281,6 +281,7 @@ export class CartStore {
       id: null,
       customerId: current?.customerId ?? 0,
       restaurantId: null,
+      restaurantName: null,
       status: 'Empty',
       items: [],
       total: { amount: 0, currency: 'EGP' },
