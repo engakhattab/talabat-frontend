@@ -18,12 +18,12 @@ import { firstValueFrom } from 'rxjs';
   ],
   template: `
     <div class="mx-auto w-full max-w-2xl">
-      <h1 class="font-display text-[1.75rem] leading-[2.125rem] font-bold text-food-ink">
+      <h1 class="font-display text-[1.75rem] leading-[2.125rem] font-bold text-ink">
         Your Orders
       </h1>
 
       @if (orders.isLoading()) {
-        <div class="mt-6 grid min-h-56 place-items-center rounded-food-md bg-white shadow-food-sm">
+        <div class="mt-6 grid min-h-56 place-items-center rounded-tal-md bg-white shadow-tal-sm">
           <tal-spinner label="Loading your orders" />
         </div>
       } @else if (ordersError()) {
@@ -50,17 +50,17 @@ import { firstValueFrom } from 'rxjs';
               <li>
                 <a
                   routerLink="/orders/{{ order.id }}"
-                  class="block rounded-food border border-food-border bg-white p-4 shadow-food-sm no-underline transition-shadow hover:shadow-food-md"
+                  class="block rounded-tal-md border border-line bg-white p-4 shadow-tal-sm no-underline transition-shadow hover:shadow-tal-md"
                 >
                   <div class="flex items-center justify-between gap-3">
-                    <span class="font-display text-[1.125rem] leading-6 font-semibold text-food-ink">
+                    <span class="font-display text-[1.125rem] leading-6 font-semibold text-ink">
                       Order <span class="font-mono">#{{ order.id }}</span>
                     </span>
-                    <span class="text-sm leading-5 text-food-muted">{{ formatDateTime(order.placedAt) }}</span>
+                    <span class="text-sm leading-5 text-muted-ink">{{ formatDateTime(order.placedAt) }}</span>
                   </div>
                   <div class="mt-2 flex items-center justify-between gap-3">
-                    <span class="text-sm leading-5 text-food-muted">{{ order.itemCount }} items</span>
-                    <span class="text-base font-semibold text-food-ink">{{ order.total | talMoney }}</span>
+                    <span class="text-sm leading-5 text-muted-ink">{{ order.itemCount }} items</span>
+                    <span class="text-base font-semibold text-ink">{{ order.total | talMoney }}</span>
                   </div>
                 </a>
               </li>
@@ -77,7 +77,7 @@ import { firstValueFrom } from 'rxjs';
             >
               Previous
             </tal-button>
-            <span class="text-sm leading-5 text-food-muted">
+            <span class="text-sm leading-5 text-muted-ink">
               Page {{ currentPage() }} of {{ totalPages() }}
             </span>
             <tal-button

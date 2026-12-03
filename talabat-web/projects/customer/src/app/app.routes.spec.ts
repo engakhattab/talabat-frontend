@@ -1,3 +1,4 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -72,6 +73,8 @@ describe('Routing and Navigation Architecture', () => {
         { provide: ProfileStore, useValue: mockProfileStore },
         { provide: AuthStore, useValue: mockAuthStore },
         { provide: CartStore, useValue: mockCartStore },
+        // Wide viewport (>= 768px): the header shows its full navigation (design D5).
+        { provide: BreakpointObserver, useValue: { observe: () => of({ matches: true, breakpoints: {} }) } },
       ],
     });
 

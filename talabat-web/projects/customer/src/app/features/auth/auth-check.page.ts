@@ -9,7 +9,7 @@ import { firstValueFrom } from 'rxjs';
   imports: [ErrorStateComponent, SpinnerComponent],
   template: `
     <div class="mx-auto w-full max-w-2xl">
-      <h1 class="font-display text-[1.75rem] leading-[2.125rem] font-bold text-food-ink">
+      <h1 class="font-display text-[1.75rem] leading-[2.125rem] font-bold text-ink">
         Authentication check
       </h1>
       @if (verification.isLoading()) {
@@ -23,7 +23,7 @@ import { firstValueFrom } from 'rxjs';
           />
         </div>
       } @else {
-        <p class="mt-3 text-sm leading-6 text-food-muted" role="status">
+        <p class="mt-3 text-sm leading-6 text-muted-ink" role="status">
           Your identity and protected Customer API access were verified.
         </p>
       }

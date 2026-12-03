@@ -11,17 +11,17 @@ import { RestaurantCardComponent } from '../components/restaurant-card.component
   imports: [EmptyStateComponent, ErrorStateComponent, RestaurantCardComponent, SpinnerComponent],
   template: `
     <header class="mb-6 max-w-2xl sm:mb-9">
-      <p class="mb-1 text-sm font-semibold tracking-wide text-food-secondary">Food delivery</p>
-      <h1 class="font-display text-[1.75rem] leading-[2.125rem] font-bold text-food-ink">
+      <p class="mb-1 text-sm font-semibold tracking-wide text-clay-ink">Food delivery</p>
+      <h1 class="font-display text-[1.75rem] leading-[2.125rem] font-bold text-ink">
         Restaurants
       </h1>
-      <p class="mt-2 text-sm leading-6 text-food-muted">
+      <p class="mt-2 text-sm leading-6 text-muted-ink">
         Choose a restaurant and explore what is available today.
       </p>
     </header>
 
     @if (restaurants.isLoading()) {
-      <div class="grid min-h-56 place-items-center rounded-food-md bg-white shadow-food-sm">
+      <div class="grid min-h-56 place-items-center rounded-tal-md bg-white shadow-tal-sm">
         <tal-spinner label="Loading restaurants" />
       </div>
     } @else if (restaurantError()) {

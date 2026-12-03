@@ -10,9 +10,9 @@ import { SpinnerComponent } from '@talabat/shared-ui';
     <main class="mx-auto grid min-h-[60vh] max-w-xl place-items-center px-3 py-8">
       <section class="text-center" aria-live="polite">
         <tal-spinner label="Completing sign-out" />
-        <h1 class="mt-3 font-display text-xl font-semibold text-food-ink">Signing you out</h1>
+        <h1 class="mt-3 font-display text-xl font-semibold text-ink">Signing you out</h1>
         @if (safeWarning()) {
-          <p class="mt-2 text-sm text-food-muted">Local authentication data has been cleared.</p>
+          <p class="mt-2 text-sm text-muted-ink">Local authentication data has been cleared.</p>
         }
       </section>
     </main>
