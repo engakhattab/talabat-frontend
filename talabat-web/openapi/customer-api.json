@@ -1192,6 +1192,132 @@
           }
         ]
       }
+    },
+    "/api/me/orders/{orderId}/cancel": {
+      "post": {
+        "tags": [
+          "Orders"
+        ],
+        "operationId": "CancelOrder",
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/CancelOrderRequest"
+                  }
+                ],
+                "nullable": true
+              }
+            },
+            "text/json": {
+              "schema": {
+                "type": "object",
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/CancelOrderRequest"
+                  }
+                ],
+                "nullable": true
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "type": "object",
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/CancelOrderRequest"
+                  }
+                ],
+                "nullable": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancelOrderResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "oauth2": [
+              "customer.api"
+            ]
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -1317,6 +1443,67 @@
           }
         }
       },
+      "CancellationActor": {
+        "enum": [
+          "Customer",
+          "Restaurant",
+          "Admin",
+          "System",
+          null
+        ]
+      },
+      "CancelOrderRequest": {
+        "required": [
+          "reasonCode",
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "reasonCode": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FulfillmentReasonCode"
+              }
+            ],
+            "nullable": true
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "CancelOrderResponse": {
+        "required": [
+          "orderId",
+          "status",
+          "reasonCode",
+          "cancelledAt"
+        ],
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CustomerOrderStatus"
+          },
+          "reasonCode": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FulfillmentReasonCode"
+              }
+            ],
+            "nullable": true
+          },
+          "cancelledAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "CartLineItemDto": {
         "required": [
           "productId",
@@ -1353,6 +1540,7 @@
           "id",
           "customerId",
           "restaurantId",
+          "restaurantName",
           "status",
           "items",
           "total"
@@ -1377,6 +1565,10 @@
             "format": "int32",
             "nullable": true,
             "x-nullable": true
+          },
+          "restaurantName": {
+            "type": "string",
+            "nullable": true
           },
           "status": {
             "type": "string"
@@ -1460,11 +1652,46 @@
           }
         }
       },
+      "CustomerOrderStatus": {
+        "enum": [
+          "Placed",
+          "Accepted",
+          "Preparing",
+          "ReadyForPickup",
+          "OnTheWay",
+          "Delivered",
+          "Rejected",
+          "Cancelled",
+          "DeliveryFailed"
+        ]
+      },
+      "FulfillmentReasonCode": {
+        "enum": [
+          "ItemsUnavailable",
+          "RestaurantBusy",
+          "RestaurantClosing",
+          "KitchenIssue",
+          "ChangedMind",
+          "OrderedByMistake",
+          "CustomerRequested",
+          "RestaurantRequested",
+          "RestaurantUnresponsive",
+          "NoDeliveryAgentAvailable",
+          "SuspectedFraud",
+          "AcceptanceTimeout",
+          "Other",
+          "CustomerUnreachable",
+          "WrongAddress",
+          "CustomerRefused",
+          null
+        ]
+      },
       "MenuProductDto": {
         "required": [
           "id",
           "name",
           "description",
+          "imageUrl",
           "price",
           "isAvailable"
         ],
@@ -1480,6 +1707,10 @@
           },
           "description": {
             "type": "string"
+          },
+          "imageUrl": {
+            "type": "string",
+            "nullable": true
           },
           "price": {
             "$ref": "#/components/schemas/MoneyDto"
@@ -1559,10 +1790,15 @@
           "id",
           "customerId",
           "restaurantId",
+          "restaurantName",
           "deliveryAddress",
           "items",
           "total",
-          "placedAt"
+          "placedAt",
+          "status",
+          "deliveryAgentAssigned",
+          "cancelledBy",
+          "reasonCode"
         ],
         "type": "object",
         "properties": {
@@ -1581,6 +1817,9 @@
             "type": "integer",
             "format": "int32"
           },
+          "restaurantName": {
+            "type": "string"
+          },
           "deliveryAddress": {
             "$ref": "#/components/schemas/OrderDeliveryAddressDto"
           },
@@ -1596,6 +1835,28 @@
           "placedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CustomerOrderStatus"
+          },
+          "deliveryAgentAssigned": {
+            "type": "boolean"
+          },
+          "cancelledBy": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CancellationActor"
+              }
+            ],
+            "nullable": true
+          },
+          "reasonCode": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FulfillmentReasonCode"
+              }
+            ],
+            "nullable": true
           }
         }
       },
@@ -1660,9 +1921,12 @@
         "required": [
           "id",
           "restaurantId",
+          "restaurantName",
           "total",
           "placedAt",
-          "itemCount"
+          "itemCount",
+          "status",
+          "deliveryAgentAssigned"
         ],
         "type": "object",
         "properties": {
@@ -1676,6 +1940,9 @@
             "type": "integer",
             "format": "int32"
           },
+          "restaurantName": {
+            "type": "string"
+          },
           "total": {
             "$ref": "#/components/schemas/MoneyDto"
           },
@@ -1687,6 +1954,12 @@
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": "integer",
             "format": "int32"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CustomerOrderStatus"
+          },
+          "deliveryAgentAssigned": {
+            "type": "boolean"
           }
         }
       },

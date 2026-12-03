@@ -18,6 +18,7 @@ describe('CartPage', () => {
     id: null,
     customerId: 12,
     restaurantId: null,
+    restaurantName: null,
     status: 'Empty',
     items: [],
     total: { amount: 0, currency: 'EGP' },
@@ -27,6 +28,7 @@ describe('CartPage', () => {
     id: 1,
     customerId: 12,
     restaurantId: 5,
+    restaurantName: 'Koshary Corner',
     status: 'Active',
     items: [
       {

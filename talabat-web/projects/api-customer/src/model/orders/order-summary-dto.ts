@@ -8,13 +8,19 @@
  * Do not edit the class manually.
  */
 import { MoneyDto } from '../shared/money-dto';
+import { CustomerOrderStatus } from './customer-order-status';
 
 
 export interface OrderSummaryDto { 
     id: number;
     restaurantId: number;
+    restaurantName: string;
     total: MoneyDto;
     placedAt: string;
     itemCount: number;
+    status: CustomerOrderStatus;
+    deliveryAgentAssigned: boolean;
 }
+
+
 

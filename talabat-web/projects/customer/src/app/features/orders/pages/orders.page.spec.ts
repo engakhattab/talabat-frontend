@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 
-import { OrdersApiService, OrderListResponse, OrderSummaryDto } from '@talabat/api-customer';
+import { CustomerOrderStatus, OrdersApiService, OrderListResponse, OrderSummaryDto } from '@talabat/api-customer';
 import { AppError, AppErrorCode } from '@talabat/core-http';
 
 import { OrdersPage } from './orders.page';
@@ -19,6 +19,9 @@ describe('OrdersPage', () => {
   const order7: OrderSummaryDto = {
     id: 7,
     restaurantId: 5,
+    restaurantName: 'Koshary Corner',
+    status: CustomerOrderStatus.Placed,
+    deliveryAgentAssigned: false,
     placedAt: '2026-08-06T14:30:00Z',
     itemCount: 2,
     total: money(350),
@@ -26,6 +29,9 @@ describe('OrdersPage', () => {
   const order8: OrderSummaryDto = {
     id: 8,
     restaurantId: 5,
+    restaurantName: 'Koshary Corner',
+    status: CustomerOrderStatus.Delivered,
+    deliveryAgentAssigned: true,
     placedAt: '2026-08-05T12:00:00Z',
     itemCount: 0,
     total: money(50),
