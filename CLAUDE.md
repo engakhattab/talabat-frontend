@@ -110,3 +110,17 @@ npm run e2e:preflight
   pickup data now exist. Plan: `docs/talabat-delivery-frontend-roadmap.md` (start with its Phase 1, app-neutral
   `core-*`; note the constitution's Scope Guard still lists `delivery` as deferred — confirm with the user).
 - Admin and Restaurant Owner apps are out of scope per the constitution's Scope Guard.
+
+## Agent skills
+
+### Issue tracker
+
+Issues live in GitHub Issues for `engakhattab/talabat-frontend` (via `gh`). See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: root `GLOSSARY.md` + `docs/adr/`. See `docs/agents/domain.md`.
