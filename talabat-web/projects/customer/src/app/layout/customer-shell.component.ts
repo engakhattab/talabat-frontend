@@ -16,7 +16,7 @@ import { CartEntryBarStore } from './cart-entry-bar.store';
       <main
         id="main-content"
         class="mx-auto w-full max-w-6xl flex-1 px-3 py-6 sm:px-6 sm:py-9 lg:px-9"
-        [attr.data-cart-entry]="bar.visible() ? 'shown' : null"
+        [attr.data-cart-entry]="cartEntry.visible() ? 'shown' : null"
       >
         <router-outlet />
       </main>
@@ -25,5 +25,5 @@ import { CartEntryBarStore } from './cart-entry-bar.store';
   `,
 })
 export class CustomerShellComponent {
-  protected readonly bar = inject(CartEntryBarStore);
+  protected readonly cartEntry = inject(CartEntryBarStore);
 }

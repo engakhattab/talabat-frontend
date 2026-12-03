@@ -7,7 +7,7 @@ import { CartEntryBarStore } from './cart-entry-bar.store';
   selector: 'tal-cart-entry-bar',
   imports: [RouterLink],
   template: `
-    @if (bar.visible()) {
+    @if (cartEntry.visible()) {
     <a
       routerLink="/cart"
       class="tal-cart-entry inline-flex items-center justify-center rounded-full bg-action px-5 shadow-tal-lg no-underline transition-colors hover:bg-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action focus-visible:ring-offset-2"
@@ -42,5 +42,5 @@ import { CartEntryBarStore } from './cart-entry-bar.store';
 })
 export class CartEntryBarComponent {
   protected readonly cart = inject(CartStore);
-  protected readonly bar = inject(CartEntryBarStore);
+  protected readonly cartEntry = inject(CartEntryBarStore);
 }

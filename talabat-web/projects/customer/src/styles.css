@@ -34,10 +34,12 @@
   /* Canvas and text */
   --color-cream: #f6efe4;
   --color-ink: #2a1b14;
+  --color-ink-hover: #4a3329;
   /* The one action colour */
   --color-action: #8e1b3a;
   --color-action-hover: #731530;
   --color-action-tint: #f5e3e7;
+  --color-action-line: #e7bcc6;
   /* Support tones (DESIGN.md: as text, use the -ink variants, which meet WCAG AA 4.5:1) */
   --color-clay: #c8553d;
   --color-clay-ink: #a63a24;
@@ -194,7 +196,7 @@ tal-spinner {
   }
 
   .tal-button--destructive:hover:not(:disabled) {
-    background: #4a3329;
+    background: var(--color-ink-hover);
   }
 
   .tal-button--size-lg {
@@ -357,7 +359,7 @@ tal-spinner {
     box-shadow: var(--shadow-tal-sm);
   }
   .tal-state--error {
-    border: 1px solid #e7bcc6;
+    border: 1px solid var(--color-action-line);
     background: var(--color-action-tint);
   }
 }

@@ -23,9 +23,11 @@ delivery information on cards.
 |---|---|---|
 | `cream` | `#F6EFE4` | Page canvas (`html`, `body`, header, mobile menu) |
 | `ink` | `#2A1B14` | Body text, headings, icons on light surfaces |
+| `ink-hover` | `#4A3329` | Hover state of `ink`-filled (destructive) buttons |
 | `action` | `#8E1B3A` | **The one action colour**: primary buttons, active navigation, focus ring, links that act |
 | `action-hover` | `#731530` | Hover/pressed state of `action` |
 | `action-tint` | `#F5E3E7` | Soft background for a selected option or an error field/notice |
+| `action-line` | `#E7BCC6` | Border of an `action-tint` error state |
 | `clay` | `#C8553D` | Accent surfaces, illustrations, large display text only |
 | `clay-ink` | `#A63A24` | **Text** in the clay role: error messages, accent text, accent hover |
 | `saffron` | `#E9B44C` | Highlight surfaces, badges, icons |
@@ -76,7 +78,8 @@ Ratios are WCAG 2.x relative-luminance contrast, measured on the hex values abov
   (Segoe UI / Tahoma on Windows, Noto on Android/Linux, Geeza Pro on Apple). The Readex Pro Arabic subset is deferred to
   the i18n phase (spec §6).
 - The Fraunces face is declared for weights 400–500 and `font-synthesis: none` is set, so a heavier request
-  (`font-bold`) renders at 500 instead of a faux bold.
+  (`font-bold`) renders at 500 instead of a faux bold. New code writes `font-normal` or `font-medium` on display text;
+  the `font-bold`/`font-semibold` classes still on out-of-scope headings are removed in Phase 9b.
 - Scale (rem, 16px root): body 0.875 / 1.375 line-height; small 0.75; h3 1.125; h2 1.25–1.5; page title 1.5–1.875;
   brand 1.5.
 
@@ -111,7 +114,8 @@ Shared primitives live in `projects/shared-ui` (domain-free) and are styled by t
   links and the session action; focus moves into the panel and is trapped there (`cdkTrapFocus`), Escape closes it and
   returns focus to the button, and any navigation closes it. The header never wraps.
 - **Cart entry** (`tal-cart-entry`): a floating `action` pill at the inline-end/bottom corner, sized and placed by
-  `--tal-cart-entry-size` and `--tal-cart-entry-offset`. It is **hidden** on `/cart` and `/checkout/**` (their own
+  `--tal-cart-entry-size` and `--tal-cart-entry-offset` (the block-end offset adds the bottom safe-area inset; the
+  inline offset does not, because the side insets are physical). It is **hidden** on `/cart` and `/checkout/**` (their own
   totals and primary actions sit there) and **while any dialog is open**. While it is shown, `main` reserves
   `--tal-cart-entry-space` (size + both offsets + the safe-area inset) at its block end, so it can never cover a
   primary action, totals or the last item.
@@ -121,7 +125,8 @@ Shared primitives live in `projects/shared-ui` (domain-free) and are styled by t
 - Logical properties only: `ps-*`/`pe-*`/`ms-*`/`me-*`, `start-*`/`end-*`, `inset-inline-*`, `inset-block-*`,
   `padding-block-end`. Never `pl-*`/`pr-*`/`ml-*`/`mr-*`, `left`/`right`, or `env(safe-area-inset-left|right)`.
 - Directional icons (arrows, chevrons, the status stepper) flip with `:dir(rtl)` (for example
-  `:dir(rtl) .tal-icon-directional { transform: scaleX(-1); }`).
+  `:dir(rtl) .tal-icon-directional { transform: scaleX(-1); }`). No directional icon exists yet, so the rule is added to
+  `styles.css` with the first one (the T6 status stepper).
 - Text alignment uses `start`/`end`, never `left`/`right`.
 - Every screen a phase touches gets an RTL smoke screenshot (`dir="rtl"`, no translation) at its gate.
 
