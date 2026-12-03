@@ -1,16 +1,9 @@
-import {
-  EnvironmentInjector,
-  EnvironmentProviders,
-  FactoryProvider,
-  inject,
-  makeEnvironmentProviders,
-  provideAppInitializer,
-} from '@angular/core';
+import { EnvironmentProviders, FactoryProvider, inject, makeEnvironmentProviders } from '@angular/core';
 import { UserManager } from 'oidc-client-ts';
 
-import { AuthStore } from './auth.store';
 import { OIDC_ADAPTER } from './oidc-adapter';
 import { OidcClientAdapter } from './oidc-client.adapter';
+import { provideAuthSessionRestore } from './provide-auth-session-restore';
 import {
   AUTH_CONFIG_READY,
   AUTH_RUNTIME_CONFIG,
@@ -33,11 +26,6 @@ export function provideAuth(
         return new OidcClientAdapter(new UserManager(runtime.settings));
       },
     },
-    provideAppInitializer(async () => {
-      const configReady = inject(AUTH_CONFIG_READY);
-      const injector = inject(EnvironmentInjector);
-      await configReady;
-      await injector.get(AuthStore).initialize();
-    }),
+    provideAuthSessionRestore(),
   ]);
 }

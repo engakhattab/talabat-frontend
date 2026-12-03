@@ -19,7 +19,8 @@ export class OidcClientAdapter implements OidcAdapter {
   async initialize(): Promise<OidcSession | null> {
     await this.manager.clearStaleState();
     const user = await this.manager.getUser();
-    return user && user.expired !== true ? this.toSession(user) : null;
+    if (user && user.expired !== true) return this.toSession(user);
+    return this.restoreSilently();
   }
 
   startSignIn(returnUrl: string): Promise<void> {
@@ -45,6 +46,19 @@ export class OidcClientAdapter implements OidcAdapter {
 
   setLifecycleHandlers(handlers: OidcLifecycleHandlers): void {
     this.handlers = handlers;
+  }
+
+  /**
+   * Hidden-iframe prompt=none sign-in (D12). Identity answers login_required when it has no session, or when the
+   * browser blocks its cookie in a third-party context (e.g. Incognito): both mean "stay a guest", never an error.
+   */
+  private async restoreSilently(): Promise<OidcSession | null> {
+    try {
+      const user = await this.manager.signinSilent();
+      return user && user.expired !== true ? this.toSession(user) : null;
+    } catch {
+      return null;
+    }
   }
 
   private toSession(user: User): OidcSession {
