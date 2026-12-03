@@ -3,7 +3,7 @@ Sync Impact Report:
 - Version change: v1.1.0 -> v2.0.0 (MAJOR: a principle is redefined and a design system is removed)
 - Ratification: 2026-08-01
 - Last Amended: 2026-12-03
-- Decision records: docs/adr/0001-replace-fooddash-with-direction-a.md; specs/006-customer-order-tracking/design.md D1-D4
+- Decision records: docs/adr/0001-replace-fooddash-with-direction-a.md; specs/006-customer-order-tracking/design.md D1-D3 and D5
 - Modified principles:
   * Principle VIII: "FoodDash Design System, Accessibility & UI Boundaries" -> "Design System, Accessibility & UI Boundaries".
     Tokens and fonts move out of the constitution; talabat-web/DESIGN.md (direction A, written by Phase 3 ticket T3) is the
@@ -17,7 +17,7 @@ Sync Impact Report:
   * Quality Gate 5: phase exit criteria come from ROADMAP.md (backend repository), not talabat-angular-plan-v2.md.
 - Added sections:
   * Quality Gate 6: a learning walkthrough per ticket (docs/learning/README.md).
-- Removed sections: None
+- Removed: the FoodDash design system (fooddash-DESIGN.md) and the parked genesis-DESIGN.md; no constitution section removed
 - Follow-ups: talabat-web/DESIGN.md does not exist until Phase 3 ticket T3 writes it; until then the existing tokens in
   styles.css stay as they are and no new visual direction is introduced.
 -->
@@ -70,7 +70,7 @@ Developers and AI agents MUST implement only the single active phase. Starting s
 - **Workspace Structure**: Single Angular CLI workspace. (Nx transition is deferred until 3+ applications or 3+ core developers).
 - **Applications**: `customer` application on port 4200 (responsive web) and `delivery` application on port 4300 (mobile-first layout, no desktop breakpoints).
 - **Styling Framework**: Tailwind CSS v4 with CSS-first `@theme`, alongside Angular CDK for behavioral primitives (`Overlay`, `Dialog`, `A11yModule`, `BidiModule`). **Angular Material MUST NOT be installed**.
-- **Design System**: `talabat-web/DESIGN.md` (direction A, see ADR-0001) governs every application; app-specific skins (for example a denser operations skin with 56px Delivery touch targets) live inside it, not in separate files. Amendment 2.0.0 removes `fooddash-DESIGN.md`; it and `genesis-DESIGN.md` are deleted from the repository and MUST NOT be revived without a formal amendment.
+- **Design System**: `talabat-web/DESIGN.md` (direction A, "Cairo evening market"; see `docs/adr/0001-replace-fooddash-with-direction-a.md`) governs every application; app-specific skins (for example a denser operations skin with 56px Delivery touch targets) live inside it, not in separate files. Amendment 2.0.0 removes `fooddash-DESIGN.md`; it and `genesis-DESIGN.md` are deleted from the repository and MUST NOT be revived without a formal amendment.
 - **State Management**: Signals and services. Higher-level state management libraries (NgRx, SignalStore, Akita) MUST NOT be introduced without a formal constitution amendment.
 - **Error Handling Contract**: All API errors conform to RFC 9457 `ProblemDetails` with `errorCode` at the root. A single interceptor maps them to typed application errors; features branch on typed codes.
 - **Customer Profile Gate**: A `GET /api/me/profile` returning 404 is the single authoritative signal that no customer profile exists. Secondary 409 responses from `api/me/*` endpoints are handled defensively by the interceptor.
@@ -89,7 +89,7 @@ Developers and AI agents MUST implement only the single active phase. Starting s
 3. Every feature route MUST be lazy-loaded. Build bundle budgets MUST fail the build if exceeded.
 4. Test priority order: Route guards → Error mapping → Stores → Components with business/display logic → End-to-End happy path.
 5. Each phase MUST meet the exit criteria in `ROADMAP.md` (backend repository) and in its accepted design before the next phase begins.
-6. A ticket is not done without its learning walkthrough: `docs/learning/T<n>-technical-walkthrough.md`, written to the format in `docs/learning/README.md`, committed on the ticket branch and linked in the PR body.
+6. A ticket (or any other code, test, contract, or configuration change) is not done without its learning walkthrough, named, written, and committed as `docs/learning/README.md` defines (for a ticket: `docs/learning/T<n>-technical-walkthrough.md`) and linked in the PR body.
 
 ## Governance & Compliance Verification
 

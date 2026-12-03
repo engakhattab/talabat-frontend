@@ -47,6 +47,7 @@ two design files left in the repository would stay as references an agent could 
 - From Phase 3 on, every screen (and Phases 5, 7 and 9 from day one) builds on `talabat-web/DESIGN.md`.
 - Between T1 and T3 the constitution names a file that does not exist yet; T2 changes no UI, so nothing is built against
   it in that window.
-- Older learning guides and reports under `docs/` that mention FoodDash stay as history; they are not governing
-  documents.
+- Older learning guides and reports under `docs/`, and the one-off prompt files at the repository root
+  (`phase-9-fooddash-ui-alignment-prompt.md`, `fooddash-ui-consistency-repair-prompt.md`, …), stay as history: they are
+  not governing documents and must not be followed for new work.
 - Changing a colour or font is now a `DESIGN.md` change reviewed in a PR, not a constitution amendment.

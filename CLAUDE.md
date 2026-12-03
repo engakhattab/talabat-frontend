@@ -41,15 +41,15 @@ Customer app layout: `projects/customer/src/app/{core,layout,ui,features/<featur
   the single "no profile" signal.
 - **UI**: Tailwind v4 `@theme` tokens + Angular CDK only; logical CSS properties only (`ps/pe/ms/me`); responsive at
   320/768/1280px and 200% zoom; touch targets ≥ 42px (customer) / 56px (delivery). Design source:
-  `talabat-web/DESIGN.md` only (written in Phase 3 ticket T3; see `docs/adr/0001-replace-fooddash-with-direction-a.md`).
+  `talabat-web/DESIGN.md` only (direction A, "Cairo evening market"; written by ticket T3; see `docs/adr/0001-replace-fooddash-with-direction-a.md`).
 - **Naming**: `*.page.ts`, `*.component.ts`, `*.store.ts`, `*.guard.ts`, `*.interceptor.ts`, `*.pipe.ts`; one public
   symbol per file; barrels only at library roots. Strict TS — no `any`, no non-null assertions on API data.
 - **Git**: follows `ROADMAP.md` working rule 5: integration branch `feature/phase-<n>-<slug>` off `master`, one branch
   and PR per ticket into it, one final PR into `master` after the phase gate; **merge commits on every PR, never squash**.
   Clean baseline before each ticket; contract/client regeneration in its own commit, separate from features;
   Conventional Commits; never weaken or delete tests to pass a gate.
-- **Learning walkthroughs**: Every ticket ships a learning walkthrough (`docs/learning/T<n>-technical-walkthrough.md`, format in
-  `docs/learning/README.md`); a ticket is not done without it (constitution Quality Gate 6).
+- **Learning walkthroughs**: every change ships a learning walkthrough; the rule, file name and format are in
+  `docs/learning/README.md` (constitution Quality Gate 6).
 - **Git attribution (strict, permanent):** Never add Claude, Anthropic, or AI attribution as git commit author or via
   `Co-authored-by` trailer. All commits must strictly use the local git config user and email with zero AI
   co-authorship metadata.
@@ -105,7 +105,7 @@ npm run e2e:preflight
 
 ## Current status and next work
 
-Current position: see `ROADMAP.md` in the backend repository (kept up to date there only). This file carries no phase number.
+Current position: see [`ROADMAP.md`](https://github.com/engakhattab/Talabat_API/blob/main/ROADMAP.md) in the backend repository (`D:\link-dev\talabat\ROADMAP.md`) (kept up to date there only). This file carries no phase number.
 
 - The Delivery app plan is `docs/talabat-delivery-frontend-roadmap.md`; the constitution's Scope Guard still lists
   `delivery` as deferred, so confirm with the user before starting it.
