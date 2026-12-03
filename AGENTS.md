@@ -1,7 +1,7 @@
 # Agent Context
 
 Full project context (workspace map, rules, commands, gotchas, current status) lives in `CLAUDE.md`. Read it first.
-The binding rules are in `.specify/memory/constitution.md` (v1.1.0); when anything conflicts, the constitution wins.
+The binding rules are in `.specify/memory/constitution.md` (v2.0.0); when anything conflicts, the constitution wins.
 
 ## Git attribution (strict, permanent)
 
@@ -9,15 +9,16 @@ Never add Claude, Anthropic, or AI attribution as git commit author or via `Co-a
 strictly use the local git config user and email with zero AI co-authorship metadata.
 
 <!-- SPECKIT START -->
-Current roadmap increment:
+Current position: see `ROADMAP.md` in the backend repository (kept up to date there only).
 
-- Phase: **Phase 11 — customer release hardening** (`specs/005-release-hardening`), committed. Open tasks: T036 manual
-  address acceptance, T038 runbook finalization, T039 the ordered release gate.
-- Branch: `master` (default). Start new work on a task branch from `master` and open a PR back into it.
-- Next candidate: Delivery application, per `docs/talabat-delivery-frontend-roadmap.md` (backend blockers resolved;
-  the constitution's Scope Guard still lists it as deferred, so confirm with the user before starting).
+- Branching: `ROADMAP.md` working rule 5. Each ticket branches off the phase integration branch
+  (`feature/phase-<n>-<slug>`) and opens its PR into it; one final PR into `master` after the gate. Merge commits on
+  every PR, never squash.
+- Design reference: `talabat-web/DESIGN.md` only (ADR-0001).
+- Every ticket ships a learning walkthrough (`docs/learning/T<n>-technical-walkthrough.md`, format in
+  `docs/learning/README.md`); a ticket is not done without it (constitution Quality Gate 6).
 
 Key guardrails: the backend is authoritative; all HTTP goes through generated `api-*` clients (never hand-edited);
 tokens stay in memory; only one phase at a time, from a clean baseline; contract regeneration is committed separately
-from feature code.
+from feature code; tests are written first and never weakened.
 <!-- SPECKIT END -->
