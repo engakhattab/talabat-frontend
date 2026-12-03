@@ -216,4 +216,24 @@ describe('AddressFormModalComponent', () => {
 
     expect(profileStore.addAddress).toHaveBeenCalledTimes(1);
   });
+
+  it('address dialog shows no required error on open, only after touch or submit', () => {
+    const text = (): string => fixture.nativeElement.textContent as string;
+    expect(text()).not.toContain('is required.');
+    expect(fixture.nativeElement.querySelector('[aria-invalid="true"]')).toBeNull();
+
+    const street = fixture.nativeElement.querySelector('#address-street') as HTMLInputElement;
+    street.dispatchEvent(new Event('blur'));
+    fixture.detectChanges();
+
+    expect(text()).toContain('Street is required.');
+    expect(text()).not.toContain('City is required.');
+
+    const form = fixture.nativeElement.querySelector('form') as HTMLFormElement;
+    form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+    fixture.detectChanges();
+
+    expect(text()).toContain('Building number is required.');
+    expect(text()).toContain('City is required.');
+  });
 });

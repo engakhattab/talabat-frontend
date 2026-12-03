@@ -448,4 +448,31 @@ describe('OrdersPage', () => {
       expect(api.getOrders).toHaveBeenLastCalledWith({ page: 2, pageSize: 10 });
     });
   });
+
+  describe('cart and checkout polish (T8)', () => {
+    it('item count reads "1 item" and "2 items"', async () => {
+      api.getOrders.mockReturnValue(
+        of({ ...pageOneResponse, items: [{ ...order7, itemCount: 1 }, { ...order8, id: 9, itemCount: 2 }] }),
+      );
+
+      fixture.detectChanges();
+      await waitForLoadedPage(1);
+
+      const text = fixture.nativeElement.textContent as string;
+      expect(text).toContain('1 item');
+      expect(text).not.toContain('1 items');
+      expect(text).toContain('2 items');
+    });
+
+    it('every money value uses the Money pipe in one format', async () => {
+      api.getOrders.mockReturnValue(of(pageOneResponse));
+
+      fixture.detectChanges();
+      await waitForLoadedPage(1);
+
+      const text = fixture.nativeElement.textContent as string;
+      expect(text).toContain('EGP 350.00');
+      expect(text).not.toMatch(/\d\s*EGP/);
+    });
+  });
 });
