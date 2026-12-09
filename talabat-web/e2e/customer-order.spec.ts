@@ -207,6 +207,7 @@ async function readOrderIds(page: Page): Promise<string[]> {
 }
 
 async function assertKeyboardAndResponsiveOrderingControls(page: Page): Promise<void> {
+  const originalViewport = page.viewportSize();
   await page.setViewportSize({ width: 320, height: 720 });
   await expect(page.getByRole('button', { name: 'Place Order', exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -218,4 +219,8 @@ async function assertKeyboardAndResponsiveOrderingControls(page: Page): Promise<
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(placeOrder).toBeEnabled();
+
+  // Below 768px the header moves its account actions into the mobile menu (T3), so the rest of the
+  // journey runs at the original desktop size again.
+  if (originalViewport) await page.setViewportSize(originalViewport);
 }
