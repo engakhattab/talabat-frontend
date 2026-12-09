@@ -91,7 +91,7 @@ test('anonymous-to-order happy path uses live OIDC and dynamic order verificatio
     await expect(page.getByRole('heading', { name: 'Order Details' })).toBeVisible();
     await expect(page.getByText(`Order #${orderId}`, { exact: true })).toBeVisible();
     await expect(page.getByText(happyProduct.name, { exact: true })).toBeVisible();
-    await expect(page.getByText('Order confirmed', { exact: true })).toBeVisible();
+    await expect(page.locator('tal-status-chip').first()).toHaveText('Placed');
     await expect(page.getByText(prepared.addresses.default.label)).toBeVisible();
 
     await page.goto(`${E2E_SPA_URL}/cart`);
