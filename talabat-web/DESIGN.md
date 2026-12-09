@@ -36,11 +36,12 @@ delivery information on cards.
 | `line` | `#DDD0BD` | Borders and dividers |
 | `muted` | `#8A7A6E` | Non-text only: hover borders, disabled outlines, decorative icons |
 | `muted-ink` | `#6E5F54` | **Secondary text**: hints, metadata, captions |
-| `open` | `#3D7A57` | Open now, success, delivered |
+| `open` | `#3D7A57` | Open now, success, delivered (surfaces, borders, icons) |
+| `open-ink` | `#356C4D` | **Success text**: status chips, success notices |
 | white `#FFFFFF` | — | Card, input and dialog surfaces on the cream canvas |
 
 Status chip backgrounds (`--tal-status-*` on `:root`): delivered `#E2EEE6`, preparing `#F8ECD2`, cancelled `#F5E3E7`,
-on the way `sand`. Their text uses `open`, `saffron-ink`, `clay-ink` and `ink`.
+on the way `sand`. Their text uses `open-ink`, `saffron-ink`, `clay-ink` and `ink`.
 
 ### 2.1 Text contrast rule (owner-approved addition to D5, 2026-12-03)
 
@@ -57,7 +58,8 @@ them fail WCAG AA (4.5:1) as small text, so every small text colour in those rol
 | `saffron-ink` `#7D5A12` | 5.50 | 6.28 | 4.77 | Yes |
 | `ink` `#2A1B14` | 14.53 | 16.60 | 12.61 | Yes |
 | `action` `#8E1B3A` | 7.76 | 8.87 | 6.74 | Yes |
-| `open` `#3D7A57` | 4.46 | 5.10 | 3.87 | On white surfaces only (or ≥ 18.66px bold / 24px) |
+| `open` `#3D7A57` | 4.46 | 5.10 | 3.87 | On white surfaces only (or ≥ 18.66px bold / 24px); 4.27 on the delivered chip, so use `open-ink` |
+| `open-ink` `#356C4D` | 5.40 | 6.17 | 4.69 | Yes (5.17 on the delivered chip `#E2EEE6`; added by the Phase 3 gate) |
 | white on `action` | — | 8.87 | — | Yes (primary buttons) |
 
 Ratios are WCAG 2.x relative-luminance contrast, measured on the hex values above.

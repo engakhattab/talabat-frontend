@@ -137,7 +137,7 @@ interface ProfileFormModel {
 
             @if (saveSuccess()) {
               <p
-                class="mt-4 rounded-tal-md border border-open bg-sand px-3 py-2 text-sm font-medium text-open"
+                class="mt-4 rounded-tal-md border border-open bg-sand px-3 py-2 text-sm font-medium text-open-ink"
                 role="status"
               >
                 Your profile has been updated.

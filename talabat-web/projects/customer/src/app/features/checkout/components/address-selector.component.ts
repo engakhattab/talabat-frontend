@@ -11,7 +11,7 @@ import { CheckoutStore } from '../checkout.store';
     >
       <h2 class="text-sm font-semibold text-ink">Delivery address</h2>
 
-      <fieldset class="mt-3 space-y-2">
+      <fieldset class="mt-3 min-w-0 space-y-2">
         <legend class="sr-only">Choose a delivery address</legend>
         @for (address of addresses(); track address.id) {
           <label

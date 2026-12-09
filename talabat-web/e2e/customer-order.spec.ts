@@ -61,7 +61,9 @@ test('anonymous-to-order happy path uses live OIDC and dynamic order verificatio
 
     await page.goto(`${E2E_SPA_URL}/profile`);
     await expect(page.getByRole('heading', { name: 'Your Profile' })).toBeVisible();
-    await expect(page.getByText(prepared.customer.displayName, { exact: true })).toBeVisible();
+    await expect(
+      page.getByLabel('Account details').getByText(prepared.customer.displayName, { exact: true }),
+    ).toBeVisible();
     const savedAddresses = page.locator('section[aria-label="Saved delivery addresses"]');
     await expect(savedAddresses.getByText(prepared.addresses.default.label)).toBeVisible();
     await expect(savedAddresses.getByText('Default', { exact: true })).toBeVisible();
@@ -91,7 +93,7 @@ test('anonymous-to-order happy path uses live OIDC and dynamic order verificatio
     await expect(page.getByRole('heading', { name: 'Order Details' })).toBeVisible();
     await expect(page.getByText(`Order #${orderId}`, { exact: true })).toBeVisible();
     await expect(page.getByText(happyProduct.name, { exact: true })).toBeVisible();
-    await expect(page.getByText('Order confirmed', { exact: true })).toBeVisible();
+    await expect(page.locator('tal-status-chip').first()).toHaveText('Placed');
     await expect(page.getByText(prepared.addresses.default.label)).toBeVisible();
 
     await page.goto(`${E2E_SPA_URL}/cart`);
@@ -205,6 +207,7 @@ async function readOrderIds(page: Page): Promise<string[]> {
 }
 
 async function assertKeyboardAndResponsiveOrderingControls(page: Page): Promise<void> {
+  const originalViewport = page.viewportSize();
   await page.setViewportSize({ width: 320, height: 720 });
   await expect(page.getByRole('button', { name: 'Place Order', exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -216,4 +219,8 @@ async function assertKeyboardAndResponsiveOrderingControls(page: Page): Promise<
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(placeOrder).toBeEnabled();
+
+  // Below 768px the header moves its account actions into the mobile menu (T3), so the rest of the
+  // journey runs at the original desktop size again.
+  if (originalViewport) await page.setViewportSize(originalViewport);
 }
