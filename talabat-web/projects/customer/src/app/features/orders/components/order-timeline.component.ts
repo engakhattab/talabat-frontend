@@ -10,6 +10,8 @@ type StepState = 'done' | 'current' | 'pending' | 'failed';
 interface TimelineStep {
   readonly label: string;
   readonly state: StepState;
+  /** The order is at this step (aria-current), even when the step is done (Delivered). */
+  readonly current: boolean;
   readonly showPlacedAt: boolean;
   readonly showAgent: boolean;
   readonly reason: string | null;
@@ -38,7 +40,7 @@ const NORMAL_PATH: readonly CustomerOrderStatus[] = [
         <li
           class="tal-stepper__step"
           [attr.data-state]="step.state"
-          [attr.aria-current]="step.state === 'current' || step.state === 'failed' ? 'step' : null"
+          [attr.aria-current]="step.current ? 'step' : null"
         >
           <span class="tal-stepper__marker" aria-hidden="true">
             @if (step.state === 'done') {
@@ -83,12 +85,20 @@ export class OrderTimelineComponent {
     const path = failed ? NORMAL_PATH.slice(0, -1) : NORMAL_PATH;
     const currentIndex = failed ? path.length : (ORDER_STATUS_COPY[status].pathIndex ?? 0);
 
+    // Delivered is terminal (design G16): its own step is done too, and no agent line is shown.
+    const delivered = status === CustomerOrderStatus.Delivered;
+
     const steps: TimelineStep[] = path.map((step, index) => {
       const state: StepState =
-        index < currentIndex ? 'done' : index === currentIndex ? 'current' : 'pending';
+        index < currentIndex || (delivered && index === currentIndex)
+          ? 'done'
+          : index === currentIndex
+            ? 'current'
+            : 'pending';
       return {
         label: ORDER_STATUS_COPY[step].label,
         state,
+        current: index === currentIndex,
         showPlacedAt: step === CustomerOrderStatus.Placed,
         showAgent: state === 'current' && this.deliveryAgentAssigned(),
         reason: null,
@@ -99,6 +109,7 @@ export class OrderTimelineComponent {
       steps.push({
         label: ORDER_STATUS_COPY[status].label,
         state: 'failed',
+        current: true,
         showPlacedAt: false,
         showAgent: false,
         reason: orderReasonCopy(this.reasonCode()),
