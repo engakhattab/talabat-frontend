@@ -50,6 +50,7 @@
   --color-muted: #8a7a6e;
   --color-muted-ink: #6e5f54;
   --color-open: #3d7a57;
+  --color-open-ink: #356c4d;
   --font-sans: 'Readex Pro Variable', 'Segoe UI', Tahoma, 'Noto Sans Arabic', 'Geeza Pro', system-ui, sans-serif;
   --font-display: 'Fraunces Variable', Georgia, 'Segoe UI', Tahoma, 'Noto Naskh Arabic', 'Geeza Pro', serif;
   --font-mono: ui-monospace, Consolas, 'Courier New', monospace;
@@ -300,7 +301,7 @@ tal-spinner {
 
   .tal-status-chip--success {
     background: var(--tal-status-delivered-bg);
-    color: var(--color-open);
+    color: var(--color-open-ink);
   }
   .tal-status-chip--warning {
     background: var(--tal-status-preparing-bg);

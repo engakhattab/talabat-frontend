@@ -45,7 +45,7 @@ describe('text contrast (DESIGN.md §2.1)', () => {
       'utf8',
     );
     const classes = [...source.matchAll(/class="([^"]*)"/gu)].map((m) => m[1] ?? '');
-    const offenders = classes.filter((c) => /\bbg-sand\b/u.test(c) && /\btext-open\b/u.test(c));
+    const offenders = classes.filter((c) => /\bbg-sand\b/u.test(c) && /\btext-open(?![-\w])/u.test(c));
     expect(offenders).toEqual([]);
   });
 });
