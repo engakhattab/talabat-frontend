@@ -348,8 +348,15 @@ describe('OrderDetailsPage', () => {
           'On the way',
           'Delivered',
         ]);
+        // Gate finding G5 (D14 revised): Delivered is terminal, so its own step shows as done too.
+        const terminal = status === CustomerOrderStatus.Delivered;
         all.forEach((step, position) => {
-          const expected = position < index ? 'done' : position === index ? 'current' : 'pending';
+          const expected =
+            position < index || (terminal && position === index)
+              ? 'done'
+              : position === index
+                ? 'current'
+                : 'pending';
           expect(stepState(step)).toBe(expected);
           expect(step.getAttribute('aria-current')).toBe(position === index ? 'step' : null);
         });
@@ -395,6 +402,12 @@ describe('OrderDetailsPage', () => {
       fixture.destroy();
       const unassigned = await render(withStatus(CustomerOrderStatus.ReadyForPickup));
       expect(unassigned.textContent).not.toContain('Delivery Agent assigned');
+    });
+
+    it('a Delivered order shows no "Delivery Agent assigned" line (G5)', async () => {
+      const root = await render(withStatus(CustomerOrderStatus.Delivered, { deliveryAgentAssigned: true }));
+
+      expect(root.textContent).not.toContain('Delivery Agent assigned');
     });
 
     it.each([
