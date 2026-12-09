@@ -232,8 +232,9 @@ on a path, not an event log.
 - **Order details, normal path:** vertical stepper (`<ol>`): Placed → Accepted → Preparing → Ready for pickup → On the
   way → Delivered. Steps before the current one are done, the current one has `aria-current="step"`, later ones are
   pending. **No timestamps**, except the order's `placedAt` beside "Placed". `Preparing` (optional in the backend) shows
-  as done once the order is past it.
-- `deliveryAgentAssigned = true` shows "Delivery Agent assigned" under the current step.
+  as done once the order is past it. **`Delivered` is terminal:** its own step shows as done too and keeps
+  `aria-current="step"` (G16).
+- `deliveryAgentAssigned = true` shows "Delivery Agent assigned" under the current step, never on a `Delivered` order (G16).
 - **`Rejected` / `Cancelled`:** no stepper (the step where it stopped is unknown: a restaurant may cancel after
   acceptance). A card shows the status, who cancelled — `Customer` → "You cancelled this order", `Restaurant` → "The
   restaurant", `Admin` → "Talabat", `System` → "Cancelled automatically" — and the *Reason Code* as a customer sentence.
@@ -506,6 +507,7 @@ Phase 9b, and the note that Phases 5/7/9 build on `talabat-web/DESIGN.md`.
 | G12 | Timeline? | Stepper without timestamps (except `placedAt` on Placed); card for Rejected/Cancelled; partial for DeliveryFailed; chip + dots on the list; "Other reason" fallback; `aria-live` on change only; `System` → "Cancelled automatically" |
 | G13 | Cancel UX? | Details only, while `Placed`; optional reason (`null` for "Prefer not to say"), `Other` needs a note ≤ 500; `OrderNoLongerCancellable` and `ConcurrencyConflict` → refetch, the new status decides |
 | G14 | Ticket cut? | **B1, B2, T1 (governance, docs only), T2 contract, T3 design system, T4–T8**, blocked-by as §5; B2 has no blocking link |
+| G16 | How does a `Delivered` order look in the stepper? (Phase 3 gate finding G5, 2026-12-09) | Every step done, including Delivered, which keeps `aria-current="step"`; no "Delivery Agent assigned" line on a delivered order |
 | G15 | Silent restore across `http://localhost:4200` ↔ `https://localhost:7237`? (spec review) | **T4 starts with a spike**; on failure stop and ask: (a) top-level silent redirect, (b) refresh token in `sessionStorage` + amendment, (c) guest header until a protected page |
 
 ## 8. Phase 3 completion gate
