@@ -61,7 +61,9 @@ test('anonymous-to-order happy path uses live OIDC and dynamic order verificatio
 
     await page.goto(`${E2E_SPA_URL}/profile`);
     await expect(page.getByRole('heading', { name: 'Your Profile' })).toBeVisible();
-    await expect(page.getByText(prepared.customer.displayName, { exact: true })).toBeVisible();
+    await expect(
+      page.getByLabel('Account details').getByText(prepared.customer.displayName, { exact: true }),
+    ).toBeVisible();
     const savedAddresses = page.locator('section[aria-label="Saved delivery addresses"]');
     await expect(savedAddresses.getByText(prepared.addresses.default.label)).toBeVisible();
     await expect(savedAddresses.getByText('Default', { exact: true })).toBeVisible();
