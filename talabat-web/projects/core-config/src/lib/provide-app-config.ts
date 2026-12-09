@@ -7,7 +7,14 @@ import {
 
 import { APP_CONFIG, APP_CONFIG_READY, AppConfig } from './app-config';
 
-const PUBLIC_CONFIG_KEYS = ['identityAuthority', 'customerApiBaseUrl', 'clientId', 'scopes'] as const;
+const PUBLIC_CONFIG_KEYS = [
+  'identityAuthority',
+  'customerApiBaseUrl',
+  'clientId',
+  'scopes',
+  'orderStatusPollMs',
+  'orderListPollMs',
+] as const;
 
 export class AppConfigError extends Error {
   constructor(message: string) {
@@ -52,6 +59,12 @@ function assertAbsoluteHttpUrl(value: unknown, key: string): asserts value is st
   }
 }
 
+function assertPositiveInteger(value: unknown, key: string): asserts value is number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value <= 0) {
+    throw new AppConfigError(`Invalid runtime config: "${key}" must be a positive integer`);
+  }
+}
+
 export function parseAppConfig(value: unknown): AppConfig {
   if (!isRecord(value)) {
     throw new AppConfigError('Invalid runtime config: expected a JSON object');
@@ -61,15 +74,21 @@ export function parseAppConfig(value: unknown): AppConfig {
   const customerApiBaseUrl = value['customerApiBaseUrl'];
   const clientId = value['clientId'];
   const scopes = value['scopes'];
+  const orderStatusPollMs = value['orderStatusPollMs'];
+  const orderListPollMs = value['orderListPollMs'];
   assertAbsoluteHttpUrl(identityAuthority, 'identityAuthority');
   assertAbsoluteHttpUrl(customerApiBaseUrl, 'customerApiBaseUrl');
   assertNonEmptyString(clientId, 'clientId');
   assertNonEmptyString(scopes, 'scopes');
+  assertPositiveInteger(orderStatusPollMs, 'orderStatusPollMs');
+  assertPositiveInteger(orderListPollMs, 'orderListPollMs');
   return {
     identityAuthority,
     customerApiBaseUrl,
     clientId,
     scopes,
+    orderStatusPollMs,
+    orderListPollMs,
   };
 }
 

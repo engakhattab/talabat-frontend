@@ -1,3 +1,4 @@
+import { CountPipe } from './count.pipe';
 import { formatDateTime } from './date-time-format';
 import { MoneyPipe } from './money.pipe';
 
@@ -10,5 +11,13 @@ describe('shared display utilities', () => {
   it('uses a safe placeholder for invalid date-time values', () => {
     expect(formatDateTime('not-a-date')).toBe('—');
     expect(formatDateTime(null)).toBe('—');
+  });
+
+  it('reads a count in singular for one and plural otherwise', () => {
+    const pipe = new CountPipe();
+    expect(pipe.transform(1, 'item')).toBe('1 item');
+    expect(pipe.transform(2, 'item')).toBe('2 items');
+    expect(pipe.transform(0, 'item')).toBe('0 items');
+    expect(pipe.transform(3, 'box', 'boxes')).toBe('3 boxes');
   });
 });

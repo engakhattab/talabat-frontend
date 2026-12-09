@@ -61,6 +61,15 @@ describe('AddressSelectorComponent', () => {
     return created;
   };
 
+  // Gate finding G4: a fieldset defaults to min-inline-size: min-content, so long addresses ignored
+  // `truncate` and widened checkout to 475px at a 320px viewport.
+  it('lets the address fieldset shrink so long addresses truncate at 320px', () => {
+    fixture = createFixture();
+
+    const fieldset = fixture.nativeElement.querySelector('fieldset') as HTMLFieldSetElement;
+    expect(fieldset.classList).toContain('min-w-0');
+  });
+
   it('renders an address card for every saved address', () => {
     fixture = createFixture();
 

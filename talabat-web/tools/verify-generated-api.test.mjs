@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { buildManifest, diffManifests } from './verify-generated-api.mjs';
+import { buildManifest, diffManifests, selfReferencingAlias } from './verify-generated-api.mjs';
 
 async function fixtureTree(root, files) {
   for (const [relativePath, content] of Object.entries(files)) {
@@ -117,4 +117,19 @@ test('diff treats a replaced symlink target as changed', { skip: process.platfor
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
+});
+
+test('selfReferencingAlias names a type alias that resolves to itself', () => {
+  const source = "import { X } from './x';\n\n\nexport type CancelOrderRequest = CancelOrderRequest;\n";
+  assert.equal(selfReferencingAlias(source), 'CancelOrderRequest');
+});
+
+test('selfReferencingAlias ignores aliases to other types and interfaces', () => {
+  assert.equal(selfReferencingAlias('export type CancelOrderBody = CancelOrderRequest;\n'), null);
+  assert.equal(selfReferencingAlias('export interface CancelOrderRequest {\n  note: string | null;\n}\n'), null);
+});
+
+test('selfReferencingAlias finds a self-alias after another alias in the same file', () => {
+  const source = 'export type CancelOrderBody = CancelOrderRequest;\nexport type CancelOrderRequest = CancelOrderRequest;\n';
+  assert.equal(selfReferencingAlias(source), 'CancelOrderRequest');
 });

@@ -1,29 +1,61 @@
 import { Component, computed, inject, resource, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { OrdersApiService, OrderListResponse, OrderSummaryDto } from '@talabat/api-customer';
+import { APP_CONFIG } from '@talabat/core-config';
 import { AppError, AppErrorCode } from '@talabat/core-http';
-import { ButtonComponent, EmptyStateComponent, ErrorStateComponent, SpinnerComponent } from '@talabat/shared-ui';
-import { formatDateTime, MoneyPipe } from '@talabat/shared-util';
+import {
+  ButtonComponent,
+  EmptyStateComponent,
+  ErrorStateComponent,
+  SpinnerComponent,
+  StatusChipComponent,
+} from '@talabat/shared-ui';
+import { CountPipe, formatDateTime, MoneyPipe } from '@talabat/shared-util';
 import { firstValueFrom } from 'rxjs';
+
+import { OrderProgressDotsComponent } from '../components/order-progress-dots.component';
+import { ORDER_STATUS_COPY } from '../copy/order-status-copy';
+import { createPollScheduler } from '../polling/poll-scheduler';
 
 @Component({
   selector: 'tal-orders-page',
   imports: [
     ButtonComponent,
+    CountPipe,
     EmptyStateComponent,
     ErrorStateComponent,
     MoneyPipe,
+    OrderProgressDotsComponent,
     RouterLink,
     SpinnerComponent,
+    StatusChipComponent,
   ],
   template: `
     <div class="mx-auto w-full max-w-2xl">
-      <h1 class="font-display text-[1.75rem] leading-[2.125rem] font-bold text-food-ink">
-        Your Orders
-      </h1>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h1 class="font-display text-[1.75rem] leading-[2.125rem] font-bold text-ink">
+          Your Orders
+        </h1>
+        @if (orders.hasValue()) {
+          <tal-button
+            ariaLabel="Refresh orders"
+            [disabled]="orders.isLoading()"
+            variant="secondary"
+            (pressed)="refresh()"
+          >
+            Refresh
+          </tal-button>
+        }
+      </div>
 
-      @if (orders.isLoading()) {
-        <div class="mt-6 grid min-h-56 place-items-center rounded-food-md bg-white shadow-food-sm">
+      @if (refreshFailed() && orders.hasValue()) {
+        <p role="status" class="mt-4 rounded-tal-md border border-line bg-sand px-3 py-2 text-sm text-ink">
+          Couldn't refresh your orders. We'll keep trying.
+        </p>
+      }
+
+      @if (showSpinner()) {
+        <div class="mt-6 grid min-h-56 place-items-center rounded-tal-md bg-white shadow-tal-sm">
           <tal-spinner label="Loading your orders" />
         </div>
       } @else if (ordersError()) {
@@ -50,17 +82,26 @@ import { firstValueFrom } from 'rxjs';
               <li>
                 <a
                   routerLink="/orders/{{ order.id }}"
-                  class="block rounded-food border border-food-border bg-white p-4 shadow-food-sm no-underline transition-shadow hover:shadow-food-md"
+                  class="block rounded-tal-md border border-line bg-white p-4 shadow-tal-sm no-underline transition-shadow hover:shadow-tal-md"
                 >
                   <div class="flex items-center justify-between gap-3">
-                    <span class="font-display text-[1.125rem] leading-6 font-semibold text-food-ink">
+                    <span class="font-display text-[1.125rem] leading-6 font-semibold text-ink">
                       Order <span class="font-mono">#{{ order.id }}</span>
                     </span>
-                    <span class="text-sm leading-5 text-food-muted">{{ formatDateTime(order.placedAt) }}</span>
+                    <span class="text-sm leading-5 text-muted-ink">{{ formatDateTime(order.placedAt) }}</span>
+                  </div>
+                  <p class="mt-1 break-words text-sm font-medium text-ink">{{ order.restaurantName }}</p>
+                  <div class="mt-2 flex flex-wrap items-center gap-3">
+                    <tal-status-chip
+                      [label]="statusCopy[order.status].label"
+                      [tone]="statusCopy[order.status].tone"
+                    />
+                    <tal-order-progress-dots [status]="order.status" />
+                    <span aria-hidden="true" class="tal-icon-directional ms-auto text-lg text-muted-ink">›</span>
                   </div>
                   <div class="mt-2 flex items-center justify-between gap-3">
-                    <span class="text-sm leading-5 text-food-muted">{{ order.itemCount }} items</span>
-                    <span class="text-base font-semibold text-food-ink">{{ order.total | talMoney }}</span>
+                    <span class="text-sm leading-5 text-muted-ink">{{ order.itemCount | talCount: 'item' }}</span>
+                    <span class="text-base font-semibold text-ink">{{ order.total | talMoney }}</span>
                   </div>
                 </a>
               </li>
@@ -77,7 +118,7 @@ import { firstValueFrom } from 'rxjs';
             >
               Previous
             </tal-button>
-            <span class="text-sm leading-5 text-food-muted">
+            <span class="text-sm leading-5 text-muted-ink">
               Page {{ currentPage() }} of {{ totalPages() }}
             </span>
             <tal-button
@@ -112,10 +153,29 @@ export class OrdersPage {
   readonly currentPage = signal(1);
   protected readonly formatDateTime = formatDateTime;
 
+  private readonly config = inject(APP_CONFIG);
+  protected readonly statusCopy = ORDER_STATUS_COPY;
+
+  private readonly refreshFailedState = signal(false);
+  /** True while the shown page is stale because the last poll or refresh failed (spec D13). */
+  readonly refreshFailed = this.refreshFailedState.asReadonly();
+  /** Last page that loaded successfully; a failed poll keeps showing it. */
+  private lastLoaded: OrderListResponse | null = null;
+
+  private readonly poller = createPollScheduler({
+    intervalMs: this.config.orderListPollMs,
+    poll: () => this.orders.reload(),
+  });
+
   readonly orders = resource({
     params: () => this.currentPage(),
-    loader: () => this.loadOrders(),
+    loader: ({ params: page }) => this.loadOrders(page),
   });
+
+  /** Spinner only for a first load or a page change; a poll or refresh keeps the shown list. */
+  protected readonly showSpinner = computed(
+    () => this.orders.status() === 'loading' || (this.orders.isLoading() && !this.orders.hasValue()),
+  );
 
   readonly totalPages = computed(() => {
     const response = this.orders.value();
@@ -153,6 +213,10 @@ export class OrdersPage {
     this.orders.reload();
   }
 
+  protected refresh(): void {
+    this.orders.reload();
+  }
+
   protected previousPage(): void {
     this.currentPage.set(Math.max(1, this.currentPage() - 1));
   }
@@ -165,19 +229,33 @@ export class OrdersPage {
     void this.router.navigateByUrl('/restaurants');
   }
 
-  private async loadOrders(): Promise<OrderListResponse> {
+  private async loadOrders(page: number): Promise<OrderListResponse> {
     try {
-      const response = await firstValueFrom(
-        this.api.getOrders({ page: this.currentPage(), pageSize: this.pageSize }),
-      );
-      if (this.currentPage() > 1 && response.items.length === 0) {
+      const response = await firstValueFrom(this.api.getOrders({ page, pageSize: this.pageSize }));
+      if (page > 1 && response.items.length === 0) {
         this.currentPage.set(1);
       }
+      this.lastLoaded = response;
+      this.refreshFailedState.set(false);
+      // One request for the current page, and only while it shows a non-terminal order (spec D13).
+      this.poller.settled({ ok: true, keepPolling: hasActiveOrder(response) });
       return response;
     } catch (error: unknown) {
+      const shown = this.lastLoaded;
+      if (shown !== null && shown.page === page) {
+        // A failed poll or refresh keeps the shown orders and backs off (spec D13).
+        this.refreshFailedState.set(true);
+        this.poller.settled({ ok: false, keepPolling: hasActiveOrder(shown) });
+        return shown;
+      }
+      this.poller.halt();
       throw toResourceError(error);
     }
   }
+}
+
+function hasActiveOrder(response: OrderListResponse): boolean {
+  return response.items.some((order) => !ORDER_STATUS_COPY[order.status].terminal);
 }
 
 function toResourceError(error: unknown): Error {

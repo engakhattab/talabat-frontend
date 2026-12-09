@@ -1,0 +1,95 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { Component, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+import { of } from 'rxjs';
+import {
+  AUTH_CONFIG_READY,
+  OIDC_ADAPTER,
+  OidcAdapter,
+  OidcLifecycleHandlers,
+  OidcSession,
+  provideAuthSessionRestore,
+} from '@talabat/core-auth';
+import { CartStore } from '../features/cart/cart.store';
+import { ProfileStore } from '../core/profile/profile.store';
+
+import { CustomerShellComponent } from './customer-shell.component';
+
+@Component({ template: '' })
+class BlankPage {}
+
+const SESSION: OidcSession = {
+  accessToken: 'restored-token',
+  expired: false,
+  returnUrl: '/restaurants',
+  user: { subject: 'customer-1', displayName: 'Mona Customer', roles: ['Customer'] },
+};
+
+class FakeOidcAdapter implements OidcAdapter {
+  initialize = vi.fn<() => Promise<OidcSession | null>>().mockResolvedValue(null);
+  startSignIn = vi.fn<(returnUrl: string) => Promise<void>>().mockResolvedValue(undefined);
+  completeSignInCallback = vi.fn<(url: string) => Promise<OidcSession>>().mockResolvedValue(SESSION);
+  startSignOut = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
+  completeSignOutCallback = vi.fn<(url: string) => Promise<void>>().mockResolvedValue(undefined);
+  clearSession = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
+  setLifecycleHandlers(_handlers: OidcLifecycleHandlers): void {
+    // lifecycle events are not exercised here
+  }
+}
+
+/** D12: a refresh or deep link on a public page restores the Identity session at app start, not only in authGuard. */
+describe('CustomerShellComponent session restore (D12)', () => {
+  let adapter: FakeOidcAdapter;
+
+  async function openPublicRoute(): Promise<HTMLElement> {
+    TestBed.configureTestingModule({
+      imports: [CustomerShellComponent],
+      providers: [
+        provideRouter([{ path: 'restaurants', component: BlankPage }]),
+        { provide: OIDC_ADAPTER, useValue: adapter },
+        { provide: AUTH_CONFIG_READY, useValue: Promise.resolve() },
+        provideAuthSessionRestore(),
+        // Wide layout, so the session area is in the header row rather than behind the menu button.
+        { provide: BreakpointObserver, useValue: { observe: () => of({ matches: true, breakpoints: {} }) } },
+        { provide: CartStore, useValue: { totalItemCount: signal(0).asReadonly() } },
+        { provide: ProfileStore, useValue: { profile: signal(null).asReadonly() } },
+      ],
+    });
+    const fixture = TestBed.createComponent(CustomerShellComponent);
+    await TestBed.inject(Router).navigateByUrl('/restaurants');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  beforeEach(() => {
+    adapter = new FakeOidcAdapter();
+  });
+
+  it('public route after refresh shows the signed-in header when an Identity session exists', async () => {
+    adapter.initialize.mockResolvedValue(SESSION);
+    const page = await openPublicRoute();
+
+    expect(page.textContent).toContain('Mona Customer');
+    expect(page.textContent).toContain('Sign out');
+    expect(page.textContent).not.toContain('Browsing as guest');
+  });
+
+  it('public route stays a guest without error when no Identity session exists', async () => {
+    adapter.initialize.mockResolvedValue(null);
+    const page = await openPublicRoute();
+
+    expect(page.textContent).toContain('Browsing as guest');
+    expect(page.querySelector('[role="alert"]')).toBeNull();
+    expect(adapter.initialize).toHaveBeenCalledTimes(1);
+  });
+
+  it('session restore never redirects to Identity from a public route', async () => {
+    adapter.initialize.mockResolvedValue(null);
+    await openPublicRoute();
+
+    expect(adapter.initialize).toHaveBeenCalledTimes(1);
+    expect(adapter.startSignIn).not.toHaveBeenCalled();
+  });
+});

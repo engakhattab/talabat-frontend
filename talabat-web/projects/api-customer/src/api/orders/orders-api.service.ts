@@ -20,6 +20,10 @@ type Observe = 'body' | 'response' | 'events';
 type RequestValue = string | number | boolean | Date | Blob | ReadonlyArray<unknown> | Record<string, unknown>;
 
 // @ts-ignore
+import { CancelOrderBody } from '../../model/orders/cancel-order-body';
+// @ts-ignore
+import { CancelOrderResponse } from '../../model/orders/cancel-order-response';
+// @ts-ignore
 import { OrderDetailResponse } from '../../model/orders/order-detail-response';
 // @ts-ignore
 import { OrderListResponse } from '../../model/orders/order-list-response';
@@ -30,6 +34,11 @@ import { ProblemDetails } from '../../model/shared/problem-details';
 import { BASE_PATH, COLLECTION_FORMATS }                     from '../../variables';
 import { Configuration }                                     from '../../configuration';
 
+
+export interface CancelOrderRequestParams {
+    orderId: number;
+    cancelOrderBody?: CancelOrderBody | null;
+}
 
 export interface GetOrderDetailsRequestParams {
     orderId: number;
@@ -105,6 +114,90 @@ export class OrdersApiService {
             throw Error("key may not be null if value is not object or array");
         }
         return httpParams;
+    }
+
+    /**
+     * @param requestParameters
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     */
+    public cancelOrder(requestParameters: CancelOrderRequestParams, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<CancelOrderResponse>;
+    public cancelOrder(requestParameters: CancelOrderRequestParams, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<CancelOrderResponse>>;
+    public cancelOrder(requestParameters: CancelOrderRequestParams, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<CancelOrderResponse>>;
+    public cancelOrder(requestParameters: CancelOrderRequestParams, observe: Observe = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<CancelOrderResponse | HttpResponse<CancelOrderResponse> | HttpEvent<CancelOrderResponse>> {
+        const orderId = requestParameters?.orderId;
+        if (orderId === null || orderId === undefined) {
+            throw new Error('Required parameter orderId was null or undefined when calling cancelOrder.');
+        }
+        const cancelOrderBody = requestParameters?.cancelOrderBody;
+
+        let localVarHeaders = this.defaultHeaders;
+
+        let localVarCredential: string | undefined;
+        // authentication (oauth2) required
+        localVarCredential = this.configuration.lookupCredential('oauth2');
+        if (localVarCredential) {
+            localVarHeaders = localVarHeaders.set('Authorization', 'Bearer ' + localVarCredential);
+        }
+
+        let localVarHttpHeaderAcceptSelected: string | undefined = options && options.httpHeaderAccept;
+        if (localVarHttpHeaderAcceptSelected === undefined) {
+            // to determine the Accept header
+            const httpHeaderAccepts: string[] = [
+                'application/json'
+            ];
+            localVarHttpHeaderAcceptSelected = this.configuration.selectHeaderAccept(httpHeaderAccepts);
+        }
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        let localVarHttpContext: HttpContext | undefined = options && options.context;
+        if (localVarHttpContext === undefined) {
+            localVarHttpContext = new HttpContext();
+        }
+
+        let localVarTransferCache: boolean | undefined = options && options.transferCache;
+        if (localVarTransferCache === undefined) {
+            localVarTransferCache = true;
+        }
+
+
+        // to determine the Content-Type header
+        const consumes: string[] = [
+            'application/json',
+            'text/json',
+            'application/*+json'
+        ];
+        const httpContentTypeSelected: string | undefined = this.configuration.selectHeaderContentType(consumes);
+        if (httpContentTypeSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Content-Type', httpContentTypeSelected);
+        }
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/me/orders/${this.configuration.encodeParam({name: "orderId", value: orderId, in: "path", style: "simple", explode: false, dataType: "number", dataFormat: "int32"})}/cancel`;
+        return this.httpClient.request<CancelOrderResponse>('post', `${this.configuration.basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                body: cancelOrderBody,
+                responseType: responseType_ as 'json',
+                withCredentials: this.configuration.withCredentials,
+                headers: localVarHeaders,
+                observe: observe as 'body',
+                transferCache: localVarTransferCache,
+                reportProgress: reportProgress
+            }
+        ) as Observable<CancelOrderResponse | HttpResponse<CancelOrderResponse> | HttpEvent<CancelOrderResponse>>;
     }
 
     /**

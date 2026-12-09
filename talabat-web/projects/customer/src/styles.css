@@ -1,49 +1,89 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Poppins:wght@600;700&family=Roboto+Mono:wght@400;500&display=swap');
+/* Direction A, "Cairo evening market". Single design reference: talabat-web/DESIGN.md. */
 @import 'tailwindcss';
 @import '@angular/cdk/overlay-prebuilt.css';
 
+/*
+ * Self-hosted variable fonts, Latin subset only (design D5, G8). The files come from @fontsource-variable and are
+ * emitted by the build as separate media assets. Arabic and any other script fall outside the unicode-range and use
+ * the system fallbacks listed in --font-sans / --font-display.
+ */
+@font-face {
+  font-family: 'Fraunces Variable';
+  font-style: normal;
+  font-display: swap;
+  /* Direction A sets display type at 400-500; heavier requests resolve to 500 (font-synthesis: none). */
+  font-weight: 400 500;
+  src: url('../../../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-wght-normal.woff2')
+    format('woff2-variations');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Readex Pro Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 160 700;
+  src: url('../../../node_modules/@fontsource-variable/readex-pro/files/readex-pro-latin-wght-normal.woff2')
+    format('woff2-variations');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 @theme {
-  --color-food-primary: #dc2626;
-  --color-food-primary-hover: #b91c1c;
-  --color-food-secondary: #ea580c;
-  --color-food-success: #16a34a;
-  --color-food-warning: #d97706;
-  --color-food-error: #ef4444;
-  --color-food-info: #2563eb;
-  --color-food-tint: #fef2f2;
-  --color-food-ink: #171717;
-  --color-food-muted: #525252;
-  --color-food-border: #e5e5e5;
-  --color-food-subtle: #f5f5f5;
-  --font-sans: 'DM Sans', 'Segoe UI', system-ui, sans-serif;
-  --font-display: Poppins, 'Arial Rounded MT Bold', 'Segoe UI', sans-serif;
-  --font-mono: 'Roboto Mono', Consolas, 'Courier New', monospace;
+  /* Canvas and text */
+  --color-cream: #f6efe4;
+  --color-ink: #2a1b14;
+  --color-ink-hover: #4a3329;
+  /* The one action colour */
+  --color-action: #8e1b3a;
+  --color-action-hover: #731530;
+  --color-action-tint: #f5e3e7;
+  --color-action-line: #e7bcc6;
+  /* Support tones (DESIGN.md: as text, use the -ink variants, which meet WCAG AA 4.5:1) */
+  --color-clay: #c8553d;
+  --color-clay-ink: #a63a24;
+  --color-saffron: #e9b44c;
+  --color-saffron-ink: #7d5a12;
+  --color-sand: #eadfcf;
+  --color-line: #ddd0bd;
+  --color-muted: #8a7a6e;
+  --color-muted-ink: #6e5f54;
+  --color-open: #3d7a57;
+  --color-open-ink: #356c4d;
+  --font-sans: 'Readex Pro Variable', 'Segoe UI', Tahoma, 'Noto Sans Arabic', 'Geeza Pro', system-ui, sans-serif;
+  --font-display: 'Fraunces Variable', Georgia, 'Segoe UI', Tahoma, 'Noto Naskh Arabic', 'Geeza Pro', serif;
+  --font-mono: ui-monospace, Consolas, 'Courier New', monospace;
+  /* Spacing unit kept from the previous foundation so no out-of-scope screen reflows (Phase 9b revisits it). */
   --spacing: 0.375rem;
-  --radius-food: 0.75rem;
-  --radius-food-sm: 0.375rem;
-  --radius-food-md: 0.75rem;
-  --radius-food-lg: 1rem;
-  --shadow-food-sm: 0 1px 3px rgb(0 0 0 / 8%);
-  --shadow-food-md: 0 4px 12px rgb(0 0 0 / 12%);
-  --shadow-food-lg: 0 8px 24px rgb(0 0 0 / 16%);
-  --shadow-food-xl: 0 12px 32px rgb(0 0 0 / 20%);
+  --radius-tal-sm: 0.375rem;
+  --radius-tal-md: 0.75rem;
+  --radius-tal-lg: 1rem;
+  /* Soft, ink-tinted elevation only: heavy shadows are banned. */
+  --shadow-tal-sm: 0 1px 2px rgb(42 27 20 / 6%);
+  --shadow-tal-md: 0 2px 8px rgb(42 27 20 / 8%);
+  --shadow-tal-lg: 0 4px 14px rgb(42 27 20 / 10%);
 }
 
 :root {
   --tal-touch-target: 42px;
-  --tal-focus-ring: 0 0 0 3px rgb(220 38 38 / 25%);
-  --tal-status-delivered-bg: #dcfce7;
-  --tal-status-preparing-bg: #fef3c7;
-  --tal-status-cancelled-bg: #fee2e2;
-  --tal-status-on-the-way-bg: #dbeafe;
-  color: var(--color-food-ink);
+  /* Floating cart entry: the shell reserves exactly the space the entry occupies (design D5). */
+  --tal-cart-entry-size: 3rem;
+  --tal-cart-entry-offset: 1rem;
+  --tal-cart-entry-space: calc(var(--tal-cart-entry-size) + 2 * var(--tal-cart-entry-offset) + env(safe-area-inset-bottom));
+  --tal-focus-ring: 0 0 0 3px rgb(142 27 58 / 30%);
+  --tal-status-delivered-bg: #e2eee6;
+  --tal-status-preparing-bg: #f8ecd2;
+  --tal-status-cancelled-bg: #f5e3e7;
+  --tal-status-on-the-way-bg: var(--color-sand);
+  color: var(--color-ink);
   font-family: var(--font-sans);
   font-synthesis: none;
 }
 
 html {
   min-width: 320px;
-  background: #fafafa;
+  background: var(--color-cream);
   text-size-adjust: 100%;
 }
 
@@ -51,8 +91,8 @@ body {
   min-width: 320px;
   min-height: 100vh;
   margin: 0;
-  background: #fafafa;
-  color: var(--color-food-ink);
+  background: var(--color-cream);
+  color: var(--color-ink);
   font-family: var(--font-sans);
   font-size: 0.875rem;
   line-height: 1.375rem;
@@ -115,7 +155,7 @@ tal-spinner {
 
   .tal-button:active:not(:disabled) {
     transform: translateY(1px);
-    box-shadow: var(--shadow-food-md);
+    box-shadow: var(--shadow-tal-md);
   }
 
   .tal-button:disabled {
@@ -124,40 +164,40 @@ tal-spinner {
   }
 
   .tal-button--primary {
-    background: var(--color-food-primary);
+    background: var(--color-action);
     color: #fff;
   }
 
   .tal-button--primary:hover:not(:disabled) {
-    background: var(--color-food-primary-hover);
+    background: var(--color-action-hover);
   }
 
   .tal-button--secondary {
-    border-color: var(--color-food-primary);
+    border-color: var(--color-action);
     background: transparent;
-    color: var(--color-food-primary);
+    color: var(--color-action);
   }
 
   .tal-button--secondary:hover:not(:disabled) {
-    background: var(--color-food-tint);
+    background: var(--color-action-tint);
   }
 
   .tal-button--ghost {
     background: transparent;
-    color: var(--color-food-muted);
+    color: var(--color-muted-ink);
   }
 
   .tal-button--ghost:hover:not(:disabled) {
-    background: var(--color-food-subtle);
+    background: var(--color-sand);
   }
 
   .tal-button--destructive {
-    background: var(--color-food-ink);
+    background: var(--color-ink);
     color: #fff;
   }
 
   .tal-button--destructive:hover:not(:disabled) {
-    background: #404040;
+    background: var(--color-ink-hover);
   }
 
   .tal-button--size-lg {
@@ -186,13 +226,13 @@ tal-spinner {
 
   .tal-card {
     overflow: hidden;
-    border-radius: var(--radius-food-md);
+    border-radius: var(--radius-tal-md);
     background: #fff;
-    box-shadow: var(--shadow-food-sm);
+    box-shadow: var(--shadow-tal-sm);
   }
 
   .tal-card--elevated {
-    box-shadow: var(--shadow-food-md);
+    box-shadow: var(--shadow-tal-md);
   }
 
   .tal-card__content {
@@ -202,7 +242,7 @@ tal-spinner {
   .tal-input-field {
     display: grid;
     gap: 0.25rem;
-    color: var(--color-food-ink);
+    color: var(--color-ink);
   }
 
   .tal-input-field__label {
@@ -212,40 +252,40 @@ tal-spinner {
 
   .tal-input {
     min-height: var(--tal-touch-target);
-    border: 1px solid var(--color-food-border);
-    border-radius: var(--radius-food-md);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-tal-md);
     background: #fff;
     padding-inline: 0.875rem;
-    box-shadow: var(--shadow-food-sm);
+    box-shadow: var(--shadow-tal-sm);
   }
 
   .tal-input:hover:not(:disabled) {
-    border-color: #a3a3a3;
+    border-color: var(--color-muted);
   }
 
   .tal-input:focus {
-    border-color: var(--color-food-primary);
+    border-color: var(--color-action);
   }
 
   .tal-input[aria-invalid='true'] {
-    border-color: var(--color-food-error);
-    background: var(--color-food-tint);
+    border-color: var(--color-clay-ink);
+    background: var(--color-action-tint);
     box-shadow: none;
   }
 
   .tal-input:disabled {
     cursor: not-allowed;
-    background: #fafafa;
+    background: var(--color-cream);
     box-shadow: none;
   }
 
   .tal-input-field__hint {
-    color: var(--color-food-muted);
+    color: var(--color-muted-ink);
     font-size: 0.75rem;
   }
 
   .tal-input-field__error {
-    color: var(--color-food-error);
+    color: var(--color-clay-ink);
     font-size: 0.75rem;
   }
 
@@ -261,23 +301,87 @@ tal-spinner {
 
   .tal-status-chip--success {
     background: var(--tal-status-delivered-bg);
-    color: var(--color-food-success);
+    color: var(--color-open-ink);
   }
   .tal-status-chip--warning {
     background: var(--tal-status-preparing-bg);
-    color: var(--color-food-warning);
+    color: var(--color-saffron-ink);
   }
   .tal-status-chip--error {
     background: var(--tal-status-cancelled-bg);
-    color: var(--color-food-error);
+    color: var(--color-clay-ink);
   }
   .tal-status-chip--info {
     background: var(--tal-status-on-the-way-bg);
-    color: var(--color-food-info);
+    color: var(--color-ink);
   }
   .tal-status-chip--neutral {
-    background: var(--color-food-subtle);
-    color: var(--color-food-muted);
+    background: var(--color-sand);
+    color: var(--color-muted-ink);
+  }
+
+  /* Order status stepper (spec D14): vertical, so the rail sits on the inline-start side and
+     follows the writing direction without a flip. */
+  .tal-stepper__step {
+    position: relative;
+    display: flex;
+    gap: 0.75rem;
+    color: var(--color-muted-ink);
+  }
+
+  .tal-stepper__step:not(:last-child)::before {
+    content: '';
+    position: absolute;
+    inset-block: 1.75rem 0;
+    inset-inline-start: calc(0.875rem - 1px);
+    border-inline-start: 2px solid var(--color-line);
+  }
+
+  .tal-stepper__step[data-state='done']:not(:last-child)::before {
+    border-inline-start-color: var(--color-open);
+  }
+
+  .tal-stepper__marker {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border: 2px solid var(--color-line);
+    border-radius: 9999px;
+    background: #fff;
+    font-size: 0.75rem;
+    font-weight: 700;
+  }
+
+  .tal-stepper__step[data-state='done'],
+  .tal-stepper__step[data-state='current'] {
+    color: var(--color-ink);
+  }
+
+  .tal-stepper__step[data-state='done'] .tal-stepper__marker {
+    border-color: var(--color-open);
+    background: var(--color-open);
+    color: #fff;
+  }
+
+  .tal-stepper__step[data-state='current'] .tal-stepper__marker {
+    border-color: var(--color-action);
+    box-shadow: inset 0 0 0 4px var(--color-action-tint);
+  }
+
+  .tal-stepper__step[data-state='failed'] {
+    color: var(--color-clay-ink);
+  }
+
+  .tal-stepper__step[data-state='failed'] .tal-stepper__marker {
+    border-color: var(--color-clay-ink);
+    background: var(--tal-status-cancelled-bg);
+  }
+
+  /* RTL-ready rule (DESIGN.md §6): directional icons mirror in right-to-left documents. */
+  :dir(rtl) .tal-icon-directional {
+    transform: scaleX(-1);
   }
 
   .tal-spinner {
@@ -289,8 +393,8 @@ tal-spinner {
   .tal-spinner__indicator {
     width: 2rem;
     height: 2rem;
-    border: 3px solid #d4d4d4;
-    border-block-start-color: var(--color-food-primary);
+    border: 3px solid var(--color-sand);
+    border-block-start-color: var(--color-action);
     border-radius: 9999px;
     animation: tal-spin 750ms linear infinite;
   }
@@ -299,7 +403,7 @@ tal-spinner {
     display: grid;
     justify-items: center;
     gap: 0.75rem;
-    border-radius: var(--radius-food-md);
+    border-radius: var(--radius-tal-md);
     padding: 2rem 1.5rem;
     text-align: center;
   }
@@ -313,20 +417,33 @@ tal-spinner {
   .tal-state p {
     max-width: 36rem;
     margin: 0;
-    color: var(--color-food-muted);
+    color: var(--color-muted-ink);
   }
   .tal-state--empty {
     background: #fff;
-    box-shadow: var(--shadow-food-sm);
+    box-shadow: var(--shadow-tal-sm);
   }
   .tal-state--error {
-    border: 1px solid #fecaca;
-    background: var(--color-food-tint);
+    border: 1px solid var(--color-action-line);
+    background: var(--color-action-tint);
   }
 }
 
+.tal-cart-entry {
+  position: fixed;
+  z-index: 40;
+  inset-block-end: calc(var(--tal-cart-entry-offset) + env(safe-area-inset-bottom));
+  inset-inline-end: var(--tal-cart-entry-offset);
+  block-size: var(--tal-cart-entry-size);
+  min-inline-size: var(--tal-cart-entry-size);
+}
+
+main[data-cart-entry='shown'] {
+  padding-block-end: var(--tal-cart-entry-space);
+}
+
 .tal-dialog-backdrop {
-  background: rgb(23 23 23 / 45%);
+  background: rgb(42 27 20 / 45%);
 }
 
 .tal-dialog-card {
@@ -338,9 +455,9 @@ tal-spinner {
 .tal-sheet-panel {
   max-height: min(90dvh, 48rem);
   overflow: auto;
-  border-radius: var(--radius-food-lg);
+  border-radius: var(--radius-tal-lg);
   background: #fff;
-  box-shadow: var(--shadow-food-xl);
+  box-shadow: var(--shadow-tal-lg);
 }
 
 .tal-sheet-panel {

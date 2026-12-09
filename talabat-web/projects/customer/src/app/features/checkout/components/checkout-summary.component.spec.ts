@@ -25,6 +25,7 @@ describe('CheckoutSummaryComponent', () => {
           useValue: {
             items: signal(items).asReadonly(),
             total: signal(money(350)).asReadonly(),
+            totalItemCount: signal(3).asReadonly(),
           },
         },
       ],
@@ -64,5 +65,46 @@ describe('CheckoutSummaryComponent', () => {
     fixture = createFixture();
 
     expect(fixture.nativeElement.textContent).toContain('Cash on Delivery');
+  });
+
+  describe('cart and checkout polish (T8)', () => {
+    const render = (lines: CartLineItemDto[]): ComponentFixture<CheckoutSummaryComponent> => {
+      TestBed.configureTestingModule({
+        imports: [CheckoutSummaryComponent],
+        providers: [
+          {
+            provide: CartStore,
+            useValue: {
+              items: signal(lines).asReadonly(),
+              total: signal(money(350)).asReadonly(),
+              totalItemCount: signal(lines.reduce((sum, line) => sum + line.quantity, 0)).asReadonly(),
+            },
+          },
+        ],
+      });
+      const created = TestBed.createComponent(CheckoutSummaryComponent);
+      created.detectChanges();
+      return created;
+    };
+
+    it('item count reads "1 item" and "2 items"', () => {
+      fixture = render([{ productId: 102, productName: 'Fries', unitPrice: money(50), quantity: 1, lineTotal: money(50) }]);
+      const text = fixture.nativeElement.textContent as string;
+      expect(text).toContain('1 item');
+      expect(text).not.toContain('1 items');
+
+      TestBed.resetTestingModule();
+      fixture = render([{ productId: 101, productName: 'Super Chicken Burger', unitPrice: money(150), quantity: 2, lineTotal: money(300) }]);
+      expect(fixture.nativeElement.textContent).toContain('2 items');
+    });
+
+    it('every money value uses the Money pipe in one format', () => {
+      fixture = render(items);
+      const text = fixture.nativeElement.textContent as string;
+      expect(text).toContain('EGP 150.00');
+      expect(text).toContain('EGP 300.00');
+      expect(text).toContain('EGP 350.00');
+      expect(text).not.toMatch(/EGP(?! \d)/);
+    });
   });
 });

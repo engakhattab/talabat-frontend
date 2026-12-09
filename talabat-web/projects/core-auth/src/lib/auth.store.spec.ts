@@ -1,4 +1,7 @@
 import { TestBed } from '@angular/core/testing';
+import { ActivatedRouteSnapshot, provideRouter, RouterStateSnapshot } from '@angular/router';
+
+import { authGuard } from './auth.guard';
 
 import { OidcSession } from './auth.models';
 import { OIDC_ADAPTER, OidcAdapter, OidcLifecycleHandlers } from './oidc-adapter';
@@ -34,7 +37,7 @@ describe('AuthStore', () => {
   beforeEach(() => {
     adapter = new FakeOidcAdapter();
     TestBed.configureTestingModule({
-      providers: [AuthStore, { provide: OIDC_ADAPTER, useValue: adapter }],
+      providers: [AuthStore, { provide: OIDC_ADAPTER, useValue: adapter }, provideRouter([])],
     });
     store = TestBed.inject(AuthStore);
   });
@@ -190,5 +193,21 @@ describe('AuthStore', () => {
     store.handleForbidden();
     expect(store.isAuthenticated()).toBe(true);
     expect(store.error()?.code).toBe('authorization_failed');
+  });
+
+  it('auth store initializes once even when a guard also initializes it', async () => {
+    let resolveSession: (session: OidcSession | null) => void = () => undefined;
+    adapter.initialize.mockReturnValue(new Promise((resolve) => (resolveSession = resolve)));
+
+    const startup = store.initialize();
+    const guardResult = TestBed.runInInjectionContext(() =>
+      authGuard({} as ActivatedRouteSnapshot, { url: '/orders' } as RouterStateSnapshot),
+    );
+    resolveSession(SESSION);
+    await startup;
+
+    expect(await guardResult).toBe(true);
+    expect(adapter.initialize).toHaveBeenCalledTimes(1);
+    expect(adapter.startSignIn).not.toHaveBeenCalled();
   });
 });

@@ -9,6 +9,7 @@ import {
 } from '@talabat/api-customer';
 import { AppError, AppErrorCode } from '@talabat/core-http';
 
+import { PlacedOrderNoticeStore } from '../../core/placed-order/placed-order-notice.store';
 import { ProfileStore } from '../../core/profile/profile.store';
 import { CartStore } from '../cart/cart.store';
 
@@ -50,6 +51,7 @@ export class CheckoutStore {
   private readonly cartStore = inject(CartStore);
   private readonly profileStore = inject(ProfileStore);
   private readonly router = inject(Router);
+  private readonly placedOrderNotice = inject(PlacedOrderNoticeStore);
 
   private readonly overrideAddressIdState = signal<number | null>(null);
   private readonly isSubmittingState = signal(false);
@@ -124,6 +126,7 @@ export class CheckoutStore {
       this.noticeState.set(null);
       this.unavailableItemsState.set([]);
       this.cartStore.applyEmptyCart();
+      this.placedOrderNotice.record(response.orderId);
       await this.router.navigateByUrl(`/orders/${response.orderId}`);
     } catch (error) {
       this.handleSubmitError(error as AppError);

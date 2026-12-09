@@ -60,6 +60,11 @@ export class ProfileStore {
   }
 
   async ensureLoaded(): Promise<ProfileProbeResult> {
+    // authGuard and the profile-dependent guards run concurrently; on a reload the session is still
+    // being restored, so wait for auth initialization before deciding there is no user.
+    if (!this.auth.user()) {
+      await this.auth.initialize();
+    }
     const user = this.auth.user();
     if (!user) {
       return this.terminalError({

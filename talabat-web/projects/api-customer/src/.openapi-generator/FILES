@@ -30,7 +30,15 @@ model/checkout/unavailable-item-dto.ts
 model/customer/create-profile-request.ts
 model/customer/update-profile-request.ts
 model/models.ts
+model/orders/cancel-order-body.ts
+model/orders/cancel-order-request-reason-code.ts
+model/orders/cancel-order-request.ts
+model/orders/cancel-order-response.ts
+model/orders/cancellation-actor.ts
+model/orders/customer-order-status.ts
+model/orders/fulfillment-reason-code.ts
 model/orders/order-delivery-address-dto.ts
+model/orders/order-detail-response-cancelled-by.ts
 model/orders/order-detail-response.ts
 model/orders/order-line-item-dto.ts
 model/orders/order-list-response.ts

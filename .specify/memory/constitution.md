@@ -1,23 +1,25 @@
 <!--
 Sync Impact Report:
-- Version change: v1.0.0 -> v1.1.0
+- Version change: v1.1.0 -> v2.0.0 (MAJOR: a principle is redefined and a design system is removed)
 - Ratification: 2026-08-01
-- Last Amended: 2026-08-06
+- Last Amended: 2026-12-03
+- Decision records: docs/adr/0001-replace-fooddash-with-direction-a.md; specs/006-customer-order-tracking/design.md D1-D3 and D5
 - Modified principles:
-  * Principle I: Authoritative Backend & Data Ownership (expanded to prohibit client-authoritative totals, cart/profile state, or permissions)
-  * Principle II: Generated API Boundary & Client Isolation (expanded to enforce runtime config base paths and separate contract commits)
-  * Principle III: Strict One-Way Dependency Hierarchy (expanded to mandate core infrastructure domain-neutrality and app-level customer state)
-  * Principle IV: Vertical Feature Slices & Routing (expanded to require lazy routes, authGuard before profileGuard, UrlTree returns, and explicit callback/onboarding/404 handling)
-  * Principle V: Angular 22 Platform & State Standards (expanded for Signal Forms, Zoneless execution, signal interop, and prohibition of BehaviorSubject/NgModule/constructor DI)
-  * Principle VI: Authentication & Security Boundary (expanded for Authorization Code + PKCE, in-memory tokens, exact URL prefix matching, return URL/callback validation)
-  * Principle VII: HTTP & Error Handling Infrastructure (expanded to prohibit direct HttpClient in features and require typed AppError handling and 4-state async views)
-  * Principle VIII: FoodDash Design System, Accessibility & UI Boundaries (new principle for Tailwind v4 tokens, CDK overlay behaviors, 320/768/1280px responsiveness, 200% zoom, 42px touch targets, logical CSS properties)
-  * Principle IX: Automated Testing & Verification Gates (new principle for Vitest test priority, mock boundaries, and non-weakening policy)
-  * Principle X: Phase & Git Discipline (new principle for clean baselines, single phase execution, separate contract commits, and one commit per phase)
+  * Principle VIII: "FoodDash Design System, Accessibility & UI Boundaries" -> "Design System, Accessibility & UI Boundaries".
+    Tokens and fonts move out of the constitution; talabat-web/DESIGN.md (direction A, written by Phase 3 ticket T3) is the
+    single design reference. Accessibility, responsiveness, touch-target and logical-property rules are unchanged.
+  * Principle X: "exactly one commit per phase" removed; Git discipline follows ROADMAP.md working rule 5 (integration
+    branch, one branch and PR per ticket, one final PR into master); every PR merges with a merge commit, never squash.
+    Kept: clean baseline, contract regeneration in its own commit, Conventional Commits, tests never weakened.
+- Modified sections:
+  * Decided Standards / Design System: this amendment removes fooddash-DESIGN.md; fooddash-DESIGN.md and
+    genesis-DESIGN.md are deleted from the repository (git keeps their history).
+  * Quality Gate 5: phase exit criteria come from ROADMAP.md (backend repository), not talabat-angular-plan-v2.md.
 - Added sections:
-  * Governance & Compliance Verification (formal amendment procedure, compliance requirements across spec/plan/tasks, MUST vs RECOMMENDATION distinction)
-- Removed sections: None
-- Deferred TODOs: None
+  * Quality Gate 6: a learning walkthrough per ticket (docs/learning/README.md).
+- Removed: the FoodDash design system (fooddash-DESIGN.md) and the parked genesis-DESIGN.md; no constitution section removed
+- Follow-ups: talabat-web/DESIGN.md does not exist until Phase 3 ticket T3 writes it; until then the existing tokens in
+  styles.css stay as they are and no new visual direction is introduced.
 -->
 
 # Talabat_Web Constitution
@@ -49,8 +51,8 @@ Authentication MUST use Authorization Code Flow with PKCE via `Talabat.Identity`
 ### VII. HTTP & Error Handling Infrastructure
 Feature code MUST NEVER inject `HttpClient` directly; all data access MUST pass through generated `api-*` services. The core HTTP pipeline (`correlationIdInterceptor`, `authInterceptor`, `problemDetailsInterceptor`) MUST remain intact. All backend errors (RFC 9457 `ProblemDetails`) are mapped by `problemDetailsInterceptor` using root `errorCode` into typed application errors (`AppError`, `AppErrorCode`). Features MUST react to typed `AppErrorCode` values rather than raw status codes or backend message strings. Every server-driven view MUST explicitly implement loading, error, empty/not-found, and populated presentation states.
 
-### VIII. FoodDash Design System, Accessibility & UI Boundaries
-Tailwind CSS v4 CSS-first tokens (`@theme` in `styles.css`) represent the sole visual source of truth for colors, the 6px base spacing scale, radius tokens, and elevation curves. Angular CDK (`@angular/cdk/dialog`, `@angular/cdk/overlay`) supplies behavioral primitives; Angular Material is strictly prohibited due to Material 3 design token conflicts. All UI components MUST enforce:
+### VIII. Design System, Accessibility & UI Boundaries
+`talabat-web/DESIGN.md` is the single design reference: it defines colors, type, spacing, radius, elevation, components, and do/don't rules, expressed as Tailwind CSS v4 CSS-first tokens (`@theme` in `styles.css`). Those tokens are the sole visual source of truth in code, and no other design document may be followed. Tokens and fonts are deliberately not listed in this constitution: changing them is a change to `DESIGN.md`, not an amendment. Angular CDK (`@angular/cdk/dialog`, `@angular/cdk/overlay`) supplies behavioral primitives; Angular Material is strictly prohibited due to Material 3 design token conflicts. All UI components MUST enforce:
 - **Semantic Structure**: Semantic HTML tags (`<main>`, `<header>`, `<section>`, `<label>`, `<button>`).
 - **Accessibility**: Visible focus indicators (`:focus-visible` using `--tal-focus-ring`), keyboard navigation, screen reader support (`.tal-visually-hidden`), reduced-motion support (`prefers-reduced-motion`), and accessible form error linking (`aria-invalid`, `aria-describedby`).
 - **Responsive Layouts**: Customer UI MUST remain fully responsive at 320px, 768px, and 1280px viewports and fully usable at 200% browser zoom without layout breaking or text truncation.
@@ -61,14 +63,14 @@ Tailwind CSS v4 CSS-first tokens (`@theme` in `styles.css`) represent the sole v
 Automated unit/integration tests are mandatory for route guards, feature stores, error interceptor mapping, Signal Forms, routing behavior, and presentational components with custom logic. Tests MUST execute using the workspace Vitest configuration (`@angular/build:unit-test`). Mocks and unit test doubles do NOT substitute for live API contract or OIDC authentication verification. Every implementation phase requires: affected unit tests passing, production build passing (`ng build`), and documented manual acceptance evidence. Developers and AI agents MUST NOT weaken, skip, or delete test assertions to make a phase pass.
 
 ### X. Phase & Git Discipline
-Developers and AI agents MUST implement only the single active phase. Starting subsequent phases automatically without user prompt is strictly forbidden. Every phase MUST begin from a clean, committed Git working baseline (`git status --short` clean). Generated API contract updates MUST be committed separately from feature application code. Completed phases MUST produce exactly one focused conventional commit (e.g., `feat(ui): establish FoodDash tokens and shared primitives`). Failing quality gates MUST be reported and resolved rather than bypassed or ignored.
+Developers and AI agents MUST implement only the single active phase. Starting subsequent phases automatically without user prompt is strictly forbidden. Every phase and ticket MUST begin from a clean, committed Git working baseline (`git status --short` clean). Branches and pull requests MUST follow working rule 5 of `ROADMAP.md` (backend repository `engakhattab/Talabat_API`): a multi-ticket phase uses an integration branch `feature/phase-<n>-<slug>` off `master`, each ticket gets its own branch and PR into it, and one final PR goes into `master` when the phase gate passes. Every PR MUST merge with a merge commit, never squash, so the failing-test (red) commits stay visible. Commits MUST follow Conventional Commits. Generated API contract updates MUST be committed separately from feature application code. Tests MUST NOT be weakened, skipped, or deleted to pass a gate. Failing quality gates MUST be reported and resolved rather than bypassed or ignored.
 
 ## Decided Standards
 
 - **Workspace Structure**: Single Angular CLI workspace. (Nx transition is deferred until 3+ applications or 3+ core developers).
 - **Applications**: `customer` application on port 4200 (responsive web) and `delivery` application on port 4300 (mobile-first layout, no desktop breakpoints).
 - **Styling Framework**: Tailwind CSS v4 with CSS-first `@theme`, alongside Angular CDK for behavioral primitives (`Overlay`, `Dialog`, `A11yModule`, `BidiModule`). **Angular Material MUST NOT be installed**.
-- **Design System**: `fooddash-DESIGN.md` governs both applications using a unified token foundation (6px spacing base, radius scale, elevation curve, Poppins/DM Sans/Roboto Mono) with app-specific skins for accent color, tap-target size, and body text size. `genesis-DESIGN.md` is parked and MUST NOT be used without a formal amendment.
+- **Design System**: `talabat-web/DESIGN.md` (direction A, "Cairo evening market"; see `docs/adr/0001-replace-fooddash-with-direction-a.md`) governs every application; app-specific skins (for example a denser operations skin with 56px Delivery touch targets) live inside it, not in separate files. Amendment 2.0.0 removes `fooddash-DESIGN.md`; it and `genesis-DESIGN.md` are deleted from the repository and MUST NOT be revived without a formal amendment.
 - **State Management**: Signals and services. Higher-level state management libraries (NgRx, SignalStore, Akita) MUST NOT be introduced without a formal constitution amendment.
 - **Error Handling Contract**: All API errors conform to RFC 9457 `ProblemDetails` with `errorCode` at the root. A single interceptor maps them to typed application errors; features branch on typed codes.
 - **Customer Profile Gate**: A `GET /api/me/profile` returning 404 is the single authoritative signal that no customer profile exists. Secondary 409 responses from `api/me/*` endpoints are handled defensively by the interceptor.
@@ -86,7 +88,8 @@ Developers and AI agents MUST implement only the single active phase. Starting s
 2. Generated API clients MUST be regenerated and committed whenever backend contracts change, using dedicated commits separate from feature code.
 3. Every feature route MUST be lazy-loaded. Build bundle budgets MUST fail the build if exceeded.
 4. Test priority order: Route guards → Error mapping → Stores → Components with business/display logic → End-to-End happy path.
-5. Each implementation phase defined in `talabat-angular-plan-v2.md` MUST meet its exit criteria before the next phase begins.
+5. Each phase MUST meet the exit criteria in `ROADMAP.md` (backend repository) and in its accepted design before the next phase begins.
+6. A ticket (or any other code, test, contract, or configuration change) is not done without its learning walkthrough, named, written, and committed as `docs/learning/README.md` defines (for a ticket: `docs/learning/T<n>-technical-walkthrough.md`) and linked in the PR body.
 
 ## Governance & Compliance Verification
 
@@ -103,4 +106,4 @@ Developers and AI agents MUST implement only the single active phase. Starting s
 
 ---
 
-**Version**: 1.1.0 | **Ratified**: 2026-08-01 | **Last Amended**: 2026-08-06
+**Version**: 2.0.0 | **Ratified**: 2026-08-01 | **Last Amended**: 2026-12-03

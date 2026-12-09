@@ -11,6 +11,9 @@ export const AppErrorCode = {
   RestaurantClosed: 'RestaurantClosed',
   RestaurantInactive: 'RestaurantInactive',
   InvalidQuantity: 'InvalidQuantity',
+  OrderNotFound: 'OrderNotFound',
+  OrderNoLongerCancellable: 'OrderNoLongerCancellable',
+  ConcurrencyConflict: 'ConcurrencyConflict',
   Unknown: 'Unknown',
 } as const;
 export type AppErrorCode = (typeof AppErrorCode)[keyof typeof AppErrorCode];
@@ -23,6 +26,17 @@ export interface TalabatProblemDetails {
   detail?: string | null;
   instance?: string | null;
   errorCode?: string | null;
+}
+
+/** Narrows an unknown rejection to an `AppError` produced by the ProblemDetails interceptor. */
+export function isAppError(error: unknown): error is AppError {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    typeof error.code === 'string' &&
+    Object.values<string>(AppErrorCode).includes(error.code)
+  );
 }
 
 export interface AppError {

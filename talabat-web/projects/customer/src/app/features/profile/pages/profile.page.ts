@@ -32,18 +32,18 @@ interface ProfileFormModel {
   ],
   template: `
     <div class="mx-auto w-full max-w-2xl">
-      <h1 class="font-display text-[1.75rem] leading-[2.125rem] font-bold text-food-ink">
+      <h1 class="font-display text-[1.75rem] leading-[2.125rem] font-bold text-ink">
         Your Profile
       </h1>
 
       @if (profile(); as p) {
         <section
-          class="mt-6 rounded-food-md border border-food-border bg-white p-6 shadow-food-sm"
+          class="mt-6 rounded-tal-md border border-line bg-white p-6 shadow-tal-sm"
           aria-label="Account details"
         >
           @if (isEditing()) {
             <div class="flex items-center justify-between gap-3">
-              <h2 class="text-base font-semibold text-food-ink">Edit profile</h2>
+              <h2 class="text-base font-semibold text-ink">Edit profile</h2>
               <tal-button variant="ghost" (pressed)="cancelEditing()" [disabled]="isSaving()">
                 Cancel
               </tal-button>
@@ -51,16 +51,16 @@ interface ProfileFormModel {
 
             @if (saveErrorMessage(); as message) {
               <div
-                class="mt-4 rounded-food border border-food-error bg-food-tint px-3 py-2"
+                class="mt-4 rounded-tal-md border border-clay-ink bg-action-tint px-3 py-2"
                 role="alert"
               >
-                <p class="text-sm font-medium text-food-error">{{ message }}</p>
+                <p class="text-sm font-medium text-clay-ink">{{ message }}</p>
               </div>
             }
 
             <form class="mt-4" (submit)="saveProfile($event)" novalidate>
               <div>
-                <label class="mb-1 block text-sm font-medium text-food-ink" for="profile-fullName">
+                <label class="mb-1 block text-sm font-medium text-ink" for="profile-fullName">
                   Full name
                 </label>
                 <input
@@ -68,7 +68,7 @@ interface ProfileFormModel {
                   type="text"
                   autocomplete="name"
                   class="tal-input w-full"
-                  [class.border-food-error]="profileForm.fullName().invalid()"
+                  [class.border-clay-ink]="profileForm.fullName().invalid()"
                   [formField]="profileForm.fullName"
                   [attr.aria-invalid]="profileForm.fullName().invalid() ? 'true' : null"
                   [attr.aria-describedby]="
@@ -76,14 +76,14 @@ interface ProfileFormModel {
                   "
                 />
                 @if (profileForm.fullName().invalid()) {
-                  <p id="profile-fullName-error" class="mt-1 text-sm text-food-error" role="alert">
+                  <p id="profile-fullName-error" class="mt-1 text-sm text-clay-ink" role="alert">
                     {{ profileForm.fullName().errors()[0]?.message }}
                   </p>
                 }
               </div>
 
               <div class="mt-4">
-                <label class="mb-1 block text-sm font-medium text-food-ink" for="profile-age">
+                <label class="mb-1 block text-sm font-medium text-ink" for="profile-age">
                   Age
                 </label>
                 <input
@@ -91,7 +91,7 @@ interface ProfileFormModel {
                   type="number"
                   inputmode="numeric"
                   class="tal-input w-full"
-                  [class.border-food-error]="profileForm.age().invalid()"
+                  [class.border-clay-ink]="profileForm.age().invalid()"
                   [formField]="profileForm.age"
                   [attr.aria-invalid]="profileForm.age().invalid() ? 'true' : null"
                   [attr.aria-describedby]="
@@ -99,14 +99,14 @@ interface ProfileFormModel {
                   "
                 />
                 @if (profileForm.age().invalid()) {
-                  <p id="profile-age-error" class="mt-1 text-sm text-food-error" role="alert">
+                  <p id="profile-age-error" class="mt-1 text-sm text-clay-ink" role="alert">
                     {{ profileForm.age().errors()[0]?.message }}
                   </p>
                 }
               </div>
 
               <div class="mt-4">
-                <label class="mb-1 block text-sm font-medium text-food-ink" for="profile-phoneNumber">
+                <label class="mb-1 block text-sm font-medium text-ink" for="profile-phoneNumber">
                   Phone number (optional)
                 </label>
                 <input
@@ -131,13 +131,13 @@ interface ProfileFormModel {
             </form>
           } @else {
             <div class="flex items-center justify-between gap-3">
-              <h2 class="text-base font-semibold text-food-ink">Account details</h2>
+              <h2 class="text-base font-semibold text-ink">Account details</h2>
               <tal-button variant="secondary" (pressed)="startEditing()">Edit profile</tal-button>
             </div>
 
             @if (saveSuccess()) {
               <p
-                class="mt-4 rounded-food border border-food-success bg-food-subtle px-3 py-2 text-sm font-medium text-food-success"
+                class="mt-4 rounded-tal-md border border-open bg-sand px-3 py-2 text-sm font-medium text-open-ink"
                 role="status"
               >
                 Your profile has been updated.
@@ -146,19 +146,19 @@ interface ProfileFormModel {
 
             <dl class="mt-4 grid grid-cols-1 gap-6 sm:grid-cols-2">
               <div>
-                <dt class="text-sm font-medium text-food-muted">Full Name</dt>
-                <dd class="mt-1 text-base font-semibold text-food-ink">{{ p.fullName }}</dd>
+                <dt class="text-sm font-medium text-muted-ink">Full Name</dt>
+                <dd class="mt-1 text-base font-semibold text-ink">{{ p.fullName }}</dd>
               </div>
               <div>
-                <dt class="text-sm font-medium text-food-muted">Age</dt>
-                <dd class="mt-1 text-base font-semibold text-food-ink">{{ p.age }}</dd>
+                <dt class="text-sm font-medium text-muted-ink">Age</dt>
+                <dd class="mt-1 text-base font-semibold text-ink">{{ p.age }}</dd>
               </div>
               <div>
-                <dt class="text-sm font-medium text-food-muted">Phone Number</dt>
+                <dt class="text-sm font-medium text-muted-ink">Phone Number</dt>
                 @if (p.phoneNumber) {
-                  <dd class="mt-1 text-base font-semibold text-food-ink">{{ p.phoneNumber }}</dd>
+                  <dd class="mt-1 text-base font-semibold text-ink">{{ p.phoneNumber }}</dd>
                 } @else {
-                  <dd class="mt-1 text-base font-normal text-food-muted">Not provided</dd>
+                  <dd class="mt-1 text-base font-normal text-muted-ink">Not provided</dd>
                 }
               </div>
             </dl>
@@ -166,20 +166,20 @@ interface ProfileFormModel {
         </section>
 
         <section
-          class="mt-6 rounded-food-md border border-food-border bg-white p-6 shadow-food-sm"
+          class="mt-6 rounded-tal-md border border-line bg-white p-6 shadow-tal-sm"
           aria-label="Saved delivery addresses"
         >
           <div class="flex flex-wrap items-center justify-between gap-3">
-            <h2 class="text-base font-semibold text-food-ink">Delivery addresses</h2>
+            <h2 class="text-base font-semibold text-ink">Delivery addresses</h2>
             <tal-button variant="secondary" (pressed)="addAddress()">Add address</tal-button>
           </div>
 
           @if (addressErrorMessage(); as message) {
             <div
-              class="mt-4 rounded-food border border-food-error bg-food-tint px-3 py-2"
+              class="mt-4 rounded-tal-md border border-clay-ink bg-action-tint px-3 py-2"
               role="alert"
             >
-              <p class="text-sm font-medium text-food-error">{{ message }}</p>
+              <p class="text-sm font-medium text-clay-ink">{{ message }}</p>
             </div>
           }
 
@@ -196,13 +196,13 @@ interface ProfileFormModel {
             <ul class="mt-4 list-none space-y-3 p-0" role="list">
               @for (address of p.addresses; track address.id) {
                 <li>
-                  <div class="rounded-food border border-food-border bg-white p-4 shadow-food-sm">
+                  <div class="rounded-tal-md border border-line bg-white p-4 shadow-tal-sm">
                     <div class="flex flex-wrap items-start justify-between gap-3">
                       <div class="min-w-0">
-                        <p class="truncate text-sm font-medium text-food-ink">
+                        <p class="truncate text-sm font-medium text-ink">
                           {{ address.street }}
                         </p>
-                        <p class="mt-0.5 truncate text-xs text-food-muted">
+                        <p class="mt-0.5 truncate text-xs text-muted-ink">
                           Building {{ address.buildingNumber }}
                           @if (address.floor !== null) {
                             · Floor {{ address.floor }}

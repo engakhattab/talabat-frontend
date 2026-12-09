@@ -16,7 +16,7 @@ interface OnboardingModel {
   template: `
     <form (ngSubmit)="handleSubmit()" novalidate>
       <div class="mb-4">
-        <label class="mb-1 block text-sm font-medium text-food-ink" for="onboarding-fullName">
+        <label class="mb-1 block text-sm font-medium text-ink" for="onboarding-fullName">
           Full name
         </label>
         <input
@@ -24,20 +24,20 @@ interface OnboardingModel {
           type="text"
           autocomplete="name"
           class="tal-input w-full"
-          [class.border-food-error]="form.fullName().invalid()"
+          [class.border-clay-ink]="form.fullName().invalid()"
           [formField]="form.fullName"
           [attr.aria-invalid]="form.fullName().invalid() ? 'true' : null"
           [attr.aria-describedby]="form.fullName().invalid() ? 'onboarding-fullName-error' : undefined"
         />
         @if (form.fullName().invalid()) {
-          <p id="onboarding-fullName-error" class="mt-1 text-sm text-food-error" role="alert">
+          <p id="onboarding-fullName-error" class="mt-1 text-sm text-clay-ink" role="alert">
             {{ form.fullName().errors()[0]?.message }}
           </p>
         }
       </div>
 
       <div class="mb-4">
-        <label class="mb-1 block text-sm font-medium text-food-ink" for="onboarding-age">
+        <label class="mb-1 block text-sm font-medium text-ink" for="onboarding-age">
           Age
         </label>
         <input
@@ -45,20 +45,20 @@ interface OnboardingModel {
           type="number"
           inputmode="numeric"
           class="tal-input w-full"
-          [class.border-food-error]="form.age().invalid()"
+          [class.border-clay-ink]="form.age().invalid()"
           [formField]="form.age"
           [attr.aria-invalid]="form.age().invalid() ? 'true' : null"
           [attr.aria-describedby]="form.age().invalid() ? 'onboarding-age-error' : undefined"
         />
         @if (form.age().invalid()) {
-          <p id="onboarding-age-error" class="mt-1 text-sm text-food-error" role="alert">
+          <p id="onboarding-age-error" class="mt-1 text-sm text-clay-ink" role="alert">
             {{ form.age().errors()[0]?.message }}
           </p>
         }
       </div>
 
       <div class="mb-6">
-        <label class="mb-1 block text-sm font-medium text-food-ink" for="onboarding-phoneNumber">
+        <label class="mb-1 block text-sm font-medium text-ink" for="onboarding-phoneNumber">
           Phone number (optional)
         </label>
         <input
@@ -72,10 +72,10 @@ interface OnboardingModel {
       </div>
 
       @if (serverError()) {
-        <div class="mb-4 rounded-food border border-food-error bg-food-tint px-3 py-2" role="alert">
-          <p class="text-sm font-medium text-food-error">{{ serverError()?.title }}</p>
+        <div class="mb-4 rounded-tal-md border border-clay-ink bg-action-tint px-3 py-2" role="alert">
+          <p class="text-sm font-medium text-clay-ink">{{ serverError()?.title }}</p>
           @if (serverError()?.detail) {
-            <p class="mt-1 text-sm text-food-error">{{ serverError()?.detail }}</p>
+            <p class="mt-1 text-sm text-clay-ink">{{ serverError()?.detail }}</p>
           }
         </div>
       }

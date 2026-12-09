@@ -45,6 +45,8 @@ describe('authInterceptor', () => {
     customerApiBaseUrl: 'https://localhost:7056',
     clientId: 'customer-spa',
     scopes: 'openid customer.api',
+    orderStatusPollMs: 10000,
+    orderListPollMs: 20000,
   };
 
   beforeEach(() => {

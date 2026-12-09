@@ -16,5 +16,8 @@
     "fileNaming": "kebab-case",
     "enumPropertyNaming": "PascalCase",
     "ngVersion": "22.0.0"
+  },
+  "inlineSchemaNameMappings": {
+    "CancelOrder_request": "CancelOrderBody"
   }
 }

@@ -63,6 +63,7 @@ describe('CheckoutPage', () => {
           useValue: {
             items: signal(items).asReadonly(),
             total: signal(money(350)).asReadonly(),
+            totalItemCount: signal(3).asReadonly(),
             isEmpty: signal(false).asReadonly(),
           },
         },

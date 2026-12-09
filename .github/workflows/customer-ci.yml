@@ -4,7 +4,7 @@ on:
   push:
     branches: ['**']
   pull_request:
-    branches: ['master']
+    branches: ['master', 'feature/**']
   # Manual trigger for the gated live-e2e job below (it runs only on workflow_dispatch/schedule).
   # NOTE: that job only probes already-running services on localhost; it does not start the
   # backend or the SPA, so it needs a runner where those services are running.

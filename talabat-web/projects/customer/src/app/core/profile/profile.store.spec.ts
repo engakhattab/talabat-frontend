@@ -25,6 +25,7 @@ describe('ProfileStore', () => {
   };
   let userSignal: ReturnType<typeof signal<{ subject: string; displayName: string | null; readonly roles: readonly string[] } | null>>;
   let isAuthenticatedSignal: ReturnType<typeof signal<boolean>>;
+  let initialize: ReturnType<typeof vi.fn>;
 
   const profile: ProfileResponse = {
     id: 1,
@@ -53,6 +54,7 @@ describe('ProfileStore', () => {
       roles: [],
     });
     isAuthenticatedSignal = signal(true);
+    initialize = vi.fn().mockResolvedValue(undefined);
 
     TestBed.configureTestingModule({
       providers: [
@@ -64,6 +66,7 @@ describe('ProfileStore', () => {
           useValue: {
             user: userSignal.asReadonly(),
             isAuthenticated: isAuthenticatedSignal.asReadonly(),
+            initialize,
           },
         },
       ],
@@ -154,6 +157,23 @@ describe('ProfileStore', () => {
     }
     expect(store.state()).toBe('error');
     expect(store.canRetry()).toBe(true);
+  });
+
+  // Gate finding G2: authGuard and profileGuard run concurrently, so on a full reload ensureLoaded()
+  // can be called while auth.initialize() is still restoring the session.
+  it('waits for auth initialization before probing (reload while signed in)', async () => {
+    userSignal.set(null);
+    isAuthenticatedSignal.set(false);
+    initialize.mockImplementation(async () => {
+      userSignal.set({ subject, displayName: 'Jane', roles: [] });
+      isAuthenticatedSignal.set(true);
+    });
+
+    const result = await store.ensureLoaded();
+
+    expect(initialize).toHaveBeenCalled();
+    expect(result.kind).toBe('loaded');
+    expect(store.state()).toBe('loaded');
   });
 
   it('resolves error on 401', async () => {

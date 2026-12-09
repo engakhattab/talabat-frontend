@@ -21,12 +21,12 @@ interface AddressFormModel {
   imports: [ButtonComponent, FormField],
   template: `
     <form class="tal-dialog-card" (submit)="handleSubmit($event)" novalidate>
-      <h2 id="address-form-modal-title" class="font-display text-xl font-semibold text-food-ink">
+      <h2 id="address-form-modal-title" class="font-display text-xl font-semibold text-ink">
         Add Delivery Address
       </h2>
 
       <div class="mt-4">
-        <label class="mb-1 block text-sm font-medium text-food-ink" for="address-street">
+        <label class="mb-1 block text-sm font-medium text-ink" for="address-street">
           Street
         </label>
         <input
@@ -34,37 +34,37 @@ interface AddressFormModel {
           type="text"
           autocomplete="street-address"
           class="tal-input w-full"
-          [class.border-food-error]="form.street().invalid()"
+          [class.border-clay-ink]="showError(form.street)"
           [formField]="form.street"
-          [attr.aria-invalid]="form.street().invalid() ? 'true' : null"
-          [attr.aria-describedby]="form.street().invalid() ? 'address-street-error' : undefined"
+          [attr.aria-invalid]="showError(form.street) ? 'true' : null"
+          [attr.aria-describedby]="showError(form.street) ? 'address-street-error' : undefined"
         />
-        @if (form.street().invalid()) {
-          <p id="address-street-error" class="mt-1 text-sm text-food-error" role="alert">
+        @if (showError(form.street)) {
+          <p id="address-street-error" class="mt-1 text-sm text-clay-ink" role="alert">
             {{ form.street().errors()[0]?.message }}
           </p>
         }
       </div>
 
       <div class="mt-3">
-        <label class="mb-1 block text-sm font-medium text-food-ink" for="address-buildingNumber">
+        <label class="mb-1 block text-sm font-medium text-ink" for="address-buildingNumber">
           Building number
         </label>
         <input
           id="address-buildingNumber"
           type="text"
           class="tal-input w-full"
-          [class.border-food-error]="form.buildingNumber().invalid()"
+          [class.border-clay-ink]="showError(form.buildingNumber)"
           [formField]="form.buildingNumber"
-          [attr.aria-invalid]="form.buildingNumber().invalid() ? 'true' : null"
+          [attr.aria-invalid]="showError(form.buildingNumber) ? 'true' : null"
           [attr.aria-describedby]="
-            form.buildingNumber().invalid() ? 'address-buildingNumber-error' : undefined
+            showError(form.buildingNumber) ? 'address-buildingNumber-error' : undefined
           "
         />
-        @if (form.buildingNumber().invalid()) {
+        @if (showError(form.buildingNumber)) {
           <p
             id="address-buildingNumber-error"
-            class="mt-1 text-sm text-food-error"
+            class="mt-1 text-sm text-clay-ink"
             role="alert"
           >
             {{ form.buildingNumber().errors()[0]?.message }}
@@ -73,7 +73,7 @@ interface AddressFormModel {
       </div>
 
       <div class="mt-3">
-        <label class="mb-1 block text-sm font-medium text-food-ink" for="address-floor">
+        <label class="mb-1 block text-sm font-medium text-ink" for="address-floor">
           Floor (optional)
         </label>
         <input
@@ -85,7 +85,7 @@ interface AddressFormModel {
       </div>
 
       <div class="mt-3">
-        <label class="mb-1 block text-sm font-medium text-food-ink" for="address-city">
+        <label class="mb-1 block text-sm font-medium text-ink" for="address-city">
           City
         </label>
         <input
@@ -93,13 +93,13 @@ interface AddressFormModel {
           type="text"
           autocomplete="address-level2"
           class="tal-input w-full"
-          [class.border-food-error]="form.city().invalid()"
+          [class.border-clay-ink]="showError(form.city)"
           [formField]="form.city"
-          [attr.aria-invalid]="form.city().invalid() ? 'true' : null"
-          [attr.aria-describedby]="form.city().invalid() ? 'address-city-error' : undefined"
+          [attr.aria-invalid]="showError(form.city) ? 'true' : null"
+          [attr.aria-describedby]="showError(form.city) ? 'address-city-error' : undefined"
         />
-        @if (form.city().invalid()) {
-          <p id="address-city-error" class="mt-1 text-sm text-food-error" role="alert">
+        @if (showError(form.city)) {
+          <p id="address-city-error" class="mt-1 text-sm text-clay-ink" role="alert">
             {{ form.city().errors()[0]?.message }}
           </p>
         }
@@ -108,18 +108,18 @@ interface AddressFormModel {
       <label class="mt-4 flex items-center gap-2">
         <input
           type="checkbox"
-          class="size-[20px] accent-food-primary"
+          class="size-[20px] accent-action"
           [checked]="model().makeDefault"
           (change)="toggleDefault()"
         />
-        <span class="text-sm text-food-ink">Make this my default address</span>
+        <span class="text-sm text-ink">Make this my default address</span>
       </label>
 
       @if (serverError()) {
-        <div class="mt-4 rounded-food border border-food-error bg-food-tint px-3 py-2" role="alert">
-          <p class="text-sm font-medium text-food-error">{{ serverError()?.title }}</p>
+        <div class="mt-4 rounded-tal-md border border-clay-ink bg-action-tint px-3 py-2" role="alert">
+          <p class="text-sm font-medium text-clay-ink">{{ serverError()?.title }}</p>
           @if (serverError()?.detail) {
-            <p class="mt-1 text-sm text-food-error">{{ serverError()?.detail }}</p>
+            <p class="mt-1 text-sm text-clay-ink">{{ serverError()?.detail }}</p>
           }
         </div>
       }
@@ -173,6 +173,11 @@ export class AddressFormModalComponent {
       );
     },
   );
+
+  /** A field shows its error only after the customer touched it or pressed Save (spec D10). */
+  protected showError(field: FieldTree<string>): boolean {
+    return field().touched() && field().invalid();
+  }
 
   protected toggleDefault(): void {
     this.model.update((current) => ({ ...current, makeDefault: !current.makeDefault }));

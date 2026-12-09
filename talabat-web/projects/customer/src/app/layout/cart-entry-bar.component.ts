@@ -1,19 +1,21 @@
 import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CartStore } from '../features/cart/cart.store';
+import { CartEntryBarStore } from './cart-entry-bar.store';
 
 @Component({
   selector: 'tal-cart-entry-bar',
   imports: [RouterLink],
   template: `
+    @if (cartEntry.visible()) {
     <a
       routerLink="/cart"
-      class="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] end-[max(1rem,env(safe-area-inset-right))] z-40 inline-flex min-h-12 min-w-12 items-center justify-center rounded-full bg-food-primary px-5 shadow-food-lg no-underline transition-colors hover:bg-food-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-food-primary focus-visible:ring-offset-2"
+      class="tal-cart-entry inline-flex items-center justify-center rounded-full bg-action px-5 text-white shadow-tal-lg no-underline transition-colors hover:bg-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action focus-visible:ring-offset-2"
       aria-label="View cart{{ cart.totalItemCount() > 0 ? ', ' + cart.totalItemCount() + ' item' + (cart.totalItemCount() === 1 ? '' : 's') : '' }}"
     >
       @if (cart.totalItemCount() > 0) {
         <span
-          class="absolute -top-1 -end-1 inline-flex min-h-6 min-w-6 items-center justify-center rounded-full bg-food-ink px-1.5 text-xs font-semibold text-white ring-2 ring-white"
+          class="absolute -top-1 -end-1 inline-flex min-h-6 min-w-6 items-center justify-center rounded-full bg-ink px-1.5 text-xs font-semibold text-white ring-2 ring-white"
           aria-hidden="true"
         >
           {{ cart.totalItemCount() }}
@@ -35,8 +37,10 @@ import { CartStore } from '../features/cart/cart.store';
       </svg>
       <span class="sr-only">Cart</span>
     </a>
+    }
   `,
 })
 export class CartEntryBarComponent {
   protected readonly cart = inject(CartStore);
+  protected readonly cartEntry = inject(CartEntryBarStore);
 }

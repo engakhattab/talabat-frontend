@@ -8,6 +8,6 @@ export const routes: Routes = [
   {
     path: ':orderId',
     loadComponent: () =>
-      import('./pages/order-confirmation.page').then((m) => m.OrderConfirmationPage),
+      import('./pages/order-details.page').then((m) => m.OrderDetailsPage),
   },
 ];
