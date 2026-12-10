@@ -3,11 +3,11 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { CreateProfileRequest, CustomerApiService, ProfileResponse } from '@talabat/api-customer';
-import { AppError, AppErrorCode } from '@talabat/core-http';
 import { AuthStore } from '@talabat/core-auth';
 
 import { OnboardingPage } from './onboarding.page';
 import { ProfileStore } from '../../../core/profile/profile.store';
+import { AppError, AppErrorCode } from '../../../core/errors/app-error';
 
 describe('OnboardingPage', () => {
   let component: OnboardingPage;

@@ -11,11 +11,11 @@ import {
   OrdersApiService,
 } from '@talabat/api-customer';
 import { APP_CONFIG, AppConfig } from '@talabat/core-config';
-import { AppError, AppErrorCode } from '@talabat/core-http';
 
 import { CUSTOMER_POLL_INTERVALS, CustomerPollIntervals } from '../../../core/config/customer-poll-intervals';
 import { NO_REASON } from '../components/cancel-order-dialog.component';
 import { OrderDetailsPage } from './order-details.page';
+import { AppError, AppErrorCode } from '../../../core/errors/app-error';
 
 describe('OrderDetailsPage', () => {
   const pollIntervals: CustomerPollIntervals = { orderStatusPollMs: 10000, orderListPollMs: 20000 };

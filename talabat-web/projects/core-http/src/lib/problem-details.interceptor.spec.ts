@@ -4,9 +4,13 @@ import { TestBed } from '@angular/core/testing';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 
-import { AppError, AppErrorCode } from './app-error';
-import { problemDetailsInterceptor, publicErrorTitle } from './problem-details.interceptor';
+import { HttpTransportError, isHttpTransportError } from './http-transport-error';
+import { problemDetailsInterceptor } from './problem-details.interceptor';
 
+/**
+ * core-http is app-neutral (design D5): it turns a failed response into a transport error and carries the
+ * backend `errorCode` as an untrusted string. Each app maps that string to its own typed codes.
+ */
 describe('problemDetailsInterceptor', () => {
   let http: HttpClient;
   let httpTesting: HttpTestingController;
@@ -25,208 +29,97 @@ describe('problemDetailsInterceptor', () => {
 
   afterEach(() => httpTesting.verify());
 
-  it('maps a known Problem Details error code to AppError', async () => {
-    const body = {
-      title: 'Customer profile is required',
-      detail: 'Create a profile before continuing.',
-      errorCode: 'ProfileNotCreated',
-    };
+  async function failWith(body: Record<string, unknown> | null, status: number): Promise<HttpTransportError> {
     const response = firstValueFrom(http.get('/test'));
-
-    httpTesting.expectOne('/test').flush(body, { status: 409, statusText: 'Conflict' });
-
-    await expect(response).rejects.toEqual({
-      status: 409,
-      code: AppErrorCode.ProfileNotCreated,
-      title: 'Customer profile is required',
-      detail: 'Create a profile before continuing.',
-      isNetworkError: false,
-    } satisfies AppError);
-  });
-
-  it('degrades an unrecognised backend error code to fixed public copy without raw fields', async () => {
-    const body = {
-      title: 'A newer backend error',
-      detail: 'Backend implementation detail',
-      extensions: { traceId: 'secret-trace' },
-      errorCode: 'FutureErrorCode',
-    };
-    const response = firstValueFrom(http.get('/test'));
-
-    httpTesting
-      .expectOne('/test')
-      .flush(body, { status: 422, statusText: 'Unprocessable Entity' });
-
-    await expect(response).rejects.toEqual({
-      status: 422,
-      code: AppErrorCode.Unknown,
-      title: publicErrorTitle,
-      isNetworkError: false,
-    } satisfies AppError);
-  });
-
-  it('never exposes raw title, detail, extensions, or correlation id for an unknown error', async () => {
-    const body = {
-      title: 'Raw backend title',
-      detail: 'Raw backend detail',
-      status: 503,
-      instance: '/raw/path',
-      extensions: { correlationId: 'secret-correlation', token: 'secret-token' },
-    };
-    const response = firstValueFrom(http.get('/test'));
-
-    httpTesting.expectOne('/test').flush(body, { status: 503, statusText: 'Service Unavailable' });
-
-    const error = await response.then(
-      () => undefined as never,
-      (e: unknown) => e as AppError,
+    httpTesting.expectOne('/test').flush(body, { status, statusText: 'Error' });
+    return response.then(
+      () => {
+        throw new Error('expected the request to fail');
+      },
+      (error: unknown) => {
+        if (!isHttpTransportError(error)) throw new Error('expected an HttpTransportError');
+        return error;
+      },
     );
-    expect(error.status).toBe(503);
-    expect(error.code).toBe(AppErrorCode.Unknown);
-    expect(error.title).toBe(publicErrorTitle);
-    expect(error.detail).toBeUndefined();
-    expect(error.rawError).toBeUndefined();
-    expect(JSON.stringify(error)).not.toContain('Raw backend');
-    expect(JSON.stringify(error)).not.toContain('secret-');
+  }
+
+  it('carries the backend errorCode as an untrusted string, whatever its value', async () => {
+    const body = { title: 'A newer backend error', detail: 'Backend detail', errorCode: 'FutureErrorCode' };
+
+    const error = await failWith(body, 422);
+
+    expect(error).toEqual({
+      kind: 'http-transport',
+      status: 422,
+      errorCode: 'FutureErrorCode',
+      title: 'A newer backend error',
+      detail: 'Backend detail',
+      isNetworkError: false,
+      body,
+    } satisfies HttpTransportError);
   });
 
-  it('uses safe defaults when the response has no Problem Details body', async () => {
-    const response = firstValueFrom(http.get('/test'));
+  it.each([
+    ['a number', 42],
+    ['an object', { name: 'ProfileNotCreated' }],
+    ['null', null],
+    ['an empty string', ''],
+  ])('drops an errorCode that is %s', async (_label, errorCode) => {
+    const error = await failWith({ title: 'Error', errorCode }, 409);
 
-    httpTesting
-      .expectOne('/test')
-      .flush(null, { status: 500, statusText: 'Internal Server Error' });
+    expect(error.errorCode).toBeUndefined();
+  });
 
-    await expect(response).rejects.toEqual({
+  it('drops a title or detail that is not a string', async () => {
+    const error = await failWith({ title: { text: 'x' }, detail: 7, errorCode: 'Something' }, 400);
+
+    expect(error.title).toBeUndefined();
+    expect(error.detail).toBeUndefined();
+    expect(error.errorCode).toBe('Something');
+  });
+
+  it('uses empty fields when the response has no Problem Details body', async () => {
+    const error = await failWith(null, 500);
+
+    expect(error).toEqual({
+      kind: 'http-transport',
       status: 500,
-      code: AppErrorCode.Unknown,
-      title: publicErrorTitle,
+      errorCode: undefined,
+      title: undefined,
       detail: undefined,
       isNetworkError: false,
-    } satisfies AppError);
+      body: null,
+    } satisfies HttpTransportError);
   });
 
-  it('maps status 0 network failure to a network AppError', async () => {
+  it('keeps a non-Problem-Details body for the app to inspect (for example a typed 422)', async () => {
+    const body = { unavailableItems: [{ productId: 12, productName: 'Shawarma', reason: 'Out of stock' }] };
+
+    const error = await failWith(body, 422);
+
+    expect(error.body).toEqual(body);
+    expect(error.errorCode).toBeUndefined();
+  });
+
+  it('maps a status 0 failure to a network transport error', async () => {
     const response = firstValueFrom(http.get('/test'));
 
     httpTesting.expectOne('/test').error(new ProgressEvent('error'));
 
     await expect(response).rejects.toEqual({
+      kind: 'http-transport',
       status: 0,
-      code: AppErrorCode.Unknown,
-      title: 'Cannot reach the server',
-      isNetworkError: true,
-    } satisfies AppError);
-  });
-
-  it('retains only the typed 422 CheckoutUnavailableResponse body on AppError.rawError', async () => {
-    const checkoutBody = {
-      status: 'unavailable',
-      unavailableItems: [
-        {
-          productId: 12,
-          productName: 'Chicken Shawarma Deluxe',
-          reason: 'Out of stock',
-        },
-      ],
-    };
-    const response = firstValueFrom(http.get('/test'));
-
-    httpTesting
-      .expectOne('/test')
-      .flush(checkoutBody, { status: 422, statusText: 'Unprocessable Entity' });
-
-    await expect(response).rejects.toEqual({
-      status: 422,
-      code: AppErrorCode.Unknown,
-      title: publicErrorTitle,
+      errorCode: undefined,
+      title: undefined,
       detail: undefined,
-      isNetworkError: false,
-      rawError: checkoutBody,
-    } satisfies AppError);
+      isNetworkError: true,
+      body: undefined,
+    } satisfies HttpTransportError);
   });
 
-  it('drops the raw body for an unknown 422 that is not the typed checkout response', async () => {
-    const body = { unexpected: 'shape', title: 'hidden' };
-    const response = firstValueFrom(http.get('/test'));
-
-    httpTesting.expectOne('/test').flush(body, { status: 422, statusText: 'Unprocessable Entity' });
-
-    const error = await response.then(
-      () => undefined as never,
-      (e: unknown) => e as AppError,
-    );
-
-    expect(error.status).toBe(422);
-    expect(error.code).toBe(AppErrorCode.Unknown);
-    expect(error.title).toBe(publicErrorTitle);
-    expect(error.isNetworkError).toBe(false);
-    expect(error.rawError).toBeUndefined();
+  it('isHttpTransportError rejects look-alike objects', () => {
+    expect(isHttpTransportError({ status: 500, isNetworkError: false })).toBe(false);
+    expect(isHttpTransportError(null)).toBe(false);
+    expect(isHttpTransportError(new Error('boom'))).toBe(false);
   });
-
-  it('does not retain a raw body for known non-checkout errors', async () => {
-    const body = { title: 'Cart operation failed', detail: 'Backend detail', errorCode: 'CartExpired' };
-    const response = firstValueFrom(http.get('/test'));
-
-    httpTesting.expectOne('/test').flush(body, { status: 409, statusText: 'Conflict' });
-
-    const error = await response.then(
-      () => undefined as never,
-      (e: unknown) => e as AppError,
-    );
-    expect(error.code).toBe(AppErrorCode.CartExpired);
-    expect(error.rawError).toBeUndefined();
-  });
-
-  it.each([
-    ['CrossRestaurantCart', 409],
-    ['CartExpired', 409],
-    ['CartNotActive', 409],
-    ['CartItemNotFound', 404],
-    ['ProductUnavailable', 422],
-    ['RestaurantClosed', 422],
-    ['RestaurantInactive', 422],
-    ['InvalidQuantity', 400],
-  ] as const)('maps cart domain error code %s to AppError', async (errorCode, status) => {
-    const body = { title: `${errorCode} occurred`, detail: 'Cart operation failed', errorCode };
-    const response = firstValueFrom(http.get('/test'));
-
-    httpTesting
-      .expectOne('/test')
-      .flush(body, { status, statusText: 'Error' });
-
-    await expect(response).rejects.toEqual({
-      status,
-      code: AppErrorCode[errorCode],
-      title: `${errorCode} occurred`,
-      detail: 'Cart operation failed',
-      isNetworkError: false,
-    } satisfies AppError);
-  });
-  it('problem details errorCode OrderNotFound maps to AppErrorCode', async () => {
-    const body = { title: 'Order not found', detail: 'Order was not found.', errorCode: 'OrderNotFound' };
-    const response = firstValueFrom(http.get('/test'));
-
-    httpTesting.expectOne('/test').flush(body, { status: 404, statusText: 'Not Found' });
-
-    await expect(response).rejects.toEqual({
-      status: 404,
-      code: AppErrorCode.OrderNotFound,
-      title: 'Order not found',
-      detail: 'Order was not found.',
-      isNetworkError: false,
-    } satisfies AppError);
-  });
-  it.each(['OrderNoLongerCancellable', 'ConcurrencyConflict'] as const)(
-    'problem details errorCode OrderNoLongerCancellable and ConcurrencyConflict map to AppErrorCode (%s)',
-    async (errorCode) => {
-      const body = { title: 'Conflict', detail: 'The order changed.', errorCode };
-      const response = firstValueFrom(http.get('/test'));
-
-      httpTesting.expectOne('/test').flush(body, { status: 409, statusText: 'Conflict' });
-
-      await expect(response).rejects.toMatchObject({ status: 409, code: errorCode });
-      expect(Object.values(AppErrorCode)).toContain(errorCode);
-    },
-  );
 });

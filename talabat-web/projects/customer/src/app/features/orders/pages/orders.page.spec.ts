@@ -4,10 +4,10 @@ import { of, Subject, throwError } from 'rxjs';
 
 import { CustomerOrderStatus, OrdersApiService, OrderListResponse, OrderSummaryDto } from '@talabat/api-customer';
 import { APP_CONFIG, AppConfig } from '@talabat/core-config';
-import { AppError, AppErrorCode } from '@talabat/core-http';
 
 import { CUSTOMER_POLL_INTERVALS, CustomerPollIntervals } from '../../../core/config/customer-poll-intervals';
 import { OrdersPage } from './orders.page';
+import { AppError, AppErrorCode } from '../../../core/errors/app-error';
 
 describe('OrdersPage', () => {
   let fixture: ComponentFixture<OrdersPage>;

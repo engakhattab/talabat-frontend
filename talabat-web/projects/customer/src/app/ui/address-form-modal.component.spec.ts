@@ -4,10 +4,10 @@ import { signal } from '@angular/core';
 import { throwError } from 'rxjs';
 
 import { AddressResponse, ProfileResponse } from '@talabat/api-customer';
-import { AppError, AppErrorCode } from '@talabat/core-http';
 
 import { ProfileStore } from '../core/profile/profile.store';
 import { AddressFormModalComponent } from './address-form-modal.component';
+import { AppError, AppErrorCode } from '../core/errors/app-error';
 
 describe('AddressFormModalComponent', () => {
   let fixture: ComponentFixture<AddressFormModalComponent>;

@@ -2,10 +2,10 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
 import { CartApiService, CartResponse } from '@talabat/api-customer';
-import { AppError, AppErrorCode } from '@talabat/core-http';
 import { AuthStore } from '@talabat/core-auth';
 
 import { CartStore } from './cart.store';
+import { AppError, AppErrorCode } from '../../core/errors/app-error';
 
 describe('CartStore', () => {
   let store: CartStore;

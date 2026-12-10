@@ -1,9 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
 import { CustomerApiService, ProfileResponse } from '@talabat/api-customer';
-import { AppError, AppErrorCode } from '@talabat/core-http';
 
 import { AuthCheckPage } from './auth-check.page';
+import { AppError, AppErrorCode } from '../../core/errors/app-error';
 
 describe('AuthCheckPage', () => {
   const api = {
