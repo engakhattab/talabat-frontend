@@ -1,10 +1,12 @@
 import { Component, ElementRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { ActiveDeliveryResponse, DeliveriesApiService, DeliveryIdResponse } from '@talabat/api-delivery';
 import { ButtonComponent, ErrorStateComponent, SpinnerComponent, StatusChipComponent } from '@talabat/shared-ui';
 import { Observable, firstValueFrom } from 'rxjs';
 
+import { AvailabilityStore } from '../../core/availability/availability.store';
 import { DeliveryError, DeliveryErrorCode, isDeliveryError } from '../../core/errors/delivery-error';
+import { QueueNoticeStore } from '../../core/notices/queue-notice.store';
 import { KITCHEN_STATUS_COPY } from '../../ui/kitchen-status-copy';
 import { DELIVERY_STATUS_COPY } from './delivery-status-copy';
 
@@ -119,6 +121,9 @@ interface LifecycleStep {
 })
 export class ActiveDeliveryPage {
   private readonly deliveriesApi = inject(DeliveriesApiService);
+  private readonly availability = inject(AvailabilityStore);
+  private readonly queueNotice = inject(QueueNoticeStore);
+  private readonly router = inject(Router);
   private readonly injector = inject(Injector);
   private readonly stepHeading = viewChild<ElementRef<HTMLElement>>('stepHeading');
   /** The read in flight, if any: a second read waits for it instead of starting another. */
@@ -187,12 +192,26 @@ export class ActiveDeliveryPage {
     this.notice.set('');
     try {
       await firstValueFrom(this.command(action, current.id));
+      if (action === 'deliver') {
+        await this.leaveForQueue('Delivered. You can claim your next delivery.');
+        return;
+      }
     } catch (error) {
       this.notice.set(stepNotice(isDeliveryError(error) ? error : null));
     }
     await this.reload();
     this.pending.set(null);
     afterNextRender(() => this.stepHeading()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  /**
+   * The delivery is finished for this agent (delivered, released or failed): re-read the Availability, which the
+   * server has changed, then go to the queue, which shows the message (design D17, catalogue #55).
+   */
+  private async leaveForQueue(message: string): Promise<void> {
+    await this.availability.refresh();
+    this.queueNotice.leave(message);
+    await this.router.navigateByUrl('/queue');
   }
 
   /** A fresh read after a command: a read that started before the command may be stale, so wait it out first. */
