@@ -1,6 +1,11 @@
 import { Component, ElementRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { ActiveDeliveryResponse, DeliveriesApiService, DeliveryIdResponse } from '@talabat/api-delivery';
+import {
+  ActiveDeliveryResponse,
+  DeliveriesApiService,
+  DeliveryIdResponse,
+  FailDeliveryBody,
+} from '@talabat/api-delivery';
 import {
   ButtonComponent,
   DialogService,
@@ -13,6 +18,11 @@ import { Observable, firstValueFrom } from 'rxjs';
 import { AvailabilityStore } from '../../core/availability/availability.store';
 import { DeliveryError, DeliveryErrorCode, isDeliveryError } from '../../core/errors/delivery-error';
 import { QueueNoticeStore } from '../../core/notices/queue-notice.store';
+import {
+  FailureReportDialogComponent,
+  FailureReportDialogData,
+  FailureReportOutcome,
+} from '../../ui/failure-report-dialog.component';
 import { KITCHEN_STATUS_COPY } from '../../ui/kitchen-status-copy';
 import { DELIVERY_STATUS_COPY } from './delivery-status-copy';
 import { ReleaseDialogComponent } from './release-dialog.component';
@@ -231,9 +241,40 @@ export class ActiveDeliveryPage {
       });
   }
 
-  /** Reported in the failure slice. */
+  /** Delivery Failure (D8, D17): the reason dialog sends the report; it stays open while the server refuses it. */
   protected reportFailure(): void {
-    // Wired with the failure dialog.
+    if (this.pending() !== null) return;
+    this.dialog.openModal<boolean, FailureReportDialogData, FailureReportDialogComponent>(
+      FailureReportDialogComponent,
+      { ariaLabel: 'Report a failed delivery', data: { submit: (body) => this.fail(body) } },
+    );
+  }
+
+  /**
+   * Sends the failure report once. A validation refusal or a failure to reach the server keeps the dialog and the
+   * agent's text (story 49) and is never retried; a refusal because the delivery moved on closes it and re-reads.
+   */
+  private async fail(body: FailDeliveryBody): Promise<FailureReportOutcome> {
+    const current = this.delivery();
+    if (current === null || this.pending() !== null) return { kind: 'close' };
+    this.pending.set('fail');
+    this.notice.set('');
+    try {
+      await firstValueFrom(this.deliveriesApi.failDelivery({ deliveryId: current.id, failDeliveryBody: body }));
+      await this.leaveForQueue('Failure reported. Operations will follow up on this order.');
+      return { kind: 'close' };
+    } catch (error) {
+      const refusal = isDeliveryError(error) ? error : null;
+      const keep = failureKeepMessage(refusal);
+      if (keep !== null) {
+        this.pending.set(null);
+        return { kind: 'keep', message: keep };
+      }
+      this.notice.set(stepNotice(refusal));
+    }
+    await this.reload();
+    this.pending.set(null);
+    return { kind: 'close' };
   }
 
   private async release(): Promise<void> {
@@ -332,6 +373,29 @@ function stepNotice(error: DeliveryError | null): string {
       return 'This delivery changed before your step was recorded. This is its current state.';
     default:
       return 'We could not record this step. This is the delivery as the server has it.';
+  }
+}
+
+/**
+ * The message shown inside the failure dialog when the report should stay open with the agent's text, or null when
+ * the delivery itself moved on (the dialog closes and the page explains and re-reads).
+ */
+function failureKeepMessage(error: DeliveryError | null): string | null {
+  if (error?.isNetworkError) return 'We could not reach the server. Your report was not sent; try again.';
+  switch (error?.code) {
+    case DeliveryErrorCode.ReasonCodeNotAllowedException:
+    case DeliveryErrorCode.ReasonCodeRequiredException:
+    case DeliveryErrorCode.ReasonNoteRequiredException:
+    case DeliveryErrorCode.ReasonNoteTooLongException:
+      return `The server could not accept this report. ${error.detail ?? 'Check the reason and the note.'}`;
+    case DeliveryErrorCode.InvalidDeliveryStatusTransitionException:
+    case DeliveryErrorCode.DeliveryTerminalStateException:
+    case DeliveryErrorCode.DeliveryNotAssignedException:
+    case DeliveryErrorCode.DeliveryNotFound:
+    case DeliveryErrorCode.ConcurrencyConflict:
+      return null;
+    default:
+      return 'We could not send this report. Your text is kept; try again.';
   }
 }
 
