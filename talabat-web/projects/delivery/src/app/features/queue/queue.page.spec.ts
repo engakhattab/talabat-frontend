@@ -93,6 +93,7 @@ describe('Queue screen', () => {
 
   /** Lets the doubles' promise chains finish, then renders. */
   async function settle(): Promise<void> {
+    if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(0);
     for (let turn = 0; turn < 10; turn += 1) await Promise.resolve();
     await harness.fixture.whenStable();
   }
@@ -269,6 +270,100 @@ describe('Queue screen', () => {
       expect(first).not.toMatch(/Mona Adel|\+201001234567|9 Hidden Lane/);
       expect(second).toContain('Kitchen is preparing');
       expect(second).toContain('Waiting 1 h 15 min');
+    });
+  });
+
+  describe('queue polling', () => {
+    let visibility: DocumentVisibilityState = 'visible';
+
+    function setVisibility(state: DocumentVisibilityState): void {
+      visibility = state;
+      document.dispatchEvent(new Event('visibilitychange'));
+    }
+
+    async function advance(ms: number): Promise<void> {
+      await vi.advanceTimersByTimeAsync(ms);
+      harness.fixture.detectChanges();
+    }
+
+    beforeEach(() => {
+      visibility = 'visible';
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility });
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    });
+
+    afterEach(() => {
+      Reflect.deleteProperty(document, 'visibilityState');
+      vi.useRealTimers();
+    });
+
+    it('re-reads the queue every queuePollMs and shows what it returns', async () => {
+      let calls = 0;
+      await open(statusReads('Available'), () => {
+        calls += 1;
+        return of(calls === 1 ? [] : [pendingDelivery({ restaurantName: 'Zooba' })]);
+      });
+      expect(deliveriesApi.getPendingDeliveries).toHaveBeenCalledTimes(1);
+
+      await advance(19_999);
+      expect(deliveriesApi.getPendingDeliveries).toHaveBeenCalledTimes(1);
+      await advance(1);
+      expect(deliveriesApi.getPendingDeliveries).toHaveBeenCalledTimes(2);
+      expect(root().querySelector('[data-testid="queue"]')?.textContent).toContain('Zooba');
+
+      await advance(20_000);
+      expect(deliveriesApi.getPendingDeliveries).toHaveBeenCalledTimes(3);
+      expect(statusApi.getCurrentDeliveryAgentStatus).toHaveBeenCalledOnce();
+    });
+
+    it('pauses while the tab is hidden and re-reads at once when it is visible again', async () => {
+      await open(statusReads('Available'), () => of([pendingDelivery()]));
+
+      setVisibility('hidden');
+      await advance(120_000);
+      expect(deliveriesApi.getPendingDeliveries).toHaveBeenCalledTimes(1);
+
+      setVisibility('visible');
+      await advance(0);
+      expect(deliveriesApi.getPendingDeliveries).toHaveBeenCalledTimes(2);
+
+      await advance(20_000);
+      expect(deliveriesApi.getPendingDeliveries).toHaveBeenCalledTimes(3);
+    });
+
+    it('stops when the agent leaves the queue', async () => {
+      await open(statusReads('Available'), () => of([pendingDelivery()]));
+
+      await router.navigateByUrl('/history');
+      await advance(0);
+      expect(router.url).toBe('/history');
+
+      await advance(120_000);
+      setVisibility('hidden');
+      setVisibility('visible');
+      await advance(120_000);
+      expect(deliveriesApi.getPendingDeliveries).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the shown cards when a poll fails, says so, and backs off', async () => {
+      let calls = 0;
+      await open(statusReads('Available'), () => {
+        calls += 1;
+        return calls === 2
+          ? throwError(() => failure(DeliveryErrorCode.Unknown, 0, true))
+          : of([pendingDelivery()]);
+      });
+
+      await advance(20_000);
+      expect(deliveriesApi.getPendingDeliveries).toHaveBeenCalledTimes(2);
+      expect(root().querySelectorAll('[data-testid="queue"] li')).toHaveLength(1);
+      expect(root().querySelector('[data-testid="queue"]')?.textContent).toMatch(/couldn't refresh/i);
+
+      await advance(20_000);
+      expect(deliveriesApi.getPendingDeliveries).toHaveBeenCalledTimes(2);
+      await advance(20_000);
+      expect(deliveriesApi.getPendingDeliveries).toHaveBeenCalledTimes(3);
+      expect(root().querySelector('[data-testid="queue"]')?.textContent).not.toMatch(/couldn't refresh/i);
     });
   });
 });
