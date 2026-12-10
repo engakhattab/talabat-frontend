@@ -26,7 +26,7 @@ interface BottomNavItem {
               ariaCurrentWhenActive="page"
             >
               <svg
-                class="h-6 w-6"
+                class="h-4 w-4"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"

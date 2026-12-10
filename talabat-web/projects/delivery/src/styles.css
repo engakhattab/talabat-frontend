@@ -1,1 +1,239 @@
-/* Delivery operations skin (talabat-web/DESIGN.md section 8.1). Filled in by the skin slice of T3. */
+/*
+ * Delivery operations skin: talabat-web/DESIGN.md section 8.1 on top of direction A, "Cairo evening market".
+ * Same tokens as the Customer app (the @theme block below must stay equal to the Customer's), hibiscus the only
+ * action colour, 56px touch targets, a 64px primary lifecycle action and 16px body text.
+ */
+@import 'tailwindcss';
+@import '@angular/cdk/overlay-prebuilt.css';
+/* The shared-ui primitives (button, card, input, chip, spinner, states, dialogs) read the --tal-* values below. */
+@import '../../shared-ui/src/styles/primitives.css';
+
+/*
+ * Self-hosted variable fonts, Latin subset only (design D5, G8). The files come from @fontsource-variable and are
+ * emitted by the build as separate media assets. Arabic and any other script fall outside the unicode-range and use
+ * the system fallbacks listed in --font-sans / --font-display.
+ */
+@font-face {
+  font-family: 'Fraunces Variable';
+  font-style: normal;
+  font-display: swap;
+  /* Direction A sets display type at 400-500; heavier requests resolve to 500 (font-synthesis: none). */
+  font-weight: 400 500;
+  src: url('../../../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-wght-normal.woff2')
+    format('woff2-variations');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Readex Pro Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 160 700;
+  src: url('../../../node_modules/@fontsource-variable/readex-pro/files/readex-pro-latin-wght-normal.woff2')
+    format('woff2-variations');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@theme {
+  /* Canvas and text */
+  --color-cream: #f6efe4;
+  --color-ink: #2a1b14;
+  --color-ink-hover: #4a3329;
+  /* The one action colour */
+  --color-action: #8e1b3a;
+  --color-action-hover: #731530;
+  --color-action-tint: #f5e3e7;
+  --color-action-line: #e7bcc6;
+  /* Support tones (DESIGN.md: as text, use the -ink variants, which meet WCAG AA 4.5:1) */
+  --color-clay: #c8553d;
+  --color-clay-ink: #a63a24;
+  --color-saffron: #e9b44c;
+  --color-saffron-ink: #7d5a12;
+  --color-sand: #eadfcf;
+  --color-line: #ddd0bd;
+  --color-muted: #8a7a6e;
+  --color-muted-ink: #6e5f54;
+  --color-open: #3d7a57;
+  --color-open-ink: #356c4d;
+  --font-sans: 'Readex Pro Variable', 'Segoe UI', Tahoma, 'Noto Sans Arabic', 'Geeza Pro', system-ui, sans-serif;
+  --font-display: 'Fraunces Variable', Georgia, 'Segoe UI', Tahoma, 'Noto Naskh Arabic', 'Geeza Pro', serif;
+  --font-mono: ui-monospace, Consolas, 'Courier New', monospace;
+  /* Spacing unit kept from the previous foundation so no out-of-scope screen reflows (Phase 9b revisits it). */
+  --spacing: 0.375rem;
+  --radius-tal-sm: 0.375rem;
+  --radius-tal-md: 0.75rem;
+  --radius-tal-lg: 1rem;
+  /* Soft, ink-tinted elevation only: heavy shadows are banned. */
+  --shadow-tal-sm: 0 1px 2px rgb(42 27 20 / 6%);
+  --shadow-tal-md: 0 2px 8px rgb(42 27 20 / 8%);
+  --shadow-tal-lg: 0 4px 14px rgb(42 27 20 / 10%);
+}
+
+:root {
+  /* Operations skin: every target 56px, the primary lifecycle action (shared size="lg" button) 64px. */
+  --tal-touch-target: 3.5rem;
+  --tal-touch-target-lg: 4rem;
+  --tal-focus-ring: 0 0 0 3px rgb(142 27 58 / 30%);
+  --tal-status-delivered-bg: #e2eee6;
+  --tal-status-preparing-bg: #f8ecd2;
+  --tal-status-cancelled-bg: #f5e3e7;
+  --tal-status-on-the-way-bg: var(--color-sand);
+  /* Semantic values for the shared-ui primitives stylesheet (design D5). */
+  --tal-color-text: var(--color-ink);
+  --tal-color-text-muted: var(--color-muted-ink);
+  --tal-color-canvas: var(--color-cream);
+  --tal-color-surface: #fff;
+  --tal-color-subtle: var(--color-sand);
+  --tal-color-border: var(--color-line);
+  --tal-color-border-strong: var(--color-muted);
+  --tal-color-danger: var(--color-clay-ink);
+  --tal-color-backdrop: rgb(42 27 20 / 45%);
+  --tal-color-action: var(--color-action);
+  --tal-color-action-hover: var(--color-action-hover);
+  --tal-color-action-tint: var(--color-action-tint);
+  --tal-color-action-line: var(--color-action-line);
+  --tal-color-on-action: #fff;
+  --tal-color-destructive: var(--color-ink);
+  --tal-color-destructive-hover: var(--color-ink-hover);
+  --tal-color-on-destructive: #fff;
+  --tal-chip-success-bg: var(--tal-status-delivered-bg);
+  --tal-chip-success-text: var(--color-open-ink);
+  --tal-chip-warning-bg: var(--tal-status-preparing-bg);
+  --tal-chip-warning-text: var(--color-saffron-ink);
+  --tal-chip-error-bg: var(--tal-status-cancelled-bg);
+  --tal-chip-error-text: var(--color-clay-ink);
+  --tal-chip-info-bg: var(--tal-status-on-the-way-bg);
+  --tal-chip-info-text: var(--color-ink);
+  --tal-chip-neutral-bg: var(--color-sand);
+  --tal-chip-neutral-text: var(--color-muted-ink);
+  --tal-radius-md: var(--radius-tal-md);
+  --tal-radius-lg: var(--radius-tal-lg);
+  --tal-shadow-sm: var(--shadow-tal-sm);
+  --tal-shadow-md: var(--shadow-tal-md);
+  --tal-shadow-lg: var(--shadow-tal-lg);
+  --tal-font-display: var(--font-display);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-synthesis: none;
+}
+
+html {
+  min-width: 320px;
+  background: var(--color-cream);
+  text-size-adjust: 100%;
+}
+
+body {
+  min-width: 320px;
+  margin: 0;
+  background: var(--color-cream);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  /* Operations skin: 16px body text, readable on a phone held at arm's length. */
+  font-size: 1rem;
+  line-height: 1.5rem;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button:focus-visible,
+input:focus-visible,
+a:focus-visible {
+  outline: none;
+  box-shadow: var(--tal-focus-ring);
+}
+
+@layer components {
+  /* Mobile-first for about 320-430px; wider screens show the same handset-width column, centred. */
+  .tal-ops-shell {
+    display: flex;
+    flex-direction: column;
+    min-block-size: 100dvh;
+    max-inline-size: 30rem;
+    margin-inline: auto;
+    background: var(--color-cream);
+  }
+
+  .tal-ops-header {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-block-size: var(--tal-touch-target);
+    padding-inline: 1rem;
+    padding-block-start: env(safe-area-inset-top);
+    border-block-end: 1px solid var(--color-line);
+  }
+
+  .tal-ops-main {
+    flex: 1;
+    padding-block: 1.25rem;
+    padding-inline: 1rem;
+  }
+
+  .tal-ops-page-title {
+    margin-block: 0 0.5rem;
+    font-family: var(--font-display);
+    font-size: 1.5rem;
+    font-weight: 500;
+    line-height: 2rem;
+  }
+
+  /* Stays in thumb reach at the bottom of the column; the home indicator area is padded, not covered. */
+  .tal-ops-bottom-nav {
+    position: sticky;
+    z-index: 10;
+    inset-block-end: 0;
+    border-block-start: 1px solid var(--color-line);
+    background: #fff;
+    padding-block-end: env(safe-area-inset-bottom);
+  }
+
+  .tal-ops-nav-link {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.125rem;
+    min-block-size: var(--tal-touch-target);
+    padding-block: 0.375rem;
+    border-block-start: 3px solid transparent;
+    color: var(--color-muted-ink);
+    font-size: 0.875rem;
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .tal-ops-nav-link:hover {
+    color: var(--color-ink);
+  }
+
+  /* The current tab: hibiscus, heavier weight and an indicator bar (never colour alone), plus aria-current. */
+  .tal-ops-nav-link--current {
+    border-block-start-color: var(--color-action);
+    color: var(--color-action);
+    font-weight: 700;
+  }
+}
+
+/* Frames the handset column once the viewport is wider than it. */
+@media (min-width: 30.0625rem) {
+  .tal-ops-shell {
+    border-inline: 1px solid var(--color-line);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

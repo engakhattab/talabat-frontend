@@ -69,6 +69,7 @@
 
 :root {
   --tal-touch-target: 42px;
+  --tal-touch-target-lg: 3.125rem;
   /* Floating cart entry: the shell reserves exactly the space the entry occupies (design D5). */
   --tal-cart-entry-size: 3rem;
   --tal-cart-entry-offset: 1rem;

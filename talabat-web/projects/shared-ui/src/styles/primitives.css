@@ -4,7 +4,7 @@
  * own stylesheet from its design tokens (talabat-web/DESIGN.md). Logical properties only.
  *
  * Semantic variables an app must set:
- *   --tal-touch-target
+ *   --tal-touch-target, --tal-touch-target-lg (the large button: an app's primary action)
  *   --tal-color-text, --tal-color-text-muted, --tal-color-canvas, --tal-color-surface, --tal-color-subtle
  *   --tal-color-border, --tal-color-border-strong, --tal-color-danger, --tal-color-backdrop
  *   --tal-color-action, --tal-color-action-hover, --tal-color-action-tint, --tal-color-action-line, --tal-color-on-action
@@ -104,7 +104,7 @@ tal-spinner {
   }
 
   .tal-button--size-lg {
-    min-height: 3.125rem;
+    min-height: var(--tal-touch-target-lg);
     padding-inline: 1.75rem;
     font-size: 1rem;
   }
