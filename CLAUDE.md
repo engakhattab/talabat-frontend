@@ -6,7 +6,7 @@ Angular 22 SPAs for a Talabat-style food-delivery platform. Only the **Customer*
   The Angular CLI workspace lives in `talabat-web/` (run npm/ng commands there).
 - Backend (system of record for every rule and contract): `D:\link-dev\talabat` →
   `github.com/engakhattab/Talabat_API` (`main`). Its `CLAUDE.md` and `PROJECT_STATUS_REPORT.md` describe the APIs.
-- Governing rules: `.specify/memory/constitution.md` (v2.0.0). It wins over tutorials or general Angular habits;
+- Governing rules: `.specify/memory/constitution.md` (v2.1.0). It wins over tutorials or general Angular habits;
   report conflicts to the user instead of working around them.
 
 ## Workspace (`talabat-web/angular.json`)
@@ -107,8 +107,8 @@ npm run e2e:preflight
 
 Current position: see [`ROADMAP.md`](https://github.com/engakhattab/Talabat_API/blob/main/ROADMAP.md) in the backend repository (`D:\link-dev\talabat\ROADMAP.md`) (kept up to date there only). This file carries no phase number.
 
-- The Delivery app plan is `docs/talabat-delivery-frontend-roadmap.md`; the constitution's Scope Guard still lists
-  `delivery` as deferred, so confirm with the user before starting it.
+- The Delivery Agent app is in scope from constitution v2.1.0 (Phase 5). Its plan is
+  `specs/007-delivery-agent-app/design.md`, which supersedes `docs/talabat-delivery-frontend-roadmap.md` where they differ (D1).
 - Admin and Restaurant Owner apps are out of scope per the constitution's Scope Guard.
 
 ## Agent skills
@@ -123,4 +123,5 @@ Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-
 
 ### Domain docs
 
-Single-context: root `GLOSSARY.md` + `docs/adr/`. See `docs/agents/domain.md`.
+Single-context: the glossary is the backend `CONTEXT.md` (`D:\link-dev\talabat\CONTEXT.md`) plus the frontend `docs/adr/`. See
+`docs/agents/domain.md`.
