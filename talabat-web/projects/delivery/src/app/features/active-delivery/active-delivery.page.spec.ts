@@ -203,6 +203,101 @@ describe('Active delivery screen', () => {
       expect(screen()?.textContent).toMatch(/no phone number/i);
     });
   });
+
+  /** The one large lifecycle action (design action matrix), or null. */
+  function primaryButton(): HTMLButtonElement | null {
+    return root().querySelector<HTMLButtonElement>('[data-testid="primary-action"] button');
+  }
+
+  /** Every button in the secondary area, which sits apart from the primary action. */
+  function secondaryLabels(): string[] {
+    return Array.from(root().querySelectorAll('[data-testid="secondary-action"] button')).map(
+      (element) => element.textContent?.trim() ?? '',
+    );
+  }
+
+  function kitchenLine(): string {
+    return root().querySelector('[data-testid="kitchen-status"]')?.textContent?.trim() ?? '';
+  }
+
+  describe('action matrix', () => {
+    it('Assigned: primary "Arrived at restaurant" at the large size; Release shown; failure hidden', async () => {
+      await open(activeReads(activeDelivery({ status: 'Assigned' })));
+
+      expect(primaryButton()?.textContent?.trim()).toBe('Arrived at restaurant');
+      expect(primaryButton()?.disabled).toBe(false);
+      expect(primaryButton()?.className).toContain('tal-button--size-lg');
+      expect(secondaryLabels()).toEqual(['Release this delivery']);
+    });
+
+    it.each(['AwaitingRestaurant', 'Accepted', 'Preparing'] as const)(
+      'ArrivedAtRestaurant with the kitchen at %s: "Picked up" disabled with the kitchen status; Release shown',
+      async (fulfillmentStatus) => {
+        await open(activeReads(activeDelivery({ status: 'ArrivedAtRestaurant', fulfillmentStatus })));
+
+        expect(primaryButton()?.textContent?.trim()).toBe('Picked up');
+        expect(primaryButton()?.disabled).toBe(true);
+        expect(kitchenLine()).toMatch(/not ready/i);
+        expect(kitchenLine()).not.toContain(fulfillmentStatus);
+        expect(secondaryLabels()).toEqual(['Release this delivery']);
+      },
+    );
+
+    it('ArrivedAtRestaurant with ReadyForPickup: "Picked up" enabled, no waiting line', async () => {
+      await open(activeReads(activeDelivery({ status: 'ArrivedAtRestaurant', fulfillmentStatus: 'ReadyForPickup' })));
+
+      expect(primaryButton()?.textContent?.trim()).toBe('Picked up');
+      expect(primaryButton()?.disabled).toBe(false);
+      expect(kitchenLine()).toBe('');
+    });
+
+    it('PickedUp: primary "Out for delivery"; failure shown; Release hidden', async () => {
+      await open(activeReads(activeDelivery({ status: 'PickedUp', fulfillmentStatus: 'HandedOver' })));
+
+      expect(primaryButton()?.textContent?.trim()).toBe('Out for delivery');
+      expect(secondaryLabels()).toEqual(['Report a failure']);
+    });
+
+    it('OutForDelivery: primary "Delivered"; failure shown; Release hidden', async () => {
+      await open(activeReads(activeDelivery({ status: 'OutForDelivery', fulfillmentStatus: 'HandedOver' })));
+
+      expect(primaryButton()?.textContent?.trim()).toBe('Delivered');
+      expect(secondaryLabels()).toEqual(['Report a failure']);
+    });
+
+    it('keeps the secondary action out of the primary action area', async () => {
+      await open(activeReads(activeDelivery({ status: 'Assigned' })));
+
+      const primary = root().querySelector('[data-testid="primary-action"]');
+      const secondary = root().querySelector('[data-testid="secondary-action"]');
+      expect(primary).not.toBeNull();
+      expect(secondary).not.toBeNull();
+      expect(primary?.contains(secondary ?? null)).toBe(false);
+      expect(secondary?.contains(primary ?? null)).toBe(false);
+    });
+
+    it.each(['Delivered', 'Failed', 'Cancelled', 'PendingAssignment', 'SomethingNew'])(
+      'a %s status is read-only with Reload and no lifecycle action',
+      async (status) => {
+        await open(
+          activeReads(
+            activeDelivery({ status: status as ActiveDeliveryResponse['status'] }),
+            activeDelivery({ status: 'Assigned' }),
+          ),
+        );
+
+        expect(primaryButton()).toBeNull();
+        expect(secondaryLabels()).toEqual([]);
+        expect(screen()?.textContent).not.toContain('SomethingNew');
+
+        button('Reload', screen() ?? root())?.click();
+        await settle();
+
+        expect(deliveriesApi.getActiveDelivery).toHaveBeenCalledTimes(2);
+        expect(primaryButton()?.textContent?.trim()).toBe('Arrived at restaurant');
+      },
+    );
+  });
 });
 
 function activeDelivery(overrides: Partial<ActiveDeliveryResponse> = {}): ActiveDeliveryResponse {
