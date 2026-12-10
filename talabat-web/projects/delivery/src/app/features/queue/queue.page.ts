@@ -4,7 +4,9 @@ import { EmptyStateComponent, ErrorStateComponent, SpinnerComponent } from '@tal
 import { firstValueFrom } from 'rxjs';
 
 import { AvailabilityCommandOutcome, AvailabilityStore } from '../../core/availability/availability.store';
+import { DELIVERY_POLL_INTERVALS } from '../../core/config/delivery-poll-intervals';
 import { DeliveryErrorCode } from '../../core/errors/delivery-error';
+import { createPollScheduler } from '../../core/polling/poll-scheduler';
 import { AvailabilityControlComponent } from './availability-control.component';
 import { QueueCardComponent } from './queue-card.component';
 
@@ -13,7 +15,8 @@ type QueueLoadState = 'loading' | 'failed' | 'loaded';
 /**
  * The queue screen (design D7, D9, D14): the agent's Availability control above the deliveries waiting for an
  * agent. The queue is always readable, whatever the Availability; the cards keep the API's order (the backend
- * decides it). Messages after a refused command go to one polite live region, which is always in the DOM so screen
+ * decides it). The list is re-read every `queuePollMs` (D15) while the screen is open and the tab visible; a
+ * failed re-read keeps the shown cards and says so. The Availability is not polled (D14). Messages after a refused command go to one polite live region, which is always in the DOM so screen
  * readers announce changes to it.
  */
 @Component({
@@ -41,6 +44,9 @@ type QueueLoadState = 'loading' | 'failed' | 'loaded';
             description="New deliveries appear here when restaurants accept orders."
           />
         } @else {
+          @if (refreshFailed()) {
+            <p class="mb-2 text-clay-ink">We couldn't refresh the queue. This is the last list we read.</p>
+          }
           <ul class="flex flex-col gap-3">
             @for (delivery of list; track delivery.id) {
               <li><tal-queue-card [delivery]="delivery" [now]="readAt()" /></li>
@@ -62,10 +68,17 @@ type QueueLoadState = 'loading' | 'failed' | 'loaded';
 export class QueuePage {
   protected readonly availability = inject(AvailabilityStore);
   private readonly deliveriesApi = inject(DeliveriesApiService);
+  private readonly poller = createPollScheduler({
+    intervalMs: inject(DELIVERY_POLL_INTERVALS).queuePollMs,
+    poll: () => void this.loadQueue(),
+  });
+  private loading = false;
 
   protected readonly notice = signal('');
   protected readonly deliveries = signal<readonly PendingDeliveryResponse[] | null>(null);
   protected readonly queueState = signal<QueueLoadState>('loading');
+  /** A re-read failed while an older list is shown. */
+  protected readonly refreshFailed = signal(false);
   /** When the shown queue was read; the cards measure the waiting time against it. */
   protected readonly readAt = signal(Date.now());
 
@@ -74,16 +87,24 @@ export class QueuePage {
     void this.loadQueue();
   }
 
+  /** Reads the pending list; one read at a time (a poll that fires during a read is dropped). */
   protected async loadQueue(): Promise<void> {
+    if (this.loading) return;
+    this.loading = true;
     this.queueState.set('loading');
+    let ok = true;
     try {
       const list = await firstValueFrom(this.deliveriesApi.getPendingDeliveries());
       this.readAt.set(Date.now());
       this.deliveries.set(list);
       this.queueState.set('loaded');
     } catch {
+      ok = false;
       this.queueState.set('failed');
     }
+    this.refreshFailed.set(!ok && this.deliveries() !== null);
+    this.loading = false;
+    this.poller.settled(ok);
   }
 
   protected async changeAvailability(target: 'online' | 'offline'): Promise<void> {
