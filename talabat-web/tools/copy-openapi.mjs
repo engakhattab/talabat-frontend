@@ -30,6 +30,10 @@ function documentsFor(backendRoot, targetOpenApiDir) {
       ),
       target: resolve(targetOpenApiDir, 'delivery-api.json'),
     },
+    {
+      source: resolve(backendRoot, 'src', 'Talabat', 'Talabat.Admin.API', 'openapi', 'admin-api.json'),
+      target: resolve(targetOpenApiDir, 'admin-api.json'),
+    },
   ];
 }
 
