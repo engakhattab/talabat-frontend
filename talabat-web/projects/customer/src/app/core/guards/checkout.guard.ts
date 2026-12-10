@@ -5,6 +5,7 @@ import { safeReturnUrl } from '@talabat/core-auth';
 
 import { ProfileStore } from '../profile/profile.store';
 import { CartStore } from '../../features/cart/cart.store';
+import { CUSTOMER_AUTH_OPTIONS } from '../auth/customer-auth-options';
 
 export const checkoutGuard: CanActivateFn = async (_route, state) => {
   const store = inject(ProfileStore);
@@ -15,13 +16,13 @@ export const checkoutGuard: CanActivateFn = async (_route, state) => {
 
   if (result.kind === 'missing') {
     return router.createUrlTree(['/onboarding'], {
-      queryParams: { returnUrl: safeReturnUrl(state.url) },
+      queryParams: { returnUrl: safeReturnUrl(state.url, CUSTOMER_AUTH_OPTIONS.fallbackUrl) },
     });
   }
 
   if (result.kind === 'error') {
     return router.createUrlTree(['/profile-unavailable'], {
-      queryParams: { returnUrl: safeReturnUrl(state.url) },
+      queryParams: { returnUrl: safeReturnUrl(state.url, CUSTOMER_AUTH_OPTIONS.fallbackUrl) },
     });
   }
 

@@ -1,8 +1,7 @@
-export const AUTH_FALLBACK_URL = '/restaurants';
-
 const AUTH_CALLBACK_PATHS = new Set(['/signin-callback', '/signout-callback']);
 
-export function safeReturnUrl(value: unknown, fallback = AUTH_FALLBACK_URL): string {
+/** Returns `value` when it is a safe in-app path, otherwise the app's `fallback` route. */
+export function safeReturnUrl(value: unknown, fallback: string): string {
   if (typeof value !== 'string' || value.length === 0 || value.length > 2048) return fallback;
   if (!value.startsWith('/') || value.startsWith('//') || value.includes('\\')) return fallback;
 

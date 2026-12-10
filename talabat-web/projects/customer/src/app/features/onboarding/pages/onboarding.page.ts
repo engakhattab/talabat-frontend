@@ -6,6 +6,7 @@ import { SpinnerComponent } from '@talabat/shared-ui';
 import { safeReturnUrl } from '@talabat/core-auth';
 import { ProfileStore } from '../../../core/profile/profile.store';
 import { OnboardingFormComponent } from '../components/onboarding-form.component';
+import { CUSTOMER_AUTH_OPTIONS } from '../../../core/auth/customer-auth-options';
 
 @Component({
   selector: 'tal-onboarding-page',
@@ -44,7 +45,7 @@ export class OnboardingPage implements OnInit {
 
   private readonly returnUrl = computed(() => {
     const fromQuery = this.route.snapshot.queryParams['returnUrl'];
-    return safeReturnUrl(fromQuery);
+    return safeReturnUrl(fromQuery, CUSTOMER_AUTH_OPTIONS.fallbackUrl);
   });
 
   protected readonly loading = computed(() => this.profileStore.state() === 'loading');
