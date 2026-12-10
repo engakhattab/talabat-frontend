@@ -189,6 +189,88 @@ describe('Queue screen', () => {
       expect(availabilityButtons()).toEqual(['Go online']);
     });
   });
+
+  describe('pending queue', () => {
+    function queue(): HTMLElement | null {
+      return root().querySelector('[data-testid="queue"]');
+    }
+
+    function cards(): HTMLElement[] {
+      return Array.from(queue()?.querySelectorAll<HTMLElement>('li') ?? []);
+    }
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('shows a loading state while the queue is read', async () => {
+      await open(statusReads('Available'), () => new Observable<PendingDeliveryResponse[]>());
+
+      expect(queue()?.querySelector('[role="status"]')?.textContent).toContain('Loading the queue');
+    });
+
+    it('shows a retryable error when the queue cannot be read, and loads it on Try again', async () => {
+      let calls = 0;
+      await open(statusReads('Available'), () => {
+        calls += 1;
+        return calls === 1 ? throwError(() => failure(DeliveryErrorCode.Unknown, 0, true)) : of([pendingDelivery()]);
+      });
+
+      expect(queue()?.querySelector('[role="alert"]')).not.toBeNull();
+
+      button('Try again', queue() ?? root())?.click();
+      await settle();
+
+      expect(deliveriesApi.getPendingDeliveries).toHaveBeenCalledTimes(2);
+      expect(cards()).toHaveLength(1);
+    });
+
+    it('shows an empty state when no delivery is waiting', async () => {
+      await open(statusReads('Available'), () => of([]));
+
+      expect(queue()?.textContent).toMatch(/no deliveries are waiting/i);
+      expect(cards()).toHaveLength(0);
+    });
+
+    it('shows one card per waiting delivery, in the order the API returns', async () => {
+      await open(statusReads('Available'), () =>
+        of([
+          pendingDelivery({ id: 7, restaurantName: 'Zooba' }),
+          pendingDelivery({ id: 3, restaurantName: 'Abou Shakra' }),
+          pendingDelivery({ id: 5, restaurantName: 'Mezza Luna' }),
+        ]),
+      );
+
+      expect(cards().map((card) => card.querySelector('h3')?.textContent?.trim())).toEqual([
+        'Zooba',
+        'Abou Shakra',
+        'Mezza Luna',
+      ]);
+    });
+
+    it('shows the restaurant, pickup street and city, kitchen status in words and waiting time, and no customer data', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-12-10T13:15:30Z'));
+      const smuggled = Object.assign(
+        pendingDelivery({ createdAt: '2026-12-10T13:03:00Z', fulfillmentStatus: 'ReadyForPickup' }),
+        { customerName: 'Mona Adel', customerPhone: '+201001234567', dropOffStreet: '9 Hidden Lane' },
+      );
+      await open(statusReads('Available'), () =>
+        of([smuggled, pendingDelivery({ id: 502, createdAt: '2026-12-10T12:00:00Z', fulfillmentStatus: 'Preparing' })]),
+      );
+
+      const [first, second] = cards().map((card) => card.textContent ?? '');
+      expect(first).toContain('Koshary Abou Tarek');
+      expect(first).toContain('16 Maarouf Street');
+      expect(first).toContain('Cairo');
+      expect(first).toContain('Ready for pickup');
+      expect(first).not.toContain('ReadyForPickup');
+      expect(first).toContain('Waiting 12 min');
+      expect(first).not.toMatch(/Mona Adel|\+201001234567|9 Hidden Lane/);
+      expect(second).toContain('Kitchen is preparing');
+      expect(second).toContain('Waiting 1 h 15 min');
+    });
+  });
 });
 
 function pendingDelivery(overrides: Partial<PendingDeliveryResponse> = {}): PendingDeliveryResponse {
