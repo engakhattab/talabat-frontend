@@ -46,5 +46,6 @@ describe('provideCustomerConfig', () => {
     TestBed.configureTestingModule({ providers: [provideCustomerConfig()] });
 
     await expect(TestBed.inject(APP_CONFIG_READY)).rejects.toThrow(/customerApiBaseUrl/);
+    await expect(TestBed.inject(ApplicationInitStatus).donePromise).rejects.toThrow(/customerApiBaseUrl/);
   });
 });

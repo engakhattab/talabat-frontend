@@ -168,6 +168,7 @@ describe('provideAppConfig', () => {
     TestBed.configureTestingModule({ providers: [provideAppConfig()] });
 
     await expect(TestBed.inject(APP_CONFIG_READY)).rejects.toThrow(AppConfigError);
+    await expect(TestBed.inject(ApplicationInitStatus).donePromise).rejects.toThrow(AppConfigError);
   });
 });
 
