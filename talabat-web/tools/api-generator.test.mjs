@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import test from 'node:test';
 
 import {
   baseGeneratorJarPath,
+  cleanGeneratedSource,
+  clientTarget,
   ensureBaseGeneratorJar,
   pinnedGeneratorVersion,
 } from './api-generator.mjs';
@@ -84,4 +87,70 @@ test('ensureBaseGeneratorJar fails clearly when the download does not produce th
       }),
     /still-missing\.jar/,
   );
+});
+
+test('clientTarget resolves the Delivery client to its own source folder and config', () => {
+  const root = resolve('workspace-root');
+  const target = clientTarget('delivery', root);
+
+  assert.equal(target.name, 'delivery');
+  assert.equal(target.sourceRoot, join(root, 'projects', 'api-delivery', 'src'));
+  assert.equal(target.config, join(root, 'openapi', 'delivery.config.json'));
+});
+
+test('clientTarget keeps the Customer client in its existing source folder and config', () => {
+  const root = resolve('workspace-root');
+  const target = clientTarget('customer', root);
+
+  assert.equal(target.sourceRoot, join(root, 'projects', 'api-customer', 'src'));
+  assert.equal(target.config, join(root, 'openapi', 'customer.config.json'));
+});
+
+test('clientTarget rejects an unknown client', () => {
+  assert.throws(() => clientTarget('admin'), /Unknown client target 'admin'/);
+});
+
+async function withFakeWorkspace(callback) {
+  await withTempDir(async (root) => {
+    for (const client of ['customer', 'delivery']) {
+      const source = join(root, 'projects', `api-${client}`, 'src');
+      await mkdir(source, { recursive: true });
+      await writeFile(join(source, 'index.ts'), `// ${client}\n`);
+    }
+    await callback(root);
+  });
+}
+
+test('cleaning the Delivery client removes only its source folder', async () => {
+  await withFakeWorkspace(async (root) => {
+    cleanGeneratedSource(clientTarget('delivery', root));
+
+    assert.equal(existsSync(join(root, 'projects', 'api-delivery', 'src')), false);
+    assert.equal(existsSync(join(root, 'projects', 'api-delivery')), true);
+    assert.equal(existsSync(join(root, 'projects', 'api-customer', 'src', 'index.ts')), true);
+  });
+});
+
+test('cleaning a target refuses any folder other than that client source folder', async () => {
+  await withFakeWorkspace(async (root) => {
+    const delivery = clientTarget('delivery', root);
+    const customerSource = join(root, 'projects', 'api-customer', 'src');
+
+    for (const directory of [
+      customerSource,
+      root,
+      join(root, 'projects'),
+      join(root, 'projects', 'api-delivery'),
+      join(root, 'projects', 'api-delivery', 'src', '..', '..', 'api-customer', 'src'),
+      tmpdir(),
+    ]) {
+      assert.throws(
+        () => cleanGeneratedSource(delivery, directory),
+        /Refusing to clean unexpected path/,
+        `cleaned ${directory}`,
+      );
+    }
+    assert.equal(existsSync(join(customerSource, 'index.ts')), true);
+    assert.equal(existsSync(join(delivery.sourceRoot, 'index.ts')), true);
+  });
 });
