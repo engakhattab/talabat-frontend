@@ -69,6 +69,20 @@ jobs:
         run: npm run build:customer:production
         timeout-minutes: 2
 
+      # Phase 5: the Delivery Agent app builds and tests beside the Customer one (design D21; T8 renames this
+      # workflow to frontend-ci.yml).
+      - name: Stage build-tools tests
+        run: npm run test:build-tools
+        timeout-minutes: 2
+
+      - name: Stage delivery tests
+        run: npx ng test delivery --watch=false
+        timeout-minutes: 2
+
+      - name: Stage delivery production build and bundle audit
+        run: npm run build:delivery:production
+        timeout-minutes: 2
+
   live-e2e:
     name: Live E2E (gated)
     runs-on: ubuntu-latest

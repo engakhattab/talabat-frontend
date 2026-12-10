@@ -57,6 +57,15 @@ describe('shared-ui primitives stylesheet', () => {
     expect(PRIMITIVE_CLASSES.filter((className) => !definesClass(css, className))).toEqual([]);
   });
 
+  it('sizes buttons from the app-set touch targets, so an app can raise its primary action (DESIGN.md 8.1)', () => {
+    const css = readFileSync(PRIMITIVES_STYLESHEET, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const minHeight = (selector: string): string | undefined =>
+      new RegExp(`\\.${selector}\\s*\\{[^}]*?min-height:\\s*([^;]+);`).exec(css)?.[1]?.trim();
+
+    expect(minHeight('tal-button')).toBe('var(--tal-touch-target)');
+    expect(minHeight('tal-button--size-lg')).toBe('var(--tal-touch-target-lg)');
+  });
+
   it('reads only semantic --tal-* variables: no literal colour and no app theme token', () => {
     const css = readFileSync(PRIMITIVES_STYLESHEET, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 

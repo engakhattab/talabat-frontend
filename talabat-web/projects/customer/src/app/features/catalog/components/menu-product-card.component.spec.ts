@@ -110,7 +110,9 @@ describe('MenuProductCardComponent', () => {
     };
     expect(css).toContain('--tal-touch-target: 42px;');
     expect(ruleBody('.tal-button')).toContain('min-height: var(--tal-touch-target);');
-    expect(ruleBody('.tal-button--size-lg')).toContain('min-height: 3.125rem;');
+    // The large size is app-set since the Delivery skin (DESIGN.md 8.1); the Customer keeps 3.125rem.
+    expect(css).toContain('--tal-touch-target-lg: 3.125rem;');
+    expect(ruleBody('.tal-button--size-lg')).toContain('min-height: var(--tal-touch-target-lg);');
 
     // The action stays in normal flow, so the shell's reserved bottom space (test 21) keeps it
     // clear of the fixed cart entry bar: nothing in the card is fixed or sticky.
