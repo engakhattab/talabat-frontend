@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, extname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { generateCustomer, generatorJar } from './api-generator.mjs';
+import { generateClient } from './api-generator.mjs';
 
 const workspaceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const sourceRoot = resolve(workspaceRoot, 'projects', 'api-customer', 'src');
@@ -353,7 +353,7 @@ export function diffManifests(expectedRoot, actualRoot, expected, actual) {
 function verifyTemporaryRegeneration() {
   const tempRoot = mkdtempSync(join(tmpdir(), 'talabat-api-verify-'));
   try {
-    generateCustomer(tempRoot);
+    generateClient('customer', tempRoot);
     const committed = buildManifest(sourceRoot, (rel) => !deterministicMetadata.test(rel));
     const generated = buildManifest(tempRoot, (rel) => !deterministicMetadata.test(rel));
     const { added, removed, changed } = diffManifests(sourceRoot, tempRoot, committed, generated);

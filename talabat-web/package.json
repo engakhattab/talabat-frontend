@@ -9,7 +9,7 @@
     "test": "ng test",
     "api:copy": "node tools/copy-openapi.mjs",
     "api:generator:build": "node tools/api-generator.mjs build",
-    "api:gen:customer": "node tools/api-generator.mjs generate-customer",
+    "api:gen:customer": "node tools/api-generator.mjs generate customer",
     "api:gen": "npm run api:copy && npm run api:generator:build && npm run api:gen:customer",
     "api:verify": "node tools/verify-generated-api.mjs",
     "test:openapi-tools": "npm run api:generator:build && node --test tools/api-generator.test.mjs tools/copy-openapi.test.mjs tools/verify-generated-api.test.mjs",
