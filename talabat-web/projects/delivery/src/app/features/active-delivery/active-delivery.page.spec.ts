@@ -1,0 +1,228 @@
+import { Dialog } from '@angular/cdk/dialog';
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import {
+  ActiveDeliveryResponse,
+  AgentStatusApiService,
+  DeliveriesApiService,
+  DeliveryAgentStatusResponse,
+  DeliveryIdResponse,
+  FailDeliveryRequestParams,
+  PendingDeliveryResponse,
+} from '@talabat/api-delivery';
+import { AUTH_APP_OPTIONS, AuthStore } from '@talabat/core-auth';
+import { Observable, of, throwError } from 'rxjs';
+
+import { routes } from '../../app.routes';
+import { DELIVERY_AUTH_OPTIONS } from '../../core/auth/delivery-auth-options';
+import { DELIVERY_POLL_INTERVALS } from '../../core/config/delivery-poll-intervals';
+import { DeliveryError, DeliveryErrorCode } from '../../core/errors/delivery-error';
+
+type Answer = ActiveDeliveryResponse | DeliveryError;
+type Command = ReturnType<typeof vi.fn<(params: { deliveryId: number }) => Observable<DeliveryIdResponse>>>;
+
+/**
+ * The active delivery screen through the real routes (design D7, D8, D15, D16, D17, action matrix; seam 1; test
+ * catalogue T6 #46–#61). The generated clients return what the Delivery API would, already mapped to the app's typed
+ * `DeliveryError`; the auth store is a double for a signed-in agent. Dialogs are the real CDK dialogs.
+ */
+describe('Active delivery screen', () => {
+  let router: Router;
+  let harness: RouterTestingHarness;
+  let statusApi: {
+    getCurrentDeliveryAgentStatus: ReturnType<typeof vi.fn<() => Observable<DeliveryAgentStatusResponse>>>;
+    goOnline: ReturnType<typeof vi.fn<() => Observable<void>>>;
+    goOffline: ReturnType<typeof vi.fn<() => Observable<void>>>;
+  };
+  let deliveriesApi: {
+    getActiveDelivery: ReturnType<typeof vi.fn<() => Observable<ActiveDeliveryResponse>>>;
+    getPendingDeliveries: ReturnType<typeof vi.fn<() => Observable<PendingDeliveryResponse[]>>>;
+    assignDelivery: Command;
+    arrivedAtRestaurant: Command;
+    pickUpOrder: Command;
+    outForDelivery: Command;
+    deliverOrder: Command;
+    releaseDelivery: Command;
+    failDelivery: ReturnType<typeof vi.fn<(params: FailDeliveryRequestParams) => Observable<DeliveryIdResponse>>>;
+  };
+
+  function failure(code: DeliveryErrorCode, status: number, isNetworkError = false): DeliveryError {
+    return { status, code, title: 'Refused', isNetworkError };
+  }
+
+  const noActive = (): DeliveryError => failure(DeliveryErrorCode.DeliveryNotFound, 404);
+
+  /** Each element answers one active-delivery read, in order; the last one answers every read after it. */
+  function activeReads(...answers: Answer[]): () => Observable<ActiveDeliveryResponse> {
+    let call = 0;
+    return () => {
+      const answer = answers[Math.min(call, answers.length - 1)];
+      call += 1;
+      if (answer === undefined) throw new Error('activeReads needs at least one answer');
+      return 'code' in answer ? throwError(() => answer) : of(answer);
+    };
+  }
+
+  async function open(active: () => Observable<ActiveDeliveryResponse>): Promise<void> {
+    const ok = ({ deliveryId }: { deliveryId: number }): Observable<DeliveryIdResponse> => of({ id: deliveryId });
+    statusApi = {
+      getCurrentDeliveryAgentStatus: vi.fn(() => of<DeliveryAgentStatusResponse>({ status: 'Available' })),
+      goOnline: vi.fn(() => of(undefined)),
+      goOffline: vi.fn(() => of(undefined)),
+    };
+    deliveriesApi = {
+      getActiveDelivery: vi.fn(active),
+      getPendingDeliveries: vi.fn(() => of([])),
+      assignDelivery: vi.fn(ok),
+      arrivedAtRestaurant: vi.fn(ok),
+      pickUpOrder: vi.fn(ok),
+      outForDelivery: vi.fn(ok),
+      deliverOrder: vi.fn(ok),
+      releaseDelivery: vi.fn(ok),
+      failDelivery: vi.fn(({ deliveryId }: FailDeliveryRequestParams) => of({ id: deliveryId })),
+    };
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(routes),
+        {
+          provide: AuthStore,
+          useValue: {
+            initialized: signal(true).asReadonly(),
+            isAuthenticated: signal(true).asReadonly(),
+            busy: signal(false).asReadonly(),
+            user: signal({ subject: 'agent-1', displayName: 'Test Agent', roles: ['DeliveryAgent'] }).asReadonly(),
+            error: signal(null).asReadonly(),
+            initialize: vi.fn().mockResolvedValue(undefined),
+            signIn: vi.fn().mockResolvedValue(undefined),
+            signOut: vi.fn().mockResolvedValue(undefined),
+          },
+        },
+        { provide: AUTH_APP_OPTIONS, useValue: DELIVERY_AUTH_OPTIONS },
+        { provide: DELIVERY_POLL_INTERVALS, useValue: { queuePollMs: 20_000, activeDeliveryPollMs: 10_000 } },
+        { provide: AgentStatusApiService, useValue: statusApi },
+        { provide: DeliveriesApiService, useValue: deliveriesApi },
+      ],
+    });
+    router = TestBed.inject(Router);
+    harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/active');
+    await settle();
+  }
+
+  /** Lets the doubles' promise chains finish, then renders. */
+  async function settle(): Promise<void> {
+    if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(0);
+    for (let turn = 0; turn < 10; turn += 1) await Promise.resolve();
+    await harness.fixture.whenStable();
+    for (let turn = 0; turn < 10; turn += 1) await Promise.resolve();
+    await harness.fixture.whenStable();
+  }
+
+  function root(): HTMLElement {
+    return harness.fixture.nativeElement as HTMLElement;
+  }
+
+  function screen(): HTMLElement | null {
+    return root().querySelector('[data-testid="active-delivery"]');
+  }
+
+  function button(label: string | RegExp, within: ParentNode = root()): HTMLButtonElement | undefined {
+    return Array.from(within.querySelectorAll<HTMLButtonElement>('button')).find((element) => {
+      const text = element.textContent?.trim() ?? '';
+      return typeof label === 'string' ? text === label : label.test(text);
+    });
+  }
+
+  afterEach(() => {
+    TestBed.inject(Dialog).closeAll();
+    vi.useRealTimers();
+  });
+
+  describe('states', () => {
+    it('shows a loading state while the active delivery is read', async () => {
+      await open(() => new Observable<ActiveDeliveryResponse>());
+
+      expect(screen()?.querySelector('[role="status"]')?.textContent).toContain('Loading your delivery');
+    });
+
+    it('shows a retryable error when the active delivery cannot be read, and loads it on Try again', async () => {
+      await open(activeReads(failure(DeliveryErrorCode.Unknown, 0, true), activeDelivery()));
+
+      expect(screen()?.querySelector('[role="alert"]')).not.toBeNull();
+
+      button('Try again', screen() ?? root())?.click();
+      await settle();
+
+      expect(deliveriesApi.getActiveDelivery).toHaveBeenCalledTimes(2);
+      expect(screen()?.textContent).toContain('Koshary Abou Tarek');
+    });
+
+    it('shows "no active delivery" with a way to the queue when the agent has none', async () => {
+      await open(activeReads(noActive()));
+
+      expect(screen()?.textContent).toMatch(/no active delivery/i);
+      expect(screen()?.querySelector('[role="alert"]')).toBeNull();
+      const toQueue = screen()?.querySelector<HTMLAnchorElement>('a[href="/queue"]');
+      expect(toQueue).not.toBeNull();
+
+      toQueue?.click();
+      await settle();
+      expect(router.url).toBe('/queue');
+    });
+  });
+
+  describe('details', () => {
+    it('shows the restaurant and pickup address, the drop-off address, a tel: link and the status in words', async () => {
+      await open(activeReads(activeDelivery({ status: 'ArrivedAtRestaurant' })));
+
+      const text = screen()?.textContent ?? '';
+      expect(text).toContain('Koshary Abou Tarek');
+      expect(text).toContain('16 Maarouf Street');
+      expect(text).toContain('Building 4');
+      expect(text).toContain('Floor 1');
+      expect(text).toContain('Cairo');
+      expect(text).toContain('9 Road 233');
+      expect(text).toContain('Building 12');
+      expect(text).toContain('Floor 3');
+      expect(text).toContain('Maadi');
+      expect(text).toContain('At the restaurant');
+      expect(text).not.toContain('ArrivedAtRestaurant');
+
+      const phone = screen()?.querySelector<HTMLAnchorElement>('a[href^="tel:"]');
+      expect(phone?.getAttribute('href')).toBe('tel:+201001234567');
+      expect(phone?.textContent).toContain('+201001234567');
+    });
+
+    it('leaves out a missing floor and says when there is no phone number', async () => {
+      await open(activeReads(activeDelivery({ pickupFloor: null, dropOffFloor: null, customerPhoneNumber: null })));
+
+      expect(screen()?.textContent).not.toMatch(/Floor/);
+      expect(screen()?.querySelector('a[href^="tel:"]')).toBeNull();
+      expect(screen()?.textContent).toMatch(/no phone number/i);
+    });
+  });
+});
+
+function activeDelivery(overrides: Partial<ActiveDeliveryResponse> = {}): ActiveDeliveryResponse {
+  return {
+    id: 501,
+    orderId: 9001,
+    restaurantId: 12,
+    status: 'Assigned',
+    restaurantName: 'Koshary Abou Tarek',
+    pickupStreet: '16 Maarouf Street',
+    pickupCity: 'Cairo',
+    pickupBuildingNumber: '4',
+    pickupFloor: '1',
+    dropOffStreet: '9 Road 233',
+    dropOffCity: 'Maadi',
+    dropOffBuildingNumber: '12',
+    dropOffFloor: '3',
+    customerPhoneNumber: '+201001234567',
+    assignedAt: '2026-12-10T12:05:00Z',
+    fulfillmentStatus: 'Preparing',
+    ...overrides,
+  };
+}
