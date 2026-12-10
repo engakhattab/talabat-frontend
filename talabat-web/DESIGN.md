@@ -5,8 +5,8 @@ This file is the **single design reference** for every Talabat frontend app (con
 [`006` D5](../specs/006-customer-order-tracking/design.md)). No other design document may be followed. Changing a colour,
 font or rule here is a reviewed `DESIGN.md` change, not a constitution amendment.
 
-In code, the tokens live in one place: the Tailwind v4 `@theme` block (and the `--tal-*` custom properties on `:root`) in
-`projects/customer/src/styles.css`. A component never hard-codes a colour, font, radius or shadow that has a token.
+In code, the tokens live in the Tailwind v4 `@theme` block (and the `--tal-*` custom properties on `:root`) in
+`projects/customer/src/styles.css`, mirrored exactly in `projects/delivery/src/styles.css` (§8.1). A component never hard-codes a colour, font, radius or shadow that has a token.
 
 ## 1. Character
 
@@ -153,3 +153,30 @@ Shared primitives live in `projects/shared-ui` (domain-free) and are styled by t
 
 Direction A is the base skin of every app. App-specific skins (for example the denser **operations skin** with 56px
 touch targets for the Delivery app) are added **here**, as sections of this file, when their phase starts (Phase 5).
+
+### 8.1 Delivery operations skin
+
+The Delivery Agent app (`delivery`, port 4300) is a working tool used on a phone, often while moving, in sunlight and
+sometimes with gloves (design `007` D6, [ADR-0002](../docs/adr/0002-delivery-app-foundations.md)). It must look like
+Talabat yet never be mistaken for the Customer app.
+
+- **Same tokens.** The `@theme` block in `projects/delivery/src/styles.css` is identical to the Customer's (§2–§4,
+  including the 6px spacing unit); the Delivery `design-tokens.spec.ts` fails if they drift. Hibiscus (`action`) stays
+  the **only** action colour: no teal, no second accent.
+- **Touch targets:** `--tal-touch-target` is **56px** (`3.5rem`) for every control, navigation item and input.
+  `--tal-touch-target-lg` is **64px** (`4rem`) for the one primary lifecycle action per screen (the shared
+  `<tal-button size="lg">`). The shared primitives read both variables, so the Customer keeps 42px and 50px.
+- **Type:** body text **16px** (`1rem` / 1.5rem line-height); page titles in Fraunces 1.5rem, weight 500. Small text
+  still follows §2.1.
+- **Layout:** mobile-first for about 320–430px. There is no desktop layout: on wider screens the app is the same
+  **handset-width column** (`max-inline-size: 30rem`, centred, framed by `line` borders). No horizontal scrolling at
+  320px; usable at 200% zoom.
+- **Shell:** a slim cream brand bar ("Talabat" in Fraunces plus an ink **Agent** tag, so the app is never confused with
+  the Customer's), the page, and a **bottom navigation** (Queue, Active, History) on a white bar. The navigation is
+  sticky at the block end of the column; the brand bar pads `env(safe-area-inset-top)` and the navigation pads
+  `env(safe-area-inset-bottom)` (logical block insets only, §6).
+- **Current tab:** `aria-current="page"`, hibiscus text, bold weight and a 3px hibiscus indicator bar on the
+  block-start edge: never colour alone (user story 63).
+- **Status** is always written in words (chips use §2 colours as a second cue).
+- **Motion:** the global `prefers-reduced-motion` rule applies, as in the Customer app.
+- **Fonts:** self-hosted, the same `@font-face` rules and Latin subsets as the Customer app (§3).
