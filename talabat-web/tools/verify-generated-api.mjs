@@ -4,20 +4,11 @@ import { tmpdir } from 'node:os';
 import { dirname, extname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { generateClient } from './api-generator.mjs';
+import { clientNames, clientTarget, generateClient } from './api-generator.mjs';
 
 const workspaceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const sourceRoot = resolve(workspaceRoot, 'projects', 'api-customer', 'src');
-const contract = JSON.parse(
-  readFileSync(resolve(workspaceRoot, 'openapi', 'customer-api.json'), 'utf8'),
-);
-const config = JSON.parse(
-  readFileSync(resolve(workspaceRoot, 'openapi', 'customer.config.json'), 'utf8'),
-);
-
-const requiredSettings = {
+const commonSettings = {
   serviceSuffix: 'ApiService',
-  stringEnums: true,
   providedInRoot: true,
   providedIn: 'root',
   useSingleRequestParameter: true,
@@ -25,8 +16,58 @@ const requiredSettings = {
   supportsES6: true,
   fileNaming: 'kebab-case',
   enumPropertyNaming: 'PascalCase',
-  npmName: '@talabat/api-customer',
 };
+
+// What each committed client must look like. The numbers are the approved shape of the contract;
+// a contract change that moves them is a deliberate review, not silent drift.
+export const clientExpectations = Object.freeze({
+  customer: {
+    contract: 'customer-api.json',
+    // Customer keeps TypeScript string enums; changing it would re-type every Customer feature.
+    settings: { ...commonSettings, stringEnums: true, npmName: '@talabat/api-customer' },
+    operations: 17,
+    tags: ['Addresses', 'Cart', 'Catalog', 'Checkout', 'Customer', 'Orders'],
+    domainCounts: {
+      addresses: 2,
+      cart: 4,
+      catalog: 4,
+      checkout: 4,
+      customer: 2,
+      orders: 10,
+      shared: 4,
+    },
+    sharedModels: ['AddressDto', 'MoneyDto', 'ProblemDetails', 'ProfileResponse'],
+  },
+  delivery: {
+    contract: 'delivery-api.json',
+    // Delivery enums are string-literal unions (design catalogue 15, ADR-0002).
+    settings: { ...commonSettings, stringEnums: false, npmName: '@talabat/api-delivery' },
+    operations: 17,
+    tags: ['AgentLocation', 'AgentStatus', 'ApplicantProfile', 'Deliveries'],
+    domainCounts: {
+      'agent-location': 1,
+      'agent-status': 1,
+      'applicant-profile': 5,
+      deliveries: 8,
+      shared: 2,
+    },
+    sharedModels: ['DeliveryAgentStatus', 'ProblemDetails'],
+  },
+});
+
+function loadClient(name) {
+  const target = clientTarget(name);
+  const expectations = clientExpectations[name];
+  return {
+    target,
+    expectations,
+    sourceRoot: target.sourceRoot,
+    contract: JSON.parse(
+      readFileSync(resolve(workspaceRoot, 'openapi', expectations.contract), 'utf8'),
+    ),
+    config: JSON.parse(readFileSync(target.config, 'utf8')),
+  };
+}
 
 export function selfReferencingAlias(source) {
   for (const match of source.matchAll(/export\s+type\s+(\w+)\s*=\s*(\w+)\s*;/g)) {
@@ -58,7 +99,7 @@ function walk(directory) {
   });
 }
 
-function resolveLocalReference(reference) {
+function resolveLocalReference(contract, reference) {
   if (!reference.startsWith('#/')) {
     return undefined;
   }
@@ -70,10 +111,10 @@ function resolveLocalReference(reference) {
     .reduce((value, part) => value?.[part], contract);
 }
 
-function collectSchemaReferences(node, references, visitedComponentReferences = new Set()) {
+function collectSchemaReferences(contract, node, references, visitedComponentReferences = new Set()) {
   if (Array.isArray(node)) {
     for (const child of node) {
-      collectSchemaReferences(child, references, visitedComponentReferences);
+      collectSchemaReferences(contract, child, references, visitedComponentReferences);
     }
     return;
   }
@@ -93,7 +134,8 @@ function collectSchemaReferences(node, references, visitedComponentReferences = 
     if (reference.startsWith('#/') && !visitedComponentReferences.has(reference)) {
       visitedComponentReferences.add(reference);
       collectSchemaReferences(
-        resolveLocalReference(reference),
+        contract,
+        resolveLocalReference(contract, reference),
         references,
         visitedComponentReferences,
       );
@@ -102,7 +144,7 @@ function collectSchemaReferences(node, references, visitedComponentReferences = 
 
   for (const [name, child] of Object.entries(node)) {
     if (name !== '$ref') {
-      collectSchemaReferences(child, references, visitedComponentReferences);
+      collectSchemaReferences(contract, child, references, visitedComponentReferences);
     }
   }
 }
@@ -132,28 +174,40 @@ function assertRelativeImportsResolve(file) {
   }
 }
 
-function runStructuralChecks() {
+// Checks the committed source of one client against its contract and approved shape, and returns
+// what it found so callers (and tests) can assert on it.
+export function runStructuralChecks(name) {
+  const { expectations, sourceRoot, contract, config } = loadClient(name);
   assert.equal(config.generatorName, 'talabat-typescript-angular');
-  for (const [name, value] of Object.entries(requiredSettings)) {
-    assert.deepEqual(config.additionalProperties[name], value, `Generator setting ${name} changed`);
+  assert.equal(config.inputSpec, `openapi/${expectations.contract}`, 'Generator inputSpec changed');
+  assert.equal(config.output, `projects/api-${name}/src`, 'Generator output folder changed');
+  for (const [setting, value] of Object.entries(expectations.settings)) {
+    assert.deepEqual(
+      config.additionalProperties[setting],
+      value,
+      `Generator setting ${setting} changed`,
+    );
   }
 
-  const tags = contract.tags.map(({ name }) => name);
-  assert.deepEqual([...tags].sort(), [
-    'Addresses',
-    'Cart',
-    'Catalog',
-    'Checkout',
-    'Customer',
-    'Orders',
-  ]);
+  const tags = contract.tags.map(({ name: tag }) => tag);
+  assert.deepEqual([...tags].sort(), expectations.tags);
 
+  const httpMethods = new Set(['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace']);
+  const operations = Object.values(contract.paths).flatMap((pathItem) =>
+    Object.entries(pathItem)
+      .filter(([method, operation]) => httpMethods.has(method) && operation?.operationId)
+      .map(([, operation]) => operation),
+  );
+  assert.equal(operations.length, expectations.operations, 'Operation count changed');
+
+  const services = [];
   const apiBarrel = readFileSync(join(sourceRoot, 'api', 'api.ts'), 'utf8');
   for (const tag of tags) {
     const feature = kebabCase(tag);
     const serviceFile = `${feature}-api.service`;
     const servicePath = join(sourceRoot, 'api', feature, `${serviceFile}.ts`);
     assert(existsSync(servicePath), `Missing service ${relative(workspaceRoot, servicePath)}`);
+    services.push(serviceFile);
     assert(
       apiBarrel.includes(`'./${feature}/${serviceFile}'`),
       `api.ts does not export ${serviceFile}`,
@@ -171,19 +225,18 @@ function runStructuralChecks() {
   const tagsBySchema = new Map(Object.keys(schemas).map((schemaName) => [schemaName, new Set()]));
   for (const [schemaName, schema] of Object.entries(schemas)) {
     const dependencies = new Set();
-    collectSchemaReferences(schema, dependencies);
+    collectSchemaReferences(contract, schema, dependencies);
     schemaDependencies.set(schemaName, dependencies);
   }
 
-  const httpMethods = new Set(['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace']);
   for (const pathItem of Object.values(contract.paths)) {
     for (const [method, operation] of Object.entries(pathItem)) {
       if (!httpMethods.has(method) || !operation || typeof operation !== 'object') {
         continue;
       }
       const directSchemas = new Set();
-      collectSchemaReferences(operation, directSchemas);
-      collectSchemaReferences(pathItem.parameters, directSchemas);
+      collectSchemaReferences(contract, operation, directSchemas);
+      collectSchemaReferences(contract, pathItem.parameters, directSchemas);
       for (const schemaName of transitiveSchemas(directSchemas, schemaDependencies)) {
         if (tagsBySchema.has(schemaName)) {
           for (const tag of operation.tags ?? []) {
@@ -203,15 +256,7 @@ function runStructuralChecks() {
     );
   }
 
-  const approvedDomainCounts = {
-    addresses: 2,
-    cart: 4,
-    catalog: 4,
-    checkout: 4,
-    customer: 2,
-    orders: 10,
-    shared: 4,
-  };
+  const approvedDomainCounts = expectations.domainCounts;
   const actualDomainCounts = Object.fromEntries(
     Object.keys(approvedDomainCounts).map((domain) => [
       domain,
@@ -224,7 +269,7 @@ function runStructuralChecks() {
       .filter(([, domain]) => domain === 'shared')
       .map(([schemaName]) => schemaName)
       .sort(),
-    ['AddressDto', 'MoneyDto', 'ProblemDetails', 'ProfileResponse'],
+    expectations.sharedModels,
     'Approved shared model mapping changed',
   );
 
@@ -301,13 +346,34 @@ function runStructuralChecks() {
     assert.equal(alias, null, `${relative(workspaceRoot, file)} aliases ${alias} to itself`);
   }
 
+  if (expectations.settings.stringEnums === false) {
+    for (const [schemaName, schema] of Object.entries(schemas)) {
+      if (!Array.isArray(schema.enum)) {
+        continue;
+      }
+      const values = schema.enum.filter((value) => value !== null);
+      const domain = expectedDomainBySchema.get(schemaName);
+      const source = readFileSync(join(modelRoot, domain, `${kebabCase(schemaName)}.ts`), 'utf8');
+      const union = values.map((value) => `'${value}'`).join(' | ');
+      assert(
+        source.includes(`export type ${schemaName} = ${union};`),
+        `${schemaName} is not the string-literal union ${union}`,
+      );
+      assert(!/export\s+enum\s/.test(source), `${schemaName} is generated as a TypeScript enum`);
+    }
+  }
+
   const index = readFileSync(join(sourceRoot, 'index.ts'), 'utf8');
   assert(index.includes("export * from './api/api';"));
   assert(index.includes("export * from './model/models';"));
 
-  console.log(
-    `Structural checks passed: ${tags.length} API services, ${generatedModelPaths.length} models across ${generatedModelDomains.length} domains, and ${typescriptFiles.length} TypeScript files.`,
-  );
+  return {
+    services: [...services].sort(),
+    operations: operations.length,
+    models: generatedModelPaths.length,
+    modelDomains: actualDomainCounts,
+    typescriptFiles: typescriptFiles.length,
+  };
 }
 
 const deterministicMetadata = /(^|\/)\.openapi-generator\//;
@@ -350,10 +416,11 @@ export function diffManifests(expectedRoot, actualRoot, expected, actual) {
   return { added, removed, changed };
 }
 
-function verifyTemporaryRegeneration() {
-  const tempRoot = mkdtempSync(join(tmpdir(), 'talabat-api-verify-'));
+function verifyTemporaryRegeneration(name) {
+  const { sourceRoot } = clientTarget(name);
+  const tempRoot = mkdtempSync(join(tmpdir(), `talabat-api-verify-${name}-`));
   try {
-    generateClient('customer', tempRoot);
+    generateClient(name, tempRoot);
     const committed = buildManifest(sourceRoot, (rel) => !deterministicMetadata.test(rel));
     const generated = buildManifest(tempRoot, (rel) => !deterministicMetadata.test(rel));
     const { added, removed, changed } = diffManifests(sourceRoot, tempRoot, committed, generated);
@@ -369,22 +436,35 @@ function verifyTemporaryRegeneration() {
         console.error(`CHANGED  ${path}`);
       }
       throw new Error(
-        `Generated-client drift: ${added.length} added, ${removed.length} removed, ${changed.length} changed relative to committed projects/api-customer/src`,
+        `Generated-client drift: ${added.length} added, ${removed.length} removed, ${changed.length} changed relative to committed projects/api-${name}/src`,
       );
     }
-    console.log(`Temporary regeneration matches committed generated source (${committed.size} files).`);
+    console.log(
+      `[${name}] Temporary regeneration matches committed generated source (${committed.size} files).`,
+    );
   } finally {
     rmSync(tempRoot, { recursive: true, force: true });
   }
+}
+
+export function verifyClient(name) {
+  const summary = runStructuralChecks(name);
+  console.log(
+    `[${name}] Structural checks passed: ${summary.operations} operations, ${summary.services.length} API services, ${summary.models} models across ${Object.keys(summary.modelDomains).length} domains, and ${summary.typescriptFiles} TypeScript files.`,
+  );
+  verifyTemporaryRegeneration(name);
 }
 
 const isDirectExecution =
   process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 
 if (isDirectExecution) {
+  // No argument verifies every generated client; a client name verifies only that one.
+  const requested = process.argv[2];
   try {
-    runStructuralChecks();
-    verifyTemporaryRegeneration();
+    for (const name of requested ? [clientTarget(requested).name] : clientNames) {
+      verifyClient(name);
+    }
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);
     process.exit(1);
