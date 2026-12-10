@@ -2,10 +2,13 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Route, Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { AgentStatusApiService, DeliveriesApiService } from '@talabat/api-delivery';
 import { AUTH_APP_OPTIONS, AuthStore } from '@talabat/core-auth';
+import { of } from 'rxjs';
 
 import { routes } from './app.routes';
 import { DELIVERY_AUTH_OPTIONS } from './core/auth/delivery-auth-options';
+import { DELIVERY_POLL_INTERVALS } from './core/config/delivery-poll-intervals';
 
 /**
  * The Delivery routes and shell through the real router (design seam 1; test catalogue T3 #18, #19, #20).
@@ -32,6 +35,13 @@ describe('Delivery routes and shell', () => {
         provideRouter(routes),
         { provide: AuthStore, useValue: authStore },
         { provide: AUTH_APP_OPTIONS, useValue: DELIVERY_AUTH_OPTIONS },
+        // The queue and the root redirect read the server (T5): an Available agent with an empty queue.
+        { provide: DELIVERY_POLL_INTERVALS, useValue: { queuePollMs: 20_000, activeDeliveryPollMs: 10_000 } },
+        {
+          provide: AgentStatusApiService,
+          useValue: { getCurrentDeliveryAgentStatus: () => of({ status: 'Available' }), goOnline: vi.fn(), goOffline: vi.fn() },
+        },
+        { provide: DeliveriesApiService, useValue: { getPendingDeliveries: () => of([]), assignDelivery: vi.fn() } },
       ],
     });
     router = TestBed.inject(Router);

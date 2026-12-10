@@ -2,6 +2,7 @@ import { Route, Routes } from '@angular/router';
 import { authGuard } from '@talabat/core-auth';
 
 import { deliveryAccessGuard } from './core/access/delivery-access.guard';
+import { availabilityHomeGuard } from './core/availability/availability-home.guard';
 import { AccessShellComponent } from './layout/access-shell.component';
 import { DeliveryShellComponent } from './layout/delivery-shell.component';
 
@@ -18,7 +19,8 @@ function accessRoute(path: string, title: string, loadComponent: LoadComponent):
  * - The access shell holds the sign-in/sign-out callbacks (never guarded: a guard there would start a second
  *   sign-in and loop) and `/application`, which needs a signed-in person but not the agent role.
  * - The Delivery shell holds the agent's screens behind `authGuard`, then `deliveryAccessGuard`, which sends a
- *   person without the agent role to `/application`. The Busy-aware root redirect is T5.
+ *   person without the agent role to `/application`. Its root path is the Busy-aware redirect (`/active` when the
+ *   server says Busy, otherwise `/queue`).
  */
 export const routes: Routes = [
   accessRoute('signin-callback', 'Signing in · Talabat Agent', () =>
@@ -38,7 +40,8 @@ export const routes: Routes = [
     component: DeliveryShellComponent,
     canActivate: [authGuard, deliveryAccessGuard],
     children: [
-      { path: '', pathMatch: 'full', redirectTo: 'queue' },
+      // Busy-aware root redirect (D18): the guard always returns a UrlTree, so the empty children never render.
+      { path: '', pathMatch: 'full', canActivate: [availabilityHomeGuard], children: [] },
       {
         path: 'queue',
         title: 'Queue · Talabat Agent',
