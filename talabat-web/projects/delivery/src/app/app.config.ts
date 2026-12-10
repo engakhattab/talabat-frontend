@@ -12,6 +12,7 @@ import { correlationIdInterceptor, problemDetailsInterceptor } from '@talabat/co
 
 import { routes } from './app.routes';
 import { DELIVERY_AUTH_OPTIONS } from './core/auth/delivery-auth-options';
+import { deliveryErrorInterceptor } from './core/errors/delivery-error.interceptor';
 import { provideDeliveryConfig } from './core/config/provide-delivery-config';
 
 export const appConfig: ApplicationConfig = {
@@ -25,6 +26,13 @@ export const appConfig: ApplicationConfig = {
       () => inject(APP_CONFIG_READY),
       DELIVERY_AUTH_OPTIONS,
     ),
-    provideHttpClient(withInterceptors([correlationIdInterceptor, authInterceptor, problemDetailsInterceptor])),
+    provideHttpClient(
+      withInterceptors([
+        correlationIdInterceptor,
+        authInterceptor,
+        deliveryErrorInterceptor,
+        problemDetailsInterceptor,
+      ]),
+    ),
   ],
 };
