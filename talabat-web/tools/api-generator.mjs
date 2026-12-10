@@ -6,12 +6,26 @@ import { fileURLToPath } from 'node:url';
 const workspaceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const generatorRoot = resolve(workspaceRoot, 'tools', 'talabat-openapi-generator');
 export const generatorJar = resolve(generatorRoot, 'target', 'talabat-openapi-generator-1.0.0.jar');
-export const generatedSource = resolve(workspaceRoot, 'projects', 'api-customer', 'src');
-export const generatorConfig = resolve(workspaceRoot, 'openapi', 'customer.config.json');
 export const generatorTemplates = resolve(workspaceRoot, 'openapi', 'templates', 'typescript-angular');
 export const cliRoot = resolve(workspaceRoot, 'node_modules', '@openapitools', 'openapi-generator-cli');
 export const cliEntry = resolve(cliRoot, 'main.js');
 export const openApiToolsConfig = resolve(workspaceRoot, 'openapitools.json');
+
+// The generated clients. Each one owns exactly projects/api-<name>/src and openapi/<name>.config.json.
+export const clientNames = Object.freeze(['customer', 'delivery']);
+
+export function clientTarget(name, root = workspaceRoot) {
+  if (!clientNames.includes(name)) {
+    throw new Error(`Unknown client target '${name}'. Expected one of: ${clientNames.join(', ')}`);
+  }
+  const projectRoot = resolve(root, 'projects', `api-${name}`);
+  return Object.freeze({
+    name,
+    projectRoot,
+    sourceRoot: join(projectRoot, 'src'),
+    config: resolve(root, 'openapi', `${name}.config.json`),
+  });
+}
 
 export function pinnedGeneratorVersion(configPath = openApiToolsConfig) {
   const version = JSON.parse(readFileSync(configPath, 'utf8'))['generator-cli']?.version;
@@ -65,25 +79,24 @@ export function buildGenerator() {
   }
 }
 
-function assertSafeGeneratedSource() {
-  const expected = resolve(workspaceRoot, 'projects', 'api-customer', 'src');
-  if (
-    generatedSource !== expected ||
-    dirname(generatedSource) !== resolve(workspaceRoot, 'projects', 'api-customer')
-  ) {
-    throw new Error(`Refusing to clean unexpected path: ${generatedSource}`);
+function assertSafeGeneratedSource(target, directory) {
+  const resolved = resolve(directory);
+  if (resolved !== target.sourceRoot || dirname(resolved) !== target.projectRoot) {
+    throw new Error(
+      `Refusing to clean unexpected path for the ${target.name} client: ${resolved} (only ${target.sourceRoot})`,
+    );
   }
-  if (existsSync(generatedSource) && lstatSync(generatedSource).isSymbolicLink()) {
-    throw new Error(`Refusing to clean symbolic link: ${generatedSource}`);
+  if (existsSync(resolved) && lstatSync(resolved).isSymbolicLink()) {
+    throw new Error(`Refusing to clean symbolic link: ${resolved}`);
   }
 }
 
-export function cleanGeneratedSource() {
-  assertSafeGeneratedSource();
-  rmSync(generatedSource, { recursive: true, force: true });
+export function cleanGeneratedSource(target, directory = target.sourceRoot) {
+  assertSafeGeneratedSource(target, directory);
+  rmSync(resolve(directory), { recursive: true, force: true });
 }
 
-function generateTo(outputDirectory, options = {}) {
+function generateTo(target, outputDirectory) {
   if (!existsSync(generatorJar)) {
     buildGenerator();
   }
@@ -99,7 +112,7 @@ function generateTo(outputDirectory, options = {}) {
     `--custom-generator=${generatorJar}`,
     'generate',
     '-c',
-    generatorConfig,
+    target.config,
     '-o',
     outputDirectory,
     '-t',
@@ -107,29 +120,35 @@ function generateTo(outputDirectory, options = {}) {
   ]);
 }
 
-export function generateCustomer(outputDirectory = generatedSource) {
-  if (outputDirectory === generatedSource) {
-    cleanGeneratedSource();
+// Generates one client. With no output directory it replaces the committed source of that client
+// only; verification passes a temporary directory instead, which is never cleaned here.
+export function generateClient(name, outputDirectory) {
+  const target = clientTarget(name);
+  const output = outputDirectory ?? target.sourceRoot;
+  if (output === target.sourceRoot) {
+    cleanGeneratedSource(target);
   }
-  generateTo(outputDirectory);
+  generateTo(target, output);
 }
 
 const isDirectExecution =
   process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 
 if (isDirectExecution) {
-  const command = process.argv[2];
+  const [command, name] = process.argv.slice(2);
   switch (command) {
     case 'build':
       buildGenerator();
       break;
     case 'clean':
-      cleanGeneratedSource();
+      cleanGeneratedSource(clientTarget(name));
       break;
-    case 'generate-customer':
-      generateCustomer();
+    case 'generate':
+      generateClient(name);
       break;
     default:
-      throw new Error('Usage: node tools/api-generator.mjs <build|clean|generate-customer>');
+      throw new Error(
+        `Usage: node tools/api-generator.mjs <build | clean <client> | generate <client>> (client: ${clientNames.join(' | ')})`,
+      );
   }
 }

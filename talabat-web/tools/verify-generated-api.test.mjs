@@ -1,10 +1,17 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
-import { buildManifest, diffManifests, selfReferencingAlias } from './verify-generated-api.mjs';
+import {
+  buildManifest,
+  diffManifests,
+  runStructuralChecks,
+  selfReferencingAlias,
+} from './verify-generated-api.mjs';
 
 async function fixtureTree(root, files) {
   for (const [relativePath, content] of Object.entries(files)) {
@@ -132,4 +139,87 @@ test('selfReferencingAlias ignores aliases to other types and interfaces', () =>
 test('selfReferencingAlias finds a self-alias after another alias in the same file', () => {
   const source = 'export type CancelOrderBody = CancelOrderRequest;\nexport type CancelOrderRequest = CancelOrderRequest;\n';
   assert.equal(selfReferencingAlias(source), 'CancelOrderRequest');
+});
+
+const workspaceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const deliverySource = join(workspaceRoot, 'projects', 'api-delivery', 'src');
+
+function deliveryFile(relativePath) {
+  return readFileSync(join(deliverySource, relativePath), 'utf8');
+}
+
+test('the committed Delivery client passes structural verification', () => {
+  const summary = runStructuralChecks('delivery');
+
+  assert.equal(summary.operations, 17);
+  assert.deepEqual(summary.services, [
+    'agent-location-api.service',
+    'agent-status-api.service',
+    'applicant-profile-api.service',
+    'deliveries-api.service',
+  ]);
+  assert.deepEqual(summary.modelDomains, {
+    'agent-location': 1,
+    'agent-status': 1,
+    'applicant-profile': 5,
+    deliveries: 8,
+    shared: 2,
+  });
+});
+
+test('the Delivery 204 operations are generated as Observable<void>', () => {
+  const status = deliveryFile('api/agent-status/agent-status-api.service.ts');
+  const location = deliveryFile('api/agent-location/agent-location-api.service.ts');
+
+  assert.match(status, /public\s+goOnline\([^;]+\): Observable<void>;/);
+  assert.match(status, /public\s+goOffline\([^;]+\): Observable<void>;/);
+  assert.match(location, /public\s+updateLocation\([^;]+\): Observable<void>;/);
+});
+
+test('the agent, approval and vehicle enums are string-literal unions of their names', () => {
+  const expected = {
+    'model/shared/delivery-agent-status.ts':
+      "export type DeliveryAgentStatus = 'Offline' | 'Available' | 'Busy' | 'Suspended';",
+    'model/applicant-profile/agent-approval-status.ts':
+      "export type AgentApprovalStatus = 'PendingApproval' | 'Approved' | 'Rejected';",
+    'model/applicant-profile/vehicle-type.ts':
+      "export type VehicleType = 'Bike' | 'Motorcycle' | 'Car';",
+  };
+  for (const [file, union] of Object.entries(expected)) {
+    const source = deliveryFile(file);
+    assert(source.includes(union), `${file} is not the string union ${union}`);
+    assert.doesNotMatch(source, /export\s+enum\s/, `${file} is a TypeScript enum`);
+    assert.doesNotMatch(source, /:\s*number\b/, `${file} is numeric`);
+  }
+});
+
+test('the Delivery timestamps are typed as the contract states (date-time strings, nullable where marked)', () => {
+  assert.match(deliveryFile('model/deliveries/pending-delivery-response.ts'), /\bcreatedAt: string;/);
+  assert.match(deliveryFile('model/deliveries/active-delivery-response.ts'), /\bassignedAt: string \| null;/);
+  const history = deliveryFile('model/deliveries/delivery-history-response.ts');
+  assert.match(history, /\bassignedAt: string \| null;/);
+  assert.match(history, /\bdeliveredAt: string \| null;/);
+});
+
+test('the committed Customer client verification is unchanged', () => {
+  const summary = runStructuralChecks('customer');
+
+  assert.equal(summary.operations, 17);
+  assert.deepEqual(summary.services, [
+    'addresses-api.service',
+    'cart-api.service',
+    'catalog-api.service',
+    'checkout-api.service',
+    'customer-api.service',
+    'orders-api.service',
+  ]);
+  assert.deepEqual(summary.modelDomains, {
+    addresses: 2,
+    cart: 4,
+    catalog: 4,
+    checkout: 4,
+    customer: 2,
+    orders: 10,
+    shared: 4,
+  });
 });
