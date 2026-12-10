@@ -1,0 +1,8 @@
+{
+  "identityAuthority": "https://localhost:7237",
+  "apiBaseUrl": "https://localhost:7225",
+  "clientId": "talabat-delivery-spa",
+  "scopes": "openid profile roles delivery.api offline_access",
+  "queuePollMs": 20000,
+  "activeDeliveryPollMs": 10000
+}

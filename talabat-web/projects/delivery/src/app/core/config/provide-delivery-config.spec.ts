@@ -46,6 +46,7 @@ describe('provideDeliveryConfig', () => {
     TestBed.configureTestingModule({ providers: [provideDeliveryConfig()] });
 
     await expect(TestBed.inject(APP_CONFIG_READY)).rejects.toThrow(/activeDeliveryPollMs/);
+    await expect(TestBed.inject(ApplicationInitStatus).donePromise).rejects.toThrow(/activeDeliveryPollMs/);
   });
 
   it('refuses to start from a Customer polling key', async () => {
@@ -53,5 +54,6 @@ describe('provideDeliveryConfig', () => {
     TestBed.configureTestingModule({ providers: [provideDeliveryConfig()] });
 
     await expect(TestBed.inject(APP_CONFIG_READY)).rejects.toThrow(/orderStatusPollMs/);
+    await expect(TestBed.inject(ApplicationInitStatus).donePromise).rejects.toThrow(/orderStatusPollMs/);
   });
 });
