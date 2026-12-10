@@ -1,7 +1,13 @@
 import { Component, ElementRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { ActiveDeliveryResponse, DeliveriesApiService, DeliveryIdResponse } from '@talabat/api-delivery';
-import { ButtonComponent, ErrorStateComponent, SpinnerComponent, StatusChipComponent } from '@talabat/shared-ui';
+import {
+  ButtonComponent,
+  DialogService,
+  ErrorStateComponent,
+  SpinnerComponent,
+  StatusChipComponent,
+} from '@talabat/shared-ui';
 import { Observable, firstValueFrom } from 'rxjs';
 
 import { AvailabilityStore } from '../../core/availability/availability.store';
@@ -9,6 +15,7 @@ import { DeliveryError, DeliveryErrorCode, isDeliveryError } from '../../core/er
 import { QueueNoticeStore } from '../../core/notices/queue-notice.store';
 import { KITCHEN_STATUS_COPY } from '../../ui/kitchen-status-copy';
 import { DELIVERY_STATUS_COPY } from './delivery-status-copy';
+import { ReleaseDialogComponent } from './release-dialog.component';
 
 /** Where the last read of the active delivery stands; `none` is the 404 "no active delivery" answer. */
 type ActiveLoadState = 'loading' | 'failed' | 'none' | 'loaded';
@@ -91,7 +98,13 @@ interface LifecycleStep {
             <h3 id="problem-heading" class="mb-2 text-sm font-semibold text-muted-ink">
               {{ other === 'release' ? 'Cannot pick this up?' : 'Cannot hand this over?' }}
             </h3>
-            <tal-button class="w-full" variant="secondary" [disabled]="pending() !== null">
+            <tal-button
+              class="w-full"
+              variant="secondary"
+              [disabled]="pending() !== null"
+              [busy]="pending() === other"
+              (pressed)="other === 'release' ? confirmRelease() : reportFailure()"
+            >
               {{ other === 'release' ? 'Release this delivery' : 'Report a failure' }}
             </tal-button>
           </section>
@@ -124,6 +137,7 @@ export class ActiveDeliveryPage {
   private readonly availability = inject(AvailabilityStore);
   private readonly queueNotice = inject(QueueNoticeStore);
   private readonly router = inject(Router);
+  private readonly dialog = inject(DialogService);
   private readonly injector = inject(Injector);
   private readonly stepHeading = viewChild<ElementRef<HTMLElement>>('stepHeading');
   /** The read in flight, if any: a second read waits for it instead of starting another. */
@@ -202,6 +216,40 @@ export class ActiveDeliveryPage {
     await this.reload();
     this.pending.set(null);
     afterNextRender(() => this.stepHeading()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  /** Release (D17): confirmed first, no reason asked; dismissing the dialog makes no call. */
+  protected confirmRelease(): void {
+    if (this.pending() !== null) return;
+    this.dialog
+      .openModal<boolean, undefined, ReleaseDialogComponent>(ReleaseDialogComponent, {
+        ariaLabel: 'Release this delivery',
+        autoFocus: 'marked',
+      })
+      .closed.subscribe((release) => {
+        if (release === true) void this.release();
+      });
+  }
+
+  /** Reported in the failure slice. */
+  protected reportFailure(): void {
+    // Wired with the failure dialog.
+  }
+
+  private async release(): Promise<void> {
+    const current = this.delivery();
+    if (current === null || this.pending() !== null) return;
+    this.pending.set('release');
+    this.notice.set('');
+    try {
+      await firstValueFrom(this.deliveriesApi.releaseDelivery({ deliveryId: current.id }));
+      await this.leaveForQueue('Released. The delivery is back in the queue for another agent.');
+      return;
+    } catch (error) {
+      this.notice.set(stepNotice(isDeliveryError(error) ? error : null));
+    }
+    await this.reload();
+    this.pending.set(null);
   }
 
   /**
