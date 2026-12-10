@@ -13,17 +13,17 @@ import {
 import { APP_CONFIG, AppConfig } from '@talabat/core-config';
 import { AppError, AppErrorCode } from '@talabat/core-http';
 
+import { CUSTOMER_POLL_INTERVALS, CustomerPollIntervals } from '../../../core/config/customer-poll-intervals';
 import { NO_REASON } from '../components/cancel-order-dialog.component';
 import { OrderDetailsPage } from './order-details.page';
 
 describe('OrderDetailsPage', () => {
+  const pollIntervals: CustomerPollIntervals = { orderStatusPollMs: 10000, orderListPollMs: 20000 };
   const config: AppConfig = {
     identityAuthority: 'https://identity.example.test',
-    customerApiBaseUrl: 'https://api.example.test',
+    apiBaseUrl: 'https://api.example.test',
     clientId: 'customer-spa',
     scopes: 'openid profile',
-    orderStatusPollMs: 10000,
-    orderListPollMs: 20000,
   };
 
   let fixture: ComponentFixture<OrderDetailsPage>;
@@ -61,7 +61,8 @@ describe('OrderDetailsPage', () => {
     await TestBed.configureTestingModule({
       imports: [OrderDetailsPage],
       providers: [{ provide: OrdersApiService, useValue: api },
-        { provide: APP_CONFIG, useValue: config }, provideRouter([])],
+        { provide: APP_CONFIG, useValue: config },
+        { provide: CUSTOMER_POLL_INTERVALS, useValue: pollIntervals }, provideRouter([])],
     }).compileComponents();
   });
 
@@ -83,6 +84,7 @@ describe('OrderDetailsPage', () => {
       providers: [
         { provide: OrdersApiService, useValue: api },
         { provide: APP_CONFIG, useValue: config },
+        { provide: CUSTOMER_POLL_INTERVALS, useValue: pollIntervals },
         provideRouter([{ path: 'orders/:orderId', component: OrderDetailsPage }], withComponentInputBinding()),
       ],
     }).compileComponents();

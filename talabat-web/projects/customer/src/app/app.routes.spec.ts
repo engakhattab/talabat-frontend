@@ -9,6 +9,7 @@ import { CatalogApiService } from '@talabat/api-customer';
 import { of } from 'rxjs';
 
 import { routes } from './app.routes';
+import { CUSTOMER_POLL_INTERVALS } from './core/config/customer-poll-intervals';
 import { ProfileStore } from './core/profile/profile.store';
 import { HeaderComponent } from './layout/header.component';
 import { CartEntryBarComponent } from './layout/cart-entry-bar.component';
@@ -75,13 +76,12 @@ describe('Routing and Navigation Architecture', () => {
           provide: APP_CONFIG,
           useValue: {
             identityAuthority: 'https://identity.example.test',
-            customerApiBaseUrl: 'https://api.example.test',
+            apiBaseUrl: 'https://api.example.test',
             clientId: 'customer-spa',
             scopes: 'openid profile',
-            orderStatusPollMs: 10000,
-            orderListPollMs: 20000,
           },
         },
+        { provide: CUSTOMER_POLL_INTERVALS, useValue: { orderStatusPollMs: 10000, orderListPollMs: 20000 } },
         { provide: ProfileStore, useValue: mockProfileStore },
         { provide: AuthStore, useValue: mockAuthStore },
         { provide: CartStore, useValue: mockCartStore },
