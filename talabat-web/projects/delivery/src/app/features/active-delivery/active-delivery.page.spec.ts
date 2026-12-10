@@ -298,6 +298,119 @@ describe('Active delivery screen', () => {
       },
     );
   });
+
+  function notice(): string {
+    return root().querySelector('[data-testid="active-notice"]')?.textContent?.trim() ?? '';
+  }
+
+  describe('forward actions', () => {
+    it.each([
+      ['Arrived at restaurant', 'Assigned', 'Preparing', 'arrivedAtRestaurant', 'ArrivedAtRestaurant', 'At the restaurant'],
+      ['Picked up', 'ArrivedAtRestaurant', 'ReadyForPickup', 'pickUpOrder', 'PickedUp', 'Picked up'],
+      ['Out for delivery', 'PickedUp', 'HandedOver', 'outForDelivery', 'OutForDelivery', 'On the way to the customer'],
+    ] as const)(
+      '"%s" is single-flight, then re-reads the delivery and moves focus to the new step',
+      async (label, from, kitchen, command, to, words) => {
+        await open(
+          activeReads(
+            activeDelivery({ status: from, fulfillmentStatus: kitchen }),
+            activeDelivery({ status: to, fulfillmentStatus: kitchen }),
+          ),
+        );
+
+        const primary = button(label, root().querySelector('[data-testid="primary-action"]') ?? root());
+        primary?.click();
+        primary?.click();
+        await settle();
+
+        expect(deliveriesApi[command]).toHaveBeenCalledExactlyOnceWith({ deliveryId: 501 });
+        expect(deliveriesApi.getActiveDelivery).toHaveBeenCalledTimes(2);
+        const heading = root().querySelector('[data-testid="step-heading"]');
+        expect(heading?.textContent).toContain(words);
+        expect(document.activeElement).toBe(heading);
+      },
+    );
+
+    it('disables every action while one runs', async () => {
+      await open(activeReads(activeDelivery({ status: 'Assigned' })));
+      deliveriesApi.arrivedAtRestaurant.mockReturnValue(new Observable<DeliveryIdResponse>());
+
+      primaryButton()?.click();
+      await settle();
+
+      expect(primaryButton()?.disabled).toBe(true);
+      expect(primaryButton()?.getAttribute('aria-busy')).toBe('true');
+      const release = button('Release this delivery');
+      expect(release?.disabled).toBe(true);
+    });
+
+    it('re-reads and shows the kitchen status when the pickup is refused with FulfillmentNotReady', async () => {
+      await open(
+        activeReads(
+          activeDelivery({ status: 'ArrivedAtRestaurant', fulfillmentStatus: 'ReadyForPickup' }),
+          activeDelivery({ status: 'ArrivedAtRestaurant', fulfillmentStatus: 'Preparing' }),
+        ),
+      );
+      deliveriesApi.pickUpOrder.mockReturnValue(
+        throwError(() => failure(DeliveryErrorCode.FulfillmentNotReady, 409)),
+      );
+
+      primaryButton()?.click();
+      await settle();
+
+      expect(notice()).toMatch(/kitchen has not marked the order ready/i);
+      expect(deliveriesApi.getActiveDelivery).toHaveBeenCalledTimes(2);
+      expect(kitchenLine()).toContain('Kitchen is preparing');
+      expect(primaryButton()?.disabled).toBe(true);
+    });
+
+    it.each([
+      DeliveryErrorCode.InvalidDeliveryStatusTransitionException,
+      DeliveryErrorCode.DeliveryTerminalStateException,
+      DeliveryErrorCode.DeliveryNotAssignedException,
+      DeliveryErrorCode.ConcurrencyConflict,
+    ])('explains a step refused with %s and shows the re-read state', async (code) => {
+      await open(
+        activeReads(activeDelivery({ status: 'Assigned' }), activeDelivery({ status: 'ArrivedAtRestaurant' })),
+      );
+      deliveriesApi.arrivedAtRestaurant.mockReturnValue(throwError(() => failure(code, 409)));
+
+      primaryButton()?.click();
+      await settle();
+
+      expect(notice()).toMatch(/this delivery changed/i);
+      expect(deliveriesApi.getActiveDelivery).toHaveBeenCalledTimes(2);
+      expect(root().querySelector('[data-testid="step-heading"]')?.textContent).toContain('At the restaurant');
+    });
+
+    it('shows "no active delivery" when the re-read after a refusal finds none', async () => {
+      await open(activeReads(activeDelivery({ status: 'Assigned' }), noActive()));
+      deliveriesApi.arrivedAtRestaurant.mockReturnValue(
+        throwError(() => failure(DeliveryErrorCode.DeliveryNotAssignedException, 409)),
+      );
+
+      primaryButton()?.click();
+      await settle();
+
+      expect(screen()?.textContent).toMatch(/no active delivery/i);
+    });
+
+    it('never retries a step that failed on the network; it re-reads the delivery instead', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+      await open(activeReads(activeDelivery({ status: 'PickedUp', fulfillmentStatus: 'HandedOver' })));
+      deliveriesApi.outForDelivery.mockReturnValue(throwError(() => failure(DeliveryErrorCode.Unknown, 0, true)));
+
+      primaryButton()?.click();
+      await settle();
+
+      expect(notice()).toMatch(/could not reach the server/i);
+      expect(deliveriesApi.getActiveDelivery).toHaveBeenCalledTimes(2);
+
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(deliveriesApi.outForDelivery).toHaveBeenCalledOnce();
+      expect(primaryButton()?.disabled).toBe(false);
+    });
+  });
 });
 
 function activeDelivery(overrides: Partial<ActiveDeliveryResponse> = {}): ActiveDeliveryResponse {
