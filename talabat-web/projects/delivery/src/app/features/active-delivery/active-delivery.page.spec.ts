@@ -111,13 +111,17 @@ describe('Active delivery screen', () => {
     await settle();
   }
 
-  /** Lets the doubles' promise chains finish, then renders. */
+  /**
+   * Lets the doubles' promise chains finish, then renders. With fake timers the zoneless scheduler's own timer is
+   * fake too, so `whenStable` would wait for it forever: flush it and render directly instead.
+   */
   async function settle(): Promise<void> {
-    if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(0);
-    for (let turn = 0; turn < 10; turn += 1) await Promise.resolve();
-    await harness.fixture.whenStable();
-    for (let turn = 0; turn < 10; turn += 1) await Promise.resolve();
-    await harness.fixture.whenStable();
+    for (let round = 0; round < 2; round += 1) {
+      if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(0);
+      for (let turn = 0; turn < 10; turn += 1) await Promise.resolve();
+      if (vi.isFakeTimers()) harness.fixture.detectChanges();
+      else await harness.fixture.whenStable();
+    }
   }
 
   function root(): HTMLElement {

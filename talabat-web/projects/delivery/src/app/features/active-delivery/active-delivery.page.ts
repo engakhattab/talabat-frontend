@@ -16,8 +16,10 @@ import {
 import { Observable, firstValueFrom } from 'rxjs';
 
 import { AvailabilityStore } from '../../core/availability/availability.store';
+import { DELIVERY_POLL_INTERVALS } from '../../core/config/delivery-poll-intervals';
 import { DeliveryError, DeliveryErrorCode, isDeliveryError } from '../../core/errors/delivery-error';
 import { QueueNoticeStore } from '../../core/notices/queue-notice.store';
+import { createPollScheduler } from '../../core/polling/poll-scheduler';
 import {
   FailureReportDialogComponent,
   FailureReportDialogData,
@@ -61,6 +63,9 @@ interface LifecycleStep {
         <h2 #stepHeading class="mb-2 text-lg font-semibold" data-testid="step-heading" tabindex="-1">
           <tal-status-chip [label]="statusText()" tone="neutral" />
         </h2>
+        @if (refreshFailed()) {
+          <p class="mb-2 text-clay-ink">We couldn't refresh this delivery. This is the last state we read.</p>
+        }
         @if (step(); as next) {
           <div class="mb-4" data-testid="primary-action">
             <tal-button
@@ -150,6 +155,10 @@ export class ActiveDeliveryPage {
   private readonly dialog = inject(DialogService);
   private readonly injector = inject(Injector);
   private readonly stepHeading = viewChild<ElementRef<HTMLElement>>('stepHeading');
+  private readonly poller = createPollScheduler({
+    intervalMs: inject(DELIVERY_POLL_INTERVALS).activeDeliveryPollMs,
+    poll: () => void this.load(),
+  });
   /** The read in flight, if any: a second read waits for it instead of starting another. */
   private inflight: Promise<void> | null = null;
 
@@ -158,6 +167,8 @@ export class ActiveDeliveryPage {
   protected readonly pending = signal<LifecycleAction | SecondaryAction | null>(null);
   protected readonly delivery = signal<ActiveDeliveryResponse | null>(null);
   protected readonly loadState = signal<ActiveLoadState>('loading');
+  /** A re-read failed while an older state is shown. */
+  protected readonly refreshFailed = signal(false);
 
   protected readonly statusText = computed(() => {
     const current = this.delivery();
@@ -322,8 +333,14 @@ export class ActiveDeliveryPage {
     }
   }
 
+  /**
+   * One read of the active delivery. Polling (D15, every `activeDeliveryPollMs`) goes on while there is a step to
+   * take, so "Picked up" turns on by itself when the kitchen is ready; it stops at a terminal or unknown status and
+   * when there is no active delivery (Reload or Try again reads again), and backs off after a failed read.
+   */
   private async read(): Promise<void> {
     if (this.delivery() === null) this.loadState.set('loading');
+    let ok = true;
     try {
       const current = await firstValueFrom(this.deliveriesApi.getActiveDelivery());
       this.delivery.set(current);
@@ -333,9 +350,12 @@ export class ActiveDeliveryPage {
         this.delivery.set(null);
         this.loadState.set('none');
       } else {
+        ok = false;
         this.loadState.set('failed');
       }
     }
+    this.refreshFailed.set(!ok && this.delivery() !== null);
+    this.poller.settled(ok, !ok || this.step() !== null);
   }
 }
 
