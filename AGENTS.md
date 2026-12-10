@@ -1,7 +1,7 @@
 # Agent Context
 
 Full project context (workspace map, rules, commands, gotchas, current status) lives in `CLAUDE.md`. Read it first.
-The binding rules are in `.specify/memory/constitution.md` (v2.0.0); when anything conflicts, the constitution wins.
+The binding rules are in `.specify/memory/constitution.md` (v2.1.0); when anything conflicts, the constitution wins.
 
 ## Git attribution (strict, permanent)
 

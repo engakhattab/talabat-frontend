@@ -1,8 +1,26 @@
 <!--
 Sync Impact Report:
-- Version change: v1.1.0 -> v2.0.0 (MAJOR: a principle is redefined and a design system is removed)
+- Version change: v2.0.0 -> v2.1.0 (MINOR: the Scope Guard brings the `delivery` application into scope and a glossary
+  standard is added; no principle is redefined, relaxed or removed)
 - Ratification: 2026-08-01
-- Last Amended: 2026-12-03
+- Last Amended: 2026-12-10
+- Decision records: docs/adr/0002-delivery-app-foundations.md; specs/007-delivery-agent-app/design.md D2, D5, D6, D10
+  and D11
+- Modified principles: none
+- Modified sections:
+  * Scope Guard: `delivery` moves from Deferred Work to In Scope. Both deferral conditions are met: the `customer`
+    application is complete (Phase 3 closed milestone M1), and the backend approves Delivery Agent Applications (Admin
+    API `POST /api/delivery-agent-applications/{userId}/approve`, with reject, suspend and reactivate). The Admin and
+    Restaurant Owner applications stay out of scope.
+  * Decided Standards / Design System: names the Delivery operations skin (`talabat-web/DESIGN.md` section 8.1, written
+    by Phase 5 ticket T3) and keeps hibiscus as the only action colour (ADR-0002).
+- Added sections:
+  * Decided Standards / Domain Glossary: the backend `CONTEXT.md` is the single glossary for both repositories.
+- Removed: nothing
+- Follow-ups: CLAUDE.md still names v2.0.0, a root GLOSSARY.md and `delivery` as deferred; the Phase 5 orchestrator
+  updates it. `DESIGN.md` section 8.1 does not exist until Phase 5 ticket T3 writes it.
+
+Previous amendment, v1.1.0 -> v2.0.0 (MAJOR, 2026-12-03):
 - Decision records: docs/adr/0001-replace-fooddash-with-direction-a.md; specs/006-customer-order-tracking/design.md D1-D3 and D5
 - Modified principles:
   * Principle VIII: "FoodDash Design System, Accessibility & UI Boundaries" -> "Design System, Accessibility & UI Boundaries".
@@ -70,7 +88,8 @@ Developers and AI agents MUST implement only the single active phase. Starting s
 - **Workspace Structure**: Single Angular CLI workspace. (Nx transition is deferred until 3+ applications or 3+ core developers).
 - **Applications**: `customer` application on port 4200 (responsive web) and `delivery` application on port 4300 (mobile-first layout, no desktop breakpoints).
 - **Styling Framework**: Tailwind CSS v4 with CSS-first `@theme`, alongside Angular CDK for behavioral primitives (`Overlay`, `Dialog`, `A11yModule`, `BidiModule`). **Angular Material MUST NOT be installed**.
-- **Design System**: `talabat-web/DESIGN.md` (direction A, "Cairo evening market"; see `docs/adr/0001-replace-fooddash-with-direction-a.md`) governs every application; app-specific skins (for example a denser operations skin with 56px Delivery touch targets) live inside it, not in separate files. Amendment 2.0.0 removes `fooddash-DESIGN.md`; it and `genesis-DESIGN.md` are deleted from the repository and MUST NOT be revived without a formal amendment.
+- **Design System**: `talabat-web/DESIGN.md` (direction A, "Cairo evening market"; see `docs/adr/0001-replace-fooddash-with-direction-a.md`) governs every application; app-specific skins live inside it, not in separate files. The Delivery operations skin is `DESIGN.md` section 8.1: the same direction A tokens, hibiscus as the only action colour, 56px minimum touch targets and a 64px primary lifecycle action (see `docs/adr/0002-delivery-app-foundations.md`). Amendment 2.0.0 removes `fooddash-DESIGN.md`; it and `genesis-DESIGN.md` are deleted from the repository and MUST NOT be revived without a formal amendment.
+- **Domain Glossary**: The backend's `CONTEXT.md` (`D:\link-dev\talabat\CONTEXT.md`; [on GitHub](https://github.com/engakhattab/Talabat_API/blob/main/CONTEXT.md)) is the single glossary for both repositories. This repository keeps no `GLOSSARY.md` of its own; new domain terms are added to `CONTEXT.md`.
 - **State Management**: Signals and services. Higher-level state management libraries (NgRx, SignalStore, Akita) MUST NOT be introduced without a formal constitution amendment.
 - **Error Handling Contract**: All API errors conform to RFC 9457 `ProblemDetails` with `errorCode` at the root. A single interceptor maps them to typed application errors; features branch on typed codes.
 - **Customer Profile Gate**: A `GET /api/me/profile` returning 404 is the single authoritative signal that no customer profile exists. Secondary 409 responses from `api/me/*` endpoints are handled defensively by the interceptor.
@@ -80,7 +99,8 @@ Developers and AI agents MUST implement only the single active phase. Starting s
 ## Scope Guard
 
 - **Out of Scope**: Payments, notifications, coupons, reviews, admin dashboards, restaurant-owner workflows, real-time tracking / SignalR, maps and live geolocation, search and recommendations, internationalization / translation, server-side rendering (SSR), PWA / offline support, dark mode, and native mobile applications.
-- **Deferred Work**: The `delivery` application is deferred until the `customer` application is complete and an upstream backend mechanism for approving delivery-agent applications is implemented.
+- **In Scope**: The `customer` application and, from amendment 2.1.0, the `delivery` application (the Delivery Agent app, Phase 5). The `delivery` application was deferred until two conditions held, and both now do: the `customer` application is complete (Phase 3 closed milestone M1), and the backend approves Delivery Agent Applications through the Admin API (approve, reject, suspend, reactivate).
+- **Still Out of Scope**: The Admin and Restaurant Owner applications (admin dashboards and restaurant-owner workflows, listed above). Starting either one requires a further amendment.
 
 ## Quality Gates
 
@@ -106,4 +126,4 @@ Developers and AI agents MUST implement only the single active phase. Starting s
 
 ---
 
-**Version**: 2.0.0 | **Ratified**: 2026-08-01 | **Last Amended**: 2026-12-03
+**Version**: 2.1.0 | **Ratified**: 2026-08-01 | **Last Amended**: 2026-12-10
