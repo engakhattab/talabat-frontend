@@ -1,0 +1,207 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import {
+  AgentStatusApiService,
+  DeliveriesApiService,
+  DeliveryAgentStatus,
+  DeliveryAgentStatusResponse,
+  DeliveryIdResponse,
+  PendingDeliveryResponse,
+} from '@talabat/api-delivery';
+import { AUTH_APP_OPTIONS, AuthStore } from '@talabat/core-auth';
+import { Observable, of, throwError } from 'rxjs';
+
+import { routes } from '../../app.routes';
+import { DELIVERY_AUTH_OPTIONS } from '../../core/auth/delivery-auth-options';
+import { DELIVERY_POLL_INTERVALS } from '../../core/config/delivery-poll-intervals';
+import { DeliveryError, DeliveryErrorCode } from '../../core/errors/delivery-error';
+
+/**
+ * The queue screen through the real routes (design D9, D14, D15, D22; seam 1; test catalogue T5 #34–#45): the
+ * Availability control, the pending queue and Claim. The generated clients return what the Delivery API would,
+ * already mapped to the app's typed `DeliveryError`; the auth store is a double for a signed-in agent.
+ */
+describe('Queue screen', () => {
+  let router: Router;
+  let harness: RouterTestingHarness;
+  let statusApi: {
+    getCurrentDeliveryAgentStatus: ReturnType<typeof vi.fn<() => Observable<DeliveryAgentStatusResponse>>>;
+    goOnline: ReturnType<typeof vi.fn<() => Observable<void>>>;
+    goOffline: ReturnType<typeof vi.fn<() => Observable<void>>>;
+  };
+  let deliveriesApi: {
+    getPendingDeliveries: ReturnType<typeof vi.fn<() => Observable<PendingDeliveryResponse[]>>>;
+    assignDelivery: ReturnType<typeof vi.fn<(params: { deliveryId: number }) => Observable<DeliveryIdResponse>>>;
+  };
+
+  function failure(code: DeliveryErrorCode, status: number, isNetworkError = false): DeliveryError {
+    return { status, code, title: 'Refused', isNetworkError };
+  }
+
+  /** Each element answers one status read, in order; the last one answers every read after it. */
+  function statusReads(...answers: (DeliveryAgentStatus | DeliveryError)[]): () => Observable<DeliveryAgentStatusResponse> {
+    let call = 0;
+    return () => {
+      const answer = answers[Math.min(call, answers.length - 1)];
+      call += 1;
+      return typeof answer === 'string' ? of({ status: answer }) : throwError(() => answer);
+    };
+  }
+
+  async function open(
+    status: () => Observable<DeliveryAgentStatusResponse>,
+    pending: () => Observable<PendingDeliveryResponse[]> = () => of([]),
+  ): Promise<void> {
+    statusApi = {
+      getCurrentDeliveryAgentStatus: vi.fn(status),
+      goOnline: vi.fn(() => of(undefined)),
+      goOffline: vi.fn(() => of(undefined)),
+    };
+    deliveriesApi = {
+      getPendingDeliveries: vi.fn(pending),
+      assignDelivery: vi.fn(({ deliveryId }: { deliveryId: number }) => of({ id: deliveryId })),
+    };
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(routes),
+        {
+          provide: AuthStore,
+          useValue: {
+            initialized: signal(true).asReadonly(),
+            isAuthenticated: signal(true).asReadonly(),
+            busy: signal(false).asReadonly(),
+            user: signal({ subject: 'agent-1', displayName: 'Test Agent', roles: ['DeliveryAgent'] }).asReadonly(),
+            error: signal(null).asReadonly(),
+            initialize: vi.fn().mockResolvedValue(undefined),
+            signIn: vi.fn().mockResolvedValue(undefined),
+            signOut: vi.fn().mockResolvedValue(undefined),
+          },
+        },
+        { provide: AUTH_APP_OPTIONS, useValue: DELIVERY_AUTH_OPTIONS },
+        { provide: DELIVERY_POLL_INTERVALS, useValue: { queuePollMs: 20_000, activeDeliveryPollMs: 10_000 } },
+        { provide: AgentStatusApiService, useValue: statusApi },
+        { provide: DeliveriesApiService, useValue: deliveriesApi },
+      ],
+    });
+    router = TestBed.inject(Router);
+    harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/queue');
+    await settle();
+  }
+
+  /** Lets the doubles' promise chains finish, then renders. */
+  async function settle(): Promise<void> {
+    for (let turn = 0; turn < 10; turn += 1) await Promise.resolve();
+    await harness.fixture.whenStable();
+  }
+
+  function root(): HTMLElement {
+    return harness.fixture.nativeElement as HTMLElement;
+  }
+
+  function availability(): HTMLElement | null {
+    return root().querySelector('[data-testid="availability"]');
+  }
+
+  function availabilityButtons(): string[] {
+    return Array.from(availability()?.querySelectorAll('button') ?? []).map((element) => element.textContent?.trim() ?? '');
+  }
+
+  function button(label: string | RegExp, within: ParentNode = root()): HTMLButtonElement | undefined {
+    return Array.from(within.querySelectorAll<HTMLButtonElement>('button')).find((element) => {
+      const text = element.textContent?.trim() ?? '';
+      return typeof label === 'string' ? text === label : label.test(text);
+    });
+  }
+
+  function notice(): string {
+    const region = root().querySelector('[data-testid="queue-notice"]');
+    return region?.textContent?.trim() ?? '';
+  }
+
+  describe('Availability control', () => {
+    it('lets an offline agent go online, then shows the re-read Availability', async () => {
+      await open(statusReads('Offline', 'Available'));
+
+      expect(availability()?.textContent).toMatch(/you are offline/i);
+      expect(availabilityButtons()).toEqual(['Go online']);
+
+      button('Go online')?.click();
+      await settle();
+
+      expect(statusApi.goOnline).toHaveBeenCalledOnce();
+      expect(statusApi.getCurrentDeliveryAgentStatus).toHaveBeenCalledTimes(2);
+      expect(availability()?.textContent).toMatch(/you are online/i);
+      expect(availabilityButtons()).toEqual(['Go offline']);
+    });
+
+    it('lets an available agent go offline, then shows the re-read Availability', async () => {
+      await open(statusReads('Available', 'Offline'));
+
+      button('Go offline')?.click();
+      await settle();
+
+      expect(statusApi.goOffline).toHaveBeenCalledOnce();
+      expect(statusApi.getCurrentDeliveryAgentStatus).toHaveBeenCalledTimes(2);
+      expect(availabilityButtons()).toEqual(['Go online']);
+    });
+
+    it('shows a busy agent "On a delivery" with no Availability action', async () => {
+      await open(statusReads('Busy'));
+
+      expect(availability()?.textContent).toContain('On a delivery');
+      expect(availabilityButtons()).toEqual([]);
+    });
+
+    it('shows a suspended agent the suspended message with no Availability action and no Claim', async () => {
+      await open(statusReads('Suspended'), () => of([pendingDelivery()]));
+
+      expect(availability()?.textContent).toMatch(/suspended/i);
+      expect(availabilityButtons()).toEqual([]);
+      expect(button(/claim/i)).toBeUndefined();
+    });
+
+    it('explains a refused Availability change and shows the re-read state, not the requested one', async () => {
+      await open(statusReads('Offline', 'Suspended'));
+      statusApi.goOnline.mockReturnValue(
+        throwError(() => failure(DeliveryErrorCode.InvalidDeliveryAgentStatusTransitionException, 409)),
+      );
+
+      button('Go online')?.click();
+      await settle();
+
+      expect(notice()).toMatch(/could not change your availability/i);
+      expect(statusApi.getCurrentDeliveryAgentStatus).toHaveBeenCalledTimes(2);
+      expect(availability()?.textContent).toMatch(/suspended/i);
+      expect(availabilityButtons()).toEqual([]);
+    });
+
+    it('shows a retryable error when the Availability cannot be read', async () => {
+      await open(statusReads(failure(DeliveryErrorCode.Unknown, 0, true), 'Offline'));
+
+      expect(availability()?.querySelector('[role="alert"]')).not.toBeNull();
+
+      button('Try again', availability() ?? root())?.click();
+      await settle();
+
+      expect(availabilityButtons()).toEqual(['Go online']);
+    });
+  });
+});
+
+function pendingDelivery(overrides: Partial<PendingDeliveryResponse> = {}): PendingDeliveryResponse {
+  return {
+    id: 501,
+    orderId: 9001,
+    restaurantId: 12,
+    status: 'PendingAssignment',
+    restaurantName: 'Koshary Abou Tarek',
+    pickupStreet: '16 Maarouf Street',
+    pickupCity: 'Cairo',
+    createdAt: '2026-12-10T12:00:00Z',
+    fulfillmentStatus: 'Preparing',
+    ...overrides,
+  };
+}
