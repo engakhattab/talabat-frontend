@@ -9,7 +9,7 @@ import { DELIVERY_AUTH_OPTIONS } from './core/auth/delivery-auth-options';
 
 /**
  * The Delivery routes and shell through the real router (design seam 1; test catalogue T3 #18, #19, #20).
- * Guards arrive with T4; the shell and its bottom navigation are the subject here.
+ * The signed-in user holds the agent role, so the T4 guards let every screen through; the shell is the subject.
  */
 describe('Delivery routes and shell', () => {
   let router: Router;

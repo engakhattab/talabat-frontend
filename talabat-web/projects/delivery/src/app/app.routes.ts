@@ -1,15 +1,42 @@
-import { Routes } from '@angular/router';
+import { Route, Routes } from '@angular/router';
+import { authGuard } from '@talabat/core-auth';
 
+import { deliveryAccessGuard } from './core/access/delivery-access.guard';
+import { AccessShellComponent } from './layout/access-shell.component';
 import { DeliveryShellComponent } from './layout/delivery-shell.component';
 
+type LoadComponent = NonNullable<Route['loadComponent']>;
+
+/** One screen inside the access shell (no bottom navigation). */
+function accessRoute(path: string, title: string, loadComponent: LoadComponent): Route {
+  return { path, component: AccessShellComponent, children: [{ path: '', title, loadComponent }] };
+}
+
 /**
- * Delivery routes (design D18). The shell is the only eager component; every feature page is lazy-loaded.
- * The access guards (T4), the Busy-aware root redirect (T5) and the sign-in callback (T4) are added later.
+ * Delivery routes (design D18). The two shells are the only eager components; every page is lazy-loaded.
+ *
+ * - The access shell holds the sign-in/sign-out callbacks (never guarded: a guard there would start a second
+ *   sign-in and loop) and `/application`, which needs a signed-in person but not the agent role.
+ * - The Delivery shell holds the agent's screens behind `authGuard`, then `deliveryAccessGuard`, which sends a
+ *   person without the agent role to `/application`. The Busy-aware root redirect is T5.
  */
 export const routes: Routes = [
+  accessRoute('signin-callback', 'Signing in · Talabat Agent', () =>
+    import('./features/auth/signin-callback.page').then((m) => m.SigninCallbackPage),
+  ),
+  accessRoute('signout-callback', 'Signed out · Talabat Agent', () =>
+    import('./features/auth/signout-callback.page').then((m) => m.SignoutCallbackPage),
+  ),
+  {
+    ...accessRoute('application', 'Your application · Talabat Agent', () =>
+      import('./features/auth/application.page').then((m) => m.ApplicationPage),
+    ),
+    canActivate: [authGuard],
+  },
   {
     path: '',
     component: DeliveryShellComponent,
+    canActivate: [authGuard, deliveryAccessGuard],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'queue' },
       {
