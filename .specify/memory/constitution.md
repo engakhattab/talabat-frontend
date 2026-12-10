@@ -17,7 +17,7 @@ Sync Impact Report:
 - Added sections:
   * Decided Standards / Domain Glossary: the backend `CONTEXT.md` is the single glossary for both repositories.
 - Removed: nothing
-- Follow-ups: CLAUDE.md still names v2.0.0, a root GLOSSARY.md and `delivery` as deferred; the Phase 5 orchestrator
+- Follow-ups: CLAUDE.md still names v2.0.0, a root glossary file and `delivery` as deferred; the Phase 5 orchestrator
   updates it. `DESIGN.md` section 8.1 does not exist until Phase 5 ticket T3 writes it.
 
 Previous amendment, v1.1.0 -> v2.0.0 (MAJOR, 2026-12-03):
@@ -89,7 +89,7 @@ Developers and AI agents MUST implement only the single active phase. Starting s
 - **Applications**: `customer` application on port 4200 (responsive web) and `delivery` application on port 4300 (mobile-first layout, no desktop breakpoints).
 - **Styling Framework**: Tailwind CSS v4 with CSS-first `@theme`, alongside Angular CDK for behavioral primitives (`Overlay`, `Dialog`, `A11yModule`, `BidiModule`). **Angular Material MUST NOT be installed**.
 - **Design System**: `talabat-web/DESIGN.md` (direction A, "Cairo evening market"; see `docs/adr/0001-replace-fooddash-with-direction-a.md`) governs every application; app-specific skins live inside it, not in separate files. The Delivery operations skin is `DESIGN.md` section 8.1: the same direction A tokens, hibiscus as the only action colour, 56px minimum touch targets and a 64px primary lifecycle action (see `docs/adr/0002-delivery-app-foundations.md`). Amendment 2.0.0 removes `fooddash-DESIGN.md`; it and `genesis-DESIGN.md` are deleted from the repository and MUST NOT be revived without a formal amendment.
-- **Domain Glossary**: The backend's `CONTEXT.md` (`D:\link-dev\talabat\CONTEXT.md`; [on GitHub](https://github.com/engakhattab/Talabat_API/blob/main/CONTEXT.md)) is the single glossary for both repositories. This repository keeps no `GLOSSARY.md` of its own; new domain terms are added to `CONTEXT.md`.
+- **Domain Glossary**: The backend's `CONTEXT.md` (`D:\link-dev\talabat\CONTEXT.md`; [on GitHub](https://github.com/engakhattab/Talabat_API/blob/main/CONTEXT.md)) is the single glossary for both repositories. This repository keeps no glossary file of its own; new domain terms are added to `CONTEXT.md`.
 - **State Management**: Signals and services. Higher-level state management libraries (NgRx, SignalStore, Akita) MUST NOT be introduced without a formal constitution amendment.
 - **Error Handling Contract**: All API errors conform to RFC 9457 `ProblemDetails` with `errorCode` at the root. A single interceptor maps them to typed application errors; features branch on typed codes.
 - **Customer Profile Gate**: A `GET /api/me/profile` returning 404 is the single authoritative signal that no customer profile exists. Secondary 409 responses from `api/me/*` endpoints are handled defensively by the interceptor.
