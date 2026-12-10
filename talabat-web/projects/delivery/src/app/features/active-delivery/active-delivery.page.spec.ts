@@ -517,6 +517,184 @@ describe('Active delivery screen', () => {
       expect(secondaryLabels()).toEqual(['Report a failure']);
     });
   });
+
+  describe('failure report', () => {
+    const failureDialog = (): HTMLElement | null => dialog('failure-dialog');
+
+    function reasons(): HTMLInputElement[] {
+      return Array.from(failureDialog()?.querySelectorAll<HTMLInputElement>('input[type="radio"]') ?? []);
+    }
+
+    function reason(code: string): HTMLInputElement | undefined {
+      return reasons().find((input) => input.value === code);
+    }
+
+    function noteField(): HTMLTextAreaElement | null {
+      return failureDialog()?.querySelector<HTMLTextAreaElement>('textarea') ?? null;
+    }
+
+    async function choose(code: string): Promise<void> {
+      reason(code)?.click();
+      await settle();
+    }
+
+    async function type(text: string): Promise<void> {
+      const field = noteField();
+      if (field === null) throw new Error('no note field');
+      field.value = text;
+      field.dispatchEvent(new Event('input'));
+      await settle();
+    }
+
+    async function submit(): Promise<void> {
+      button('Report the failure', failureDialog() ?? document)?.click();
+      await settle();
+    }
+
+    async function openReport(status: 'PickedUp' | 'OutForDelivery' = 'OutForDelivery'): Promise<void> {
+      await open(activeReads(activeDelivery({ status, fulfillmentStatus: 'HandedOver' })));
+      button('Report a failure')?.click();
+      await settle();
+    }
+
+    it('offers exactly the four agent reasons in words, none chosen', async () => {
+      await openReport();
+
+      expect(reasons().map((input) => input.value)).toEqual([
+        'CustomerUnreachable',
+        'WrongAddress',
+        'CustomerRefused',
+        'Other',
+      ]);
+      expect(reasons().some((input) => input.checked)).toBe(false);
+      const text = failureDialog()?.textContent ?? '';
+      expect(text).toContain('Customer unreachable');
+      expect(text).toContain('Wrong address');
+      expect(text).toContain('Customer refused');
+      expect(text).not.toContain('CustomerUnreachable');
+    });
+
+    it('asks for a reason before sending anything', async () => {
+      await openReport();
+
+      await submit();
+
+      expect(failureDialog()?.querySelector('[role="alert"]')?.textContent).toMatch(/choose a reason/i);
+      expect(deliveriesApi.failDelivery).not.toHaveBeenCalled();
+    });
+
+    it('requires a note for Other', async () => {
+      await openReport();
+      await choose('Other');
+      await type('   ');
+
+      await submit();
+
+      expect(failureDialog()?.querySelector('[role="alert"]')?.textContent).toMatch(/write a short note/i);
+      expect(deliveriesApi.failDelivery).not.toHaveBeenCalled();
+    });
+
+    it('limits the note to 500 characters', async () => {
+      await openReport();
+      await choose('Other');
+      await type('x'.repeat(501));
+
+      expect(failureDialog()?.textContent).toContain('501/500');
+      await submit();
+      expect(failureDialog()?.querySelector('[role="alert"]')?.textContent).toMatch(/500 characters/i);
+      expect(deliveriesApi.failDelivery).not.toHaveBeenCalled();
+
+      await type('x'.repeat(500));
+      expect(failureDialog()?.textContent).toContain('500/500');
+      await submit();
+      expect(deliveriesApi.failDelivery).toHaveBeenCalledOnce();
+    });
+
+    it('sends the code and the trimmed note once, re-reads the Availability and goes back to the queue', async () => {
+      await openReport('PickedUp');
+      const statusReadsBefore = statusApi.getCurrentDeliveryAgentStatus.mock.calls.length;
+      await choose('Other');
+      await type('  Gate locked, guard refused entry  ');
+
+      button('Report the failure', failureDialog() ?? document)?.click();
+      button('Report the failure', failureDialog() ?? document)?.click();
+      await settle();
+
+      expect(deliveriesApi.failDelivery).toHaveBeenCalledExactlyOnceWith({
+        deliveryId: 501,
+        failDeliveryBody: { reasonCode: 'Other', note: 'Gate locked, guard refused entry' },
+      });
+      expect(statusApi.getCurrentDeliveryAgentStatus.mock.calls.length).toBeGreaterThan(statusReadsBefore);
+      expect(failureDialog()).toBeNull();
+      expect(router.url).toBe('/queue');
+      expect(queueNotice()).toMatch(/failure reported/i);
+    });
+
+    it('sends a null note when a coded reason has no note', async () => {
+      await openReport();
+      await choose('CustomerUnreachable');
+
+      await submit();
+
+      expect(deliveriesApi.failDelivery).toHaveBeenCalledExactlyOnceWith({
+        deliveryId: 501,
+        failDeliveryBody: { reasonCode: 'CustomerUnreachable', note: null },
+      });
+    });
+
+    it.each([
+      DeliveryErrorCode.ReasonNoteRequiredException,
+      DeliveryErrorCode.ReasonNoteTooLongException,
+      DeliveryErrorCode.ReasonCodeNotAllowedException,
+      DeliveryErrorCode.ReasonCodeRequiredException,
+    ])('keeps the dialog and the entered text when the server refuses it with %s', async (code) => {
+      await openReport();
+      deliveriesApi.failDelivery.mockReturnValue(throwError(() => failure(code, 400)));
+      await choose('Other');
+      await type('Building has no number');
+
+      await submit();
+
+      expect(failureDialog()).not.toBeNull();
+      expect(failureDialog()?.querySelector('[role="alert"]')?.textContent).toMatch(/could not accept this report/i);
+      expect(reason('Other')?.checked).toBe(true);
+      expect(noteField()?.value).toBe('Building has no number');
+      expect(router.url).toBe('/active');
+    });
+
+    it('keeps the text after a network failure and does not retry', async () => {
+      await openReport();
+      deliveriesApi.failDelivery.mockReturnValue(throwError(() => failure(DeliveryErrorCode.Unknown, 0, true)));
+      await choose('WrongAddress');
+
+      await submit();
+
+      expect(failureDialog()?.querySelector('[role="alert"]')?.textContent).toMatch(/could not reach the server/i);
+      expect(reason('WrongAddress')?.checked).toBe(true);
+      expect(deliveriesApi.failDelivery).toHaveBeenCalledOnce();
+    });
+
+    it('closes the dialog, explains and re-reads when the delivery changed meanwhile', async () => {
+      await open(
+        activeReads(
+          activeDelivery({ status: 'OutForDelivery', fulfillmentStatus: 'HandedOver' }),
+          noActive(),
+        ),
+      );
+      button('Report a failure')?.click();
+      await settle();
+      deliveriesApi.failDelivery.mockReturnValue(
+        throwError(() => failure(DeliveryErrorCode.DeliveryTerminalStateException, 409)),
+      );
+      await choose('CustomerRefused');
+
+      await submit();
+
+      expect(failureDialog()).toBeNull();
+      expect(notice()).toMatch(/this delivery changed/i);
+      expect(screen()?.textContent).toMatch(/no active delivery/i);
+    });
+  });
 });
 
 function activeDelivery(overrides: Partial<ActiveDeliveryResponse> = {}): ActiveDeliveryResponse {
