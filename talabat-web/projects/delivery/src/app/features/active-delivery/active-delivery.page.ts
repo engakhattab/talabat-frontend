@@ -1,10 +1,10 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { ActiveDeliveryResponse, DeliveriesApiService } from '@talabat/api-delivery';
+import { ActiveDeliveryResponse, DeliveriesApiService, DeliveryIdResponse } from '@talabat/api-delivery';
 import { ButtonComponent, ErrorStateComponent, SpinnerComponent, StatusChipComponent } from '@talabat/shared-ui';
-import { firstValueFrom } from 'rxjs';
+import { Observable, firstValueFrom } from 'rxjs';
 
-import { DeliveryErrorCode, isDeliveryError } from '../../core/errors/delivery-error';
+import { DeliveryError, DeliveryErrorCode, isDeliveryError } from '../../core/errors/delivery-error';
 import { KITCHEN_STATUS_COPY } from '../../ui/kitchen-status-copy';
 import { DELIVERY_STATUS_COPY } from './delivery-status-copy';
 
@@ -24,20 +24,35 @@ interface LifecycleStep {
 /**
  * The active delivery screen (design D7, D15, D16, D17 and the action matrix). Every value on it comes from
  * `GET /api/agent/deliveries/active`; a 404 `DeliveryNotFound` is the "no active delivery" answer, not an error.
+ *
+ * One large primary action per step, derived from `status` and `fulfillmentStatus` only; the backend decides every
+ * transition. Every command is single-flight, is never retried, and is followed by a re-read of the delivery.
+ * Messages after a command go to one polite live region, always in the DOM so screen readers announce it.
  */
 @Component({
   selector: 'tal-active-delivery-page',
   imports: [ButtonComponent, ErrorStateComponent, RouterLink, SpinnerComponent, StatusChipComponent],
   template: `
     <h1 class="tal-ops-page-title">Active delivery</h1>
+    <p class="mb-2 font-semibold text-clay-ink" data-testid="active-notice" role="status" aria-live="polite">
+      {{ notice() }}
+    </p>
     <section data-testid="active-delivery">
       @if (delivery(); as current) {
-        <h2 class="mb-2 text-lg font-semibold">
+        <h2 #stepHeading class="mb-2 text-lg font-semibold" data-testid="step-heading" tabindex="-1">
           <tal-status-chip [label]="statusText()" tone="neutral" />
         </h2>
         @if (step(); as next) {
           <div class="mb-4" data-testid="primary-action">
-            <tal-button class="w-full" size="lg" [disabled]="!next.enabled">{{ next.label }}</tal-button>
+            <tal-button
+              class="w-full"
+              size="lg"
+              [disabled]="!next.enabled || pending() !== null"
+              [busy]="pending() === next.action"
+              (pressed)="advance(next.action)"
+            >
+              {{ next.label }}
+            </tal-button>
             @if (!next.enabled) {
               <p class="mt-2 font-semibold text-clay-ink" data-testid="kitchen-status">
                 Not ready yet: {{ kitchenStatus() }}. "Picked up" turns on when the kitchen marks the order ready.
@@ -74,7 +89,7 @@ interface LifecycleStep {
             <h3 id="problem-heading" class="mb-2 text-sm font-semibold text-muted-ink">
               {{ other === 'release' ? 'Cannot pick this up?' : 'Cannot hand this over?' }}
             </h3>
-            <tal-button class="w-full" variant="secondary">
+            <tal-button class="w-full" variant="secondary" [disabled]="pending() !== null">
               {{ other === 'release' ? 'Release this delivery' : 'Report a failure' }}
             </tal-button>
           </section>
@@ -104,8 +119,14 @@ interface LifecycleStep {
 })
 export class ActiveDeliveryPage {
   private readonly deliveriesApi = inject(DeliveriesApiService);
-  private loading = false;
+  private readonly injector = inject(Injector);
+  private readonly stepHeading = viewChild<ElementRef<HTMLElement>>('stepHeading');
+  /** The read in flight, if any: a second read waits for it instead of starting another. */
+  private inflight: Promise<void> | null = null;
 
+  protected readonly notice = signal('');
+  /** The command in flight; while set, no other action can start (single-flight, user story 40). */
+  protected readonly pending = signal<LifecycleAction | SecondaryAction | null>(null);
   protected readonly delivery = signal<ActiveDeliveryResponse | null>(null);
   protected readonly loadState = signal<ActiveLoadState>('loading');
 
@@ -146,12 +167,56 @@ export class ActiveDeliveryPage {
     void this.load();
   }
 
-  /** Reads the active delivery; one read at a time. */
-  protected async load(): Promise<void> {
-    if (this.loading) return;
-    this.loading = true;
+  /** Reads the active delivery; while a read runs, a second call joins it. */
+  protected load(): Promise<void> {
+    this.inflight ??= this.read().finally(() => {
+      this.inflight = null;
+    });
+    return this.inflight;
+  }
+
+  /**
+   * Runs one forward lifecycle command, then re-reads the delivery whatever happened (user story 41). Never retried:
+   * a failure explains itself and shows what the server recorded (stories 42, 43). Focus moves to the step heading,
+   * because the pressed button has been replaced or disabled.
+   */
+  protected async advance(action: LifecycleAction): Promise<void> {
+    const current = this.delivery();
+    if (current === null || this.pending() !== null) return;
+    this.pending.set(action);
+    this.notice.set('');
     try {
-      this.loadState.set(this.delivery() === null ? 'loading' : this.loadState());
+      await firstValueFrom(this.command(action, current.id));
+    } catch (error) {
+      this.notice.set(stepNotice(isDeliveryError(error) ? error : null));
+    }
+    await this.reload();
+    this.pending.set(null);
+    afterNextRender(() => this.stepHeading()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  /** A fresh read after a command: a read that started before the command may be stale, so wait it out first. */
+  private async reload(): Promise<void> {
+    await this.inflight;
+    await this.load();
+  }
+
+  private command(action: LifecycleAction, deliveryId: number): Observable<DeliveryIdResponse> {
+    switch (action) {
+      case 'arrive':
+        return this.deliveriesApi.arrivedAtRestaurant({ deliveryId });
+      case 'pickUp':
+        return this.deliveriesApi.pickUpOrder({ deliveryId });
+      case 'outForDelivery':
+        return this.deliveriesApi.outForDelivery({ deliveryId });
+      case 'deliver':
+        return this.deliveriesApi.deliverOrder({ deliveryId });
+    }
+  }
+
+  private async read(): Promise<void> {
+    if (this.delivery() === null) this.loadState.set('loading');
+    try {
       const current = await firstValueFrom(this.deliveriesApi.getActiveDelivery());
       this.delivery.set(current);
       this.loadState.set('loaded');
@@ -162,8 +227,6 @@ export class ActiveDeliveryPage {
       } else {
         this.loadState.set('failed');
       }
-    } finally {
-      this.loading = false;
     }
   }
 }
@@ -184,6 +247,24 @@ function lifecycleStep(delivery: ActiveDeliveryResponse): LifecycleStep | null {
       return { action: 'deliver', label: 'Delivered', enabled: true };
     default:
       return null;
+  }
+}
+
+/** The message after a refused or failed step (D16, D22): the typed code only, never the status or message text. */
+function stepNotice(error: DeliveryError | null): string {
+  if (error?.isNetworkError) {
+    return 'We could not reach the server. Check the step below before you try again.';
+  }
+  switch (error?.code) {
+    case DeliveryErrorCode.FulfillmentNotReady:
+      return 'The kitchen has not marked the order ready yet. Wait for it, then tap "Picked up".';
+    case DeliveryErrorCode.InvalidDeliveryStatusTransitionException:
+    case DeliveryErrorCode.DeliveryTerminalStateException:
+    case DeliveryErrorCode.DeliveryNotAssignedException:
+    case DeliveryErrorCode.ConcurrencyConflict:
+      return 'This delivery changed before your step was recorded. This is its current state.';
+    default:
+      return 'We could not record this step. This is the delivery as the server has it.';
   }
 }
 
