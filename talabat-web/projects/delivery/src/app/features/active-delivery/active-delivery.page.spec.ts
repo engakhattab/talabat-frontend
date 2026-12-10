@@ -447,6 +447,76 @@ describe('Active delivery screen', () => {
       expect(deliveriesApi.getActiveDelivery).toHaveBeenCalledTimes(2);
     });
   });
+
+  /** Dialogs render in the CDK overlay container, outside the harness root. */
+  function dialog(testId: string): HTMLElement | null {
+    return document.querySelector<HTMLElement>(`[data-testid="${testId}"]`);
+  }
+
+  describe('release', () => {
+    async function openRelease(): Promise<void> {
+      button('Release this delivery')?.click();
+      await settle();
+    }
+
+    it('asks for confirmation with Keep the delivery focused; keeping it makes no call', async () => {
+      await open(activeReads(activeDelivery({ status: 'Assigned' })));
+
+      await openRelease();
+
+      const confirm = dialog('release-dialog');
+      expect(confirm).not.toBeNull();
+      expect(confirm?.textContent).toMatch(/release this delivery\?/i);
+      const keep = button('Keep the delivery', confirm ?? document);
+      expect(document.activeElement).toBe(keep);
+
+      keep?.click();
+      await settle();
+
+      expect(dialog('release-dialog')).toBeNull();
+      expect(deliveriesApi.releaseDelivery).not.toHaveBeenCalled();
+      expect(router.url).toBe('/active');
+    });
+
+    it('releases once on confirm, re-reads the Availability and goes back to the queue', async () => {
+      await open(activeReads(activeDelivery({ status: 'ArrivedAtRestaurant' })));
+      const statusReadsBefore = statusApi.getCurrentDeliveryAgentStatus.mock.calls.length;
+
+      await openRelease();
+      const confirm = button('Release', dialog('release-dialog') ?? document);
+      confirm?.click();
+      confirm?.click();
+      await settle();
+
+      expect(deliveriesApi.releaseDelivery).toHaveBeenCalledExactlyOnceWith({ deliveryId: 501 });
+      expect(statusApi.getCurrentDeliveryAgentStatus.mock.calls.length).toBeGreaterThan(statusReadsBefore);
+      expect(dialog('release-dialog')).toBeNull();
+      expect(router.url).toBe('/queue');
+      expect(queueNotice()).toMatch(/released/i);
+    });
+
+    it('explains a refused release, closes the dialog and shows the re-read delivery', async () => {
+      await open(
+        activeReads(
+          activeDelivery({ status: 'ArrivedAtRestaurant' }),
+          activeDelivery({ status: 'PickedUp', fulfillmentStatus: 'HandedOver' }),
+        ),
+      );
+      deliveriesApi.releaseDelivery.mockReturnValue(
+        throwError(() => failure(DeliveryErrorCode.InvalidDeliveryStatusTransitionException, 409)),
+      );
+
+      await openRelease();
+      button('Release', dialog('release-dialog') ?? document)?.click();
+      await settle();
+
+      expect(dialog('release-dialog')).toBeNull();
+      expect(router.url).toBe('/active');
+      expect(notice()).toMatch(/this delivery changed/i);
+      expect(deliveriesApi.getActiveDelivery).toHaveBeenCalledTimes(2);
+      expect(secondaryLabels()).toEqual(['Report a failure']);
+    });
+  });
 });
 
 function activeDelivery(overrides: Partial<ActiveDeliveryResponse> = {}): ActiveDeliveryResponse {
