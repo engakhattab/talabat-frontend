@@ -36,7 +36,10 @@ describe('Delivery Agent Application page', () => {
     return { status, code, title: 'Refused', isNetworkError };
   }
 
-  async function open(response: () => Observable<DeliveryApplicantApplicationResponse>): Promise<void> {
+  async function open(
+    response: () => Observable<DeliveryApplicantApplicationResponse>,
+    { settles = true } = {},
+  ): Promise<void> {
     auth = {
       initialized: signal(true),
       user: signal<AuthUser | null>(applicant),
@@ -59,7 +62,8 @@ describe('Delivery Agent Application page', () => {
     router = TestBed.inject(Router);
     harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/application');
-    await harness.fixture.whenStable();
+    if (settles) await harness.fixture.whenStable();
+    else harness.fixture.detectChanges();
   }
 
   function root(): HTMLElement {
@@ -81,7 +85,7 @@ describe('Delivery Agent Application page', () => {
   }
 
   it('shows a loading state while the application is read', async () => {
-    await open(() => NEVER);
+    await open(() => NEVER, { settles: false });
 
     expect(router.url).toBe('/application');
     expect(root().querySelector('main [role="status"]')?.textContent).toContain('Checking your application');
