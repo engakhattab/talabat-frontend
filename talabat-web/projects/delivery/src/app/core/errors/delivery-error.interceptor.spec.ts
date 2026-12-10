@@ -63,6 +63,22 @@ describe('deliveryErrorInterceptor', () => {
     expect(isDeliveryError(error)).toBe(true);
   });
 
+  // The failure report's validation refusals (backend 400, category Validation; design D8, D22): the screen keeps the
+  // agent's text and explains, so these must not degrade to Unknown.
+  it.each([
+    'ReasonCodeNotAllowedException',
+    'ReasonCodeRequiredException',
+    'ReasonNoteRequiredException',
+    'ReasonNoteTooLongException',
+  ])('keeps the failure-report validation code %s as a typed Delivery code', async (errorCode) => {
+    const error = await failWith({ title: 'Invalid', detail: 'The note is required.', errorCode }, 400);
+
+    expect(error.code).toBe(errorCode);
+    expect(error.status).toBe(400);
+    expect(error.detail).toBe('The note is required.');
+    expect(isDeliveryError(error)).toBe(true);
+  });
+
   it('degrades an unrecognised backend code to Unknown with fixed public copy and no raw fields', async () => {
     const error = await failWith(
       { title: 'Raw backend title', detail: 'Raw detail', errorCode: 'FutureErrorCode', traceId: 'secret-trace' },
