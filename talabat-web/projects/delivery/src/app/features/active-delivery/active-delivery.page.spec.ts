@@ -695,6 +695,111 @@ describe('Active delivery screen', () => {
       expect(screen()?.textContent).toMatch(/no active delivery/i);
     });
   });
+
+  describe('polling', () => {
+    let visibility: DocumentVisibilityState = 'visible';
+
+    function setVisibility(state: DocumentVisibilityState): void {
+      visibility = state;
+      document.dispatchEvent(new Event('visibilitychange'));
+    }
+
+    async function advance(ms: number): Promise<void> {
+      await vi.advanceTimersByTimeAsync(ms);
+      await settle();
+    }
+
+    beforeEach(() => {
+      visibility = 'visible';
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility });
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    });
+
+    afterEach(() => {
+      Reflect.deleteProperty(document, 'visibilityState');
+    });
+
+    it('re-reads every activeDeliveryPollMs and turns "Picked up" on when the kitchen is ready', async () => {
+      await open(
+        activeReads(
+          activeDelivery({ status: 'ArrivedAtRestaurant', fulfillmentStatus: 'Preparing' }),
+          activeDelivery({ status: 'ArrivedAtRestaurant', fulfillmentStatus: 'ReadyForPickup' }),
+        ),
+      );
+      expect(primaryButton()?.disabled).toBe(true);
+
+      await advance(9_999);
+      expect(deliveriesApi.getActiveDelivery).toHaveBeenCalledTimes(1);
+      await advance(1);
+      expect(deliveriesApi.getActiveDelivery).toHaveBeenCalledTimes(2);
+      expect(primaryButton()?.disabled).toBe(false);
+      expect(kitchenLine()).toBe('');
+
+      await advance(10_000);
+      expect(deliveriesApi.getActiveDelivery).toHaveBeenCalledTimes(3);
+    });
+
+    it('pauses while the tab is hidden and re-reads at once when it is visible again', async () => {
+      await open(activeReads(activeDelivery()));
+
+      setVisibility('hidden');
+      await advance(60_000);
+      expect(deliveriesApi.getActiveDelivery).toHaveBeenCalledTimes(1);
+
+      setVisibility('visible');
+      await advance(0);
+      expect(deliveriesApi.getActiveDelivery).toHaveBeenCalledTimes(2);
+    });
+
+    it('stops when the agent leaves the screen', async () => {
+      await open(activeReads(activeDelivery()));
+
+      await router.navigateByUrl('/history');
+      await advance(0);
+      await advance(120_000);
+      setVisibility('hidden');
+      setVisibility('visible');
+      await advance(120_000);
+
+      expect(deliveriesApi.getActiveDelivery).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['a terminal status', activeDelivery({ status: 'Delivered', fulfillmentStatus: 'HandedOver' })],
+      ['no active delivery', failure(DeliveryErrorCode.DeliveryNotFound, 404)],
+    ] as const)('stops on %s', async (_case, answer) => {
+      await open(activeReads(activeDelivery({ status: 'OutForDelivery', fulfillmentStatus: 'HandedOver' }), answer));
+
+      await advance(10_000);
+      expect(deliveriesApi.getActiveDelivery).toHaveBeenCalledTimes(2);
+      await advance(120_000);
+      setVisibility('hidden');
+      setVisibility('visible');
+      await advance(0);
+      expect(deliveriesApi.getActiveDelivery).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps the shown delivery when a poll fails, says so, and backs off', async () => {
+      await open(
+        activeReads(
+          activeDelivery({ status: 'Assigned' }),
+          failure(DeliveryErrorCode.Unknown, 0, true),
+          activeDelivery({ status: 'Assigned' }),
+        ),
+      );
+
+      await advance(10_000);
+      expect(deliveriesApi.getActiveDelivery).toHaveBeenCalledTimes(2);
+      expect(primaryButton()?.textContent?.trim()).toBe('Arrived at restaurant');
+      expect(screen()?.textContent).toMatch(/couldn't refresh/i);
+
+      await advance(10_000);
+      expect(deliveriesApi.getActiveDelivery).toHaveBeenCalledTimes(2);
+      await advance(10_000);
+      expect(deliveriesApi.getActiveDelivery).toHaveBeenCalledTimes(3);
+      expect(screen()?.textContent).not.toMatch(/couldn't refresh/i);
+    });
+  });
 });
 
 function activeDelivery(overrides: Partial<ActiveDeliveryResponse> = {}): ActiveDeliveryResponse {
