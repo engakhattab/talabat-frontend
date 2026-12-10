@@ -273,6 +273,96 @@ describe('Queue screen', () => {
     });
   });
 
+  describe('claim', () => {
+    function claimButtons(): HTMLButtonElement[] {
+      return Array.from(root().querySelectorAll<HTMLButtonElement>('[data-testid="queue"] li button')).filter(
+        (element) => /claim/i.test(element.textContent ?? ''),
+      );
+    }
+
+    it.each<DeliveryAgentStatus>(['Offline', 'Busy'])(
+      'is disabled with "Go online to claim" when the agent is %s',
+      async (status) => {
+        await open(statusReads(status), () => of([pendingDelivery()]));
+
+        const [claim] = claimButtons();
+        expect(claim?.textContent?.trim()).toBe('Go online to claim');
+        expect(claim?.disabled).toBe(true);
+
+        claim?.click();
+        await settle();
+        expect(deliveriesApi.assignDelivery).not.toHaveBeenCalled();
+      },
+    );
+
+    it('is enabled for an available agent', async () => {
+      await open(statusReads('Available'), () => of([pendingDelivery()]));
+
+      const [claim] = claimButtons();
+      expect(claim?.textContent?.trim()).toBe('Claim');
+      expect(claim?.disabled).toBe(false);
+    });
+
+    it('claims once on a double tap, then opens the active delivery and re-reads the Availability', async () => {
+      await open(statusReads('Available', 'Busy'), () => of([pendingDelivery({ id: 501 })]));
+
+      const [claim] = claimButtons();
+      claim?.click();
+      claim?.click();
+      await settle();
+
+      expect(deliveriesApi.assignDelivery).toHaveBeenCalledExactlyOnceWith({ deliveryId: 501 });
+      expect(router.url).toBe('/active');
+      expect(statusApi.getCurrentDeliveryAgentStatus).toHaveBeenCalledTimes(2);
+    });
+
+    it('says another agent took it and re-reads the queue when the claim race is lost', async () => {
+      await open(statusReads('Available'), () => of([pendingDelivery()]));
+      deliveriesApi.assignDelivery.mockReturnValue(
+        throwError(() => failure(DeliveryErrorCode.DeliveryAlreadyAssignedException, 409)),
+      );
+
+      claimButtons()[0]?.click();
+      await settle();
+
+      expect(notice()).toMatch(/another agent took/i);
+      expect(deliveriesApi.getPendingDeliveries).toHaveBeenCalledTimes(2);
+      expect(router.url).toBe('/queue');
+    });
+
+    it('explains a claim refused because the agent is not available and re-reads the Availability', async () => {
+      await open(statusReads('Available', 'Offline'), () => of([pendingDelivery()]));
+      deliveriesApi.assignDelivery.mockReturnValue(
+        throwError(() => failure(DeliveryErrorCode.AgentNotAvailableException, 409)),
+      );
+
+      claimButtons()[0]?.click();
+      await settle();
+
+      expect(notice()).toMatch(/not available to claim/i);
+      expect(statusApi.getCurrentDeliveryAgentStatus).toHaveBeenCalledTimes(2);
+      expect(claimButtons()[0]?.textContent?.trim()).toBe('Go online to claim');
+      expect(router.url).toBe('/queue');
+    });
+
+    it.each([
+      ['an unknown code', failure(DeliveryErrorCode.Unknown, 500)],
+      ['a network failure', failure(DeliveryErrorCode.Unknown, 0, true)],
+      ['a code with no claim meaning', failure(DeliveryErrorCode.FulfillmentNotReady, 409)],
+    ])('shows the generic message and re-reads the queue and Availability after %s', async (_case, error) => {
+      await open(statusReads('Available'), () => of([pendingDelivery()]));
+      deliveriesApi.assignDelivery.mockReturnValue(throwError(() => error));
+
+      claimButtons()[0]?.click();
+      await settle();
+
+      expect(notice()).toMatch(/could not claim this delivery/i);
+      expect(deliveriesApi.getPendingDeliveries).toHaveBeenCalledTimes(2);
+      expect(statusApi.getCurrentDeliveryAgentStatus).toHaveBeenCalledTimes(2);
+      expect(router.url).toBe('/queue');
+    });
+  });
+
   describe('queue polling', () => {
     let visibility: DocumentVisibilityState = 'visible';
 
