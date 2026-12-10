@@ -2,7 +2,6 @@ import { Component, computed, DestroyRef, inject, input, OnInit, signal } from '
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { CatalogApiService, MenuResponse } from '@talabat/api-customer';
-import { AppError, AppErrorCode } from '@talabat/core-http';
 import { EmptyStateComponent, ErrorStateComponent, SpinnerComponent } from '@talabat/shared-ui';
 import { AuthStore } from '@talabat/core-auth';
 import { Subject, switchMap, of, catchError, map } from 'rxjs';
@@ -11,6 +10,7 @@ import { MenuHeaderComponent } from '../components/menu-header.component';
 import { MenuProductCardComponent, CartEntryRequest } from '../components/menu-product-card.component';
 import { CartEntryCoordinator } from '../../../core/cart-entry/cart-entry-coordinator.service';
 import { CartStore } from '../../cart/cart.store';
+import { AppError, AppErrorCode } from '../../../core/errors/app-error';
 
 type MenuViewState =
   | 'invalid-parameter'

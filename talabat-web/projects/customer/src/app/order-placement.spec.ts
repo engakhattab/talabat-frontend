@@ -12,6 +12,7 @@ import {
 } from '@talabat/api-customer';
 import { APP_CONFIG, AppConfig } from '@talabat/core-config';
 
+import { CUSTOMER_POLL_INTERVALS, CustomerPollIntervals } from './core/config/customer-poll-intervals';
 import { ProfileStore } from './core/profile/profile.store';
 import { CartStore } from './features/cart/cart.store';
 import { CheckoutStore } from './features/checkout/checkout.store';
@@ -19,13 +20,12 @@ import { OrderDetailsPage } from './features/orders/pages/order-details.page';
 
 /** Spans checkout and order details, so it lives at the app level (features never import each other). */
 describe('order placement (T8)', () => {
+  const pollIntervals: CustomerPollIntervals = { orderStatusPollMs: 10000, orderListPollMs: 20000 };
   const config: AppConfig = {
     identityAuthority: 'https://identity.example.test',
-    customerApiBaseUrl: 'https://api.example.test',
+    apiBaseUrl: 'https://api.example.test',
     clientId: 'customer-spa',
     scopes: 'openid profile',
-    orderStatusPollMs: 10000,
-    orderListPollMs: 20000,
   };
 
   const money = (amount: number) => ({ amount, currency: 'EGP' });
@@ -59,6 +59,7 @@ describe('order placement (T8)', () => {
           withComponentInputBinding(),
         ),
         { provide: APP_CONFIG, useValue: config },
+        { provide: CUSTOMER_POLL_INTERVALS, useValue: pollIntervals },
         { provide: OrdersApiService, useValue: ordersApi },
         { provide: CheckoutApiService, useValue: checkoutApi },
         {

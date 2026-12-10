@@ -4,18 +4,19 @@ import { TestBed } from '@angular/core/testing';
 import { AppConfig } from '@talabat/core-config';
 import { firstValueFrom } from 'rxjs';
 
-import { authInterceptor, isProtectedCustomerRequest } from './auth.interceptor';
+import { AUTH_APP_OPTIONS, AuthAppOptions } from './auth-app-options';
+import { authInterceptor, isProtectedApiRequest } from './auth.interceptor';
 import { AuthStore } from './auth.store';
 import { AUTH_RUNTIME_CONFIG } from './oidc-config';
 
-describe('isProtectedCustomerRequest', () => {
+describe('isProtectedApiRequest with the Customer prefix', () => {
   const base = 'https://localhost:7056';
 
   it.each([
     'https://localhost:7056/api/me/profile',
     'https://localhost:7056/api/me/profile?include=addresses',
   ])('accepts protected Customer API URL %s', (url) => {
-    expect(isProtectedCustomerRequest(url, base)).toBe(true);
+    expect(isProtectedApiRequest(url, base, '/api/me')).toBe(true);
   });
 
   it.each([
@@ -28,7 +29,42 @@ describe('isProtectedCustomerRequest', () => {
     'https://localhost:7056/api/meevil/profile',
     'https://localhost:7056/api/catalog/restaurants',
   ])('rejects untrusted or non-protected URL %s', (url) => {
-    expect(isProtectedCustomerRequest(url, base)).toBe(false);
+    expect(isProtectedApiRequest(url, base, '/api/me')).toBe(false);
+  });
+});
+
+describe('isProtectedApiRequest with the Delivery prefix', () => {
+  const base = 'https://localhost:7180';
+
+  it.each([
+    'https://localhost:7180/api/agent',
+    'https://localhost:7180/api/agent/status',
+    'https://localhost:7180/api/agent/deliveries/pending?page=1',
+  ])('accepts a path under the configured prefix: %s', (url) => {
+    expect(isProtectedApiRequest(url, base, '/api/agent')).toBe(true);
+  });
+
+  it.each([
+    ['a lookalike path', 'https://localhost:7180/api/agentx'],
+    ['a lookalike path segment', 'https://localhost:7180/api/agentx/status'],
+    ['another origin', 'https://example.com/api/agent/status'],
+    ['another port on the same host', 'https://localhost:7056/api/agent/status'],
+    ['a lookalike host', 'https://localhost:7180.evil.example/api/agent/status'],
+    ['the Identity origin', 'https://localhost:7237/api/agent/status'],
+    ['the app assets', 'http://localhost:4300/assets/config.json'],
+    ['a relative asset path', '/assets/config.json'],
+    ['the Customer prefix', 'https://localhost:7180/api/me/profile'],
+  ])('rejects %s', (_label, url) => {
+    expect(isProtectedApiRequest(url, base, '/api/agent')).toBe(false);
+  });
+
+  it('keeps a configured base path in front of the prefix', () => {
+    expect(isProtectedApiRequest('https://host.example/gateway/api/agent/status', 'https://host.example/gateway/', '/api/agent')).toBe(true);
+    expect(isProtectedApiRequest('https://host.example/api/agent/status', 'https://host.example/gateway', '/api/agent')).toBe(false);
+  });
+
+  it.each(['', '/', 'api/agent', '/api/agent/', '//api/agent'])('fails closed for the malformed prefix %j', (prefix) => {
+    expect(isProtectedApiRequest('https://localhost:7180/api/agent/status', base, prefix)).toBe(false);
   });
 });
 
@@ -42,12 +78,11 @@ describe('authInterceptor', () => {
   };
   const config: AppConfig = {
     identityAuthority: 'https://localhost:7237',
-    customerApiBaseUrl: 'https://localhost:7056',
+    apiBaseUrl: 'https://localhost:7056',
     clientId: 'customer-spa',
     scopes: 'openid customer.api',
-    orderStatusPollMs: 10000,
-    orderListPollMs: 20000,
   };
+  const customerOptions: AuthAppOptions = { protectedPathPrefix: '/api/me', fallbackUrl: '/restaurants' };
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -57,6 +92,7 @@ describe('authInterceptor', () => {
         provideHttpClient(withInterceptors([authInterceptor])),
         provideHttpClientTesting(),
         { provide: AUTH_RUNTIME_CONFIG, useValue: config },
+        { provide: AUTH_APP_OPTIONS, useValue: customerOptions },
         { provide: AuthStore, useValue: auth },
       ],
     });
@@ -136,6 +172,70 @@ describe('authInterceptor', () => {
       .flush(null, { status: 403, statusText: 'Forbidden' });
     await expect(response).rejects.toBeDefined();
     expect(auth.handleForbidden).toHaveBeenCalledOnce();
+    expect(auth.handleUnauthorized).not.toHaveBeenCalled();
+  });
+});
+
+describe('authInterceptor for an app with another protected prefix', () => {
+  let http: HttpClient;
+  let httpTesting: HttpTestingController;
+  const auth = {
+    getAccessToken: vi.fn<() => string | null>().mockReturnValue('agent-access-token'),
+    handleUnauthorized: vi.fn(),
+    handleForbidden: vi.fn(),
+  };
+  const config: AppConfig = {
+    identityAuthority: 'https://localhost:7237',
+    apiBaseUrl: 'https://localhost:7180',
+    clientId: 'agent-spa',
+    scopes: 'openid delivery.api',
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([authInterceptor])),
+        provideHttpClientTesting(),
+        { provide: AUTH_RUNTIME_CONFIG, useValue: config },
+        { provide: AUTH_APP_OPTIONS, useValue: { protectedPathPrefix: '/api/agent', fallbackUrl: '/' } },
+        { provide: AuthStore, useValue: auth },
+      ],
+    });
+    http = TestBed.inject(HttpClient);
+    httpTesting = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => httpTesting.verify());
+
+  it('attaches the token for the configured origin and a path under the prefix', async () => {
+    const url = 'https://localhost:7180/api/agent/deliveries/pending';
+    const response = firstValueFrom(http.get(url));
+    const request = httpTesting.expectOne(url);
+    expect(request.request.headers.get('Authorization')).toBe('Bearer agent-access-token');
+    request.flush({});
+    await response;
+  });
+
+  it.each([
+    'https://localhost:7180/api/agentx',
+    'https://localhost:7180/api/me/profile',
+    'https://localhost:7237/connect/token',
+    'https://localhost:7180.evil.example/api/agent/status',
+    '/assets/config.json',
+  ])('never attaches the token to %s', async (url) => {
+    const response = firstValueFrom(http.get(url));
+    const request = httpTesting.expectOne(url);
+    expect(request.request.headers.has('Authorization')).toBe(false);
+    request.flush({});
+    await response;
+  });
+
+  it('leaves a 401 outside the prefix to the caller', async () => {
+    const url = 'https://localhost:7180/api/agentx';
+    const response = firstValueFrom(http.get(url));
+    httpTesting.expectOne(url).flush(null, { status: 401, statusText: 'Unauthorized' });
+    await expect(response).rejects.toBeDefined();
     expect(auth.handleUnauthorized).not.toHaveBeenCalled();
   });
 });

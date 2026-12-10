@@ -3,13 +3,13 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Subject } from 'rxjs';
 import { ProfileResponse } from '@talabat/api-customer';
-import { AppError, AppErrorCode } from '@talabat/core-http';
 import { DialogService } from '@talabat/shared-ui';
 import { ProfileStore } from '../../../core/profile/profile.store';
 
 import { AddressFormModalComponent } from '../../../ui/address-form-modal.component';
 import { RemoveAddressDialogComponent } from '../components/remove-address-dialog.component';
 import { ProfilePage } from './profile.page';
+import { AppError, AppErrorCode } from '../../../core/errors/app-error';
 
 describe('ProfilePage', () => {
   let fixture: ComponentFixture<ProfilePage>;

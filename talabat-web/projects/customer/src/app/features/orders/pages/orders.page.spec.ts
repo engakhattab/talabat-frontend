@@ -4,9 +4,10 @@ import { of, Subject, throwError } from 'rxjs';
 
 import { CustomerOrderStatus, OrdersApiService, OrderListResponse, OrderSummaryDto } from '@talabat/api-customer';
 import { APP_CONFIG, AppConfig } from '@talabat/core-config';
-import { AppError, AppErrorCode } from '@talabat/core-http';
 
+import { CUSTOMER_POLL_INTERVALS, CustomerPollIntervals } from '../../../core/config/customer-poll-intervals';
 import { OrdersPage } from './orders.page';
+import { AppError, AppErrorCode } from '../../../core/errors/app-error';
 
 describe('OrdersPage', () => {
   let fixture: ComponentFixture<OrdersPage>;
@@ -15,13 +16,12 @@ describe('OrdersPage', () => {
     getOrders: vi.fn(),
   };
 
+  const pollIntervals: CustomerPollIntervals = { orderStatusPollMs: 10000, orderListPollMs: 20000 };
   const config: AppConfig = {
     identityAuthority: 'https://identity.example.test',
-    customerApiBaseUrl: 'https://api.example.test',
+    apiBaseUrl: 'https://api.example.test',
     clientId: 'customer-spa',
     scopes: 'openid profile',
-    orderStatusPollMs: 10000,
-    orderListPollMs: 20000,
   };
 
   const money = (amount: number) => ({ amount, currency: 'EGP' });
@@ -80,6 +80,7 @@ describe('OrdersPage', () => {
         provideRouter([]),
         { provide: OrdersApiService, useValue: api },
         { provide: APP_CONFIG, useValue: config },
+        { provide: CUSTOMER_POLL_INTERVALS, useValue: pollIntervals },
       ],
     }).compileComponents();
 

@@ -3,12 +3,12 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { CatalogApiService, MenuResponse } from '@talabat/api-customer';
-import { AppError, AppErrorCode } from '@talabat/core-http';
 import { AuthStore } from '@talabat/core-auth';
 
 import { RestaurantMenuPage } from './restaurant-menu.page';
 import { CartStore } from '../../cart/cart.store';
 import { CartEntryCoordinator } from '../../../core/cart-entry/cart-entry-coordinator.service';
+import { AppError, AppErrorCode } from '../../../core/errors/app-error';
 
 describe('RestaurantMenuPage', () => {
   let component: RestaurantMenuPage;

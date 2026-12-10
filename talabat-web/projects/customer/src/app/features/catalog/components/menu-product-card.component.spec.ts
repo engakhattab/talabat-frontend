@@ -98,7 +98,11 @@ describe('MenuProductCardComponent', () => {
     expect(action.classList.contains('tal-button--size-lg')).toBe(true);
 
     // The size comes from tokens: lg (3.125rem = 50px) is above the 42px customer touch target.
-    const css = readFileSync(join(process.cwd(), 'projects/customer/src/styles.css'), 'utf8').replace(/\s+/g, ' ');
+    // The Customer ships its own stylesheet plus the shared-ui primitives sheet it imports (design D5).
+    const css = ['projects/customer/src/styles.css', 'projects/shared-ui/src/styles/primitives.css']
+      .map((path) => readFileSync(join(process.cwd(), path), 'utf8'))
+      .join('\n')
+      .replace(/\s+/g, ' ');
     const ruleBody = (selector: string): string => {
       const start = css.indexOf(`${selector} {`);
       expect(start, `no "${selector}" rule in styles.css`).toBeGreaterThanOrEqual(0);

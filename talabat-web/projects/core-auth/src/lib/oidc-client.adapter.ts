@@ -6,10 +6,12 @@ import { safeReturnUrl } from './return-url';
 
 export class OidcClientAdapter implements OidcAdapter {
   private readonly manager: UserManager;
+  private readonly fallbackUrl: string;
   private handlers: OidcLifecycleHandlers | undefined;
 
-  constructor(manager: UserManager) {
+  constructor(manager: UserManager, fallbackUrl: string) {
     this.manager = manager;
+    this.fallbackUrl = fallbackUrl;
     manager.events.addUserLoaded((user) => this.handlers?.onSessionLoaded(this.toSession(user)));
     manager.events.addAccessTokenExpired(() => this.handlers?.onSessionExpired());
     manager.events.addSilentRenewError(() => this.handlers?.onRefreshFailed());
@@ -24,7 +26,7 @@ export class OidcClientAdapter implements OidcAdapter {
   }
 
   startSignIn(returnUrl: string): Promise<void> {
-    return this.manager.signinRedirect({ state: { returnUrl: safeReturnUrl(returnUrl) } });
+    return this.manager.signinRedirect({ state: { returnUrl: safeReturnUrl(returnUrl, this.fallbackUrl) } });
   }
 
   async completeSignInCallback(callbackUrl: string): Promise<OidcSession> {
@@ -66,7 +68,7 @@ export class OidcClientAdapter implements OidcAdapter {
       accessToken: user.access_token,
       expired: user.expired === true,
       user: this.toAuthUser(user),
-      returnUrl: safeReturnUrl(this.readReturnUrl(user.state)),
+      returnUrl: safeReturnUrl(this.readReturnUrl(user.state), this.fallbackUrl),
     };
   }
 

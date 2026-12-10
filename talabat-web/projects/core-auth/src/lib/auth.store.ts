@@ -2,11 +2,13 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 
 import { AuthError, AuthUser, OidcSession } from './auth.models';
 import { OIDC_ADAPTER, OidcAdapter } from './oidc-adapter';
+import { AUTH_APP_OPTIONS } from './auth-app-options';
 import { safeReturnUrl } from './return-url';
 
 @Injectable({ providedIn: 'root' })
 export class AuthStore {
   private readonly oidc = inject(OIDC_ADAPTER);
+  private readonly fallbackUrl = inject(AUTH_APP_OPTIONS).fallbackUrl;
   private readonly initializedState = signal(false);
   private readonly busyState = signal(false);
   private readonly userState = signal<AuthUser | null>(null);
@@ -43,7 +45,7 @@ export class AuthStore {
 
   signIn(returnUrl: string): Promise<void> {
     if (this.signInOperation) return this.signInOperation;
-    this.signInOperation = this.runSignIn(safeReturnUrl(returnUrl));
+    this.signInOperation = this.runSignIn(safeReturnUrl(returnUrl, this.fallbackUrl));
     return this.signInOperation;
   }
 
@@ -136,7 +138,7 @@ export class AuthStore {
       const session = await this.oidc.completeSignInCallback(callbackUrl);
       if (session.expired) throw new Error('Expired callback session');
       this.applySession(session);
-      return safeReturnUrl(session.returnUrl);
+      return safeReturnUrl(session.returnUrl, this.fallbackUrl);
     } catch {
       await this.oidc.clearSession();
       this.clearLocalState();

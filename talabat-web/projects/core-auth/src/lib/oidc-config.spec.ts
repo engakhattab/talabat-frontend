@@ -4,7 +4,7 @@ describe('createOidcRuntimeConfig', () => {
   it('maps runtime configuration to authorization code flow with PKCE', () => {
     const appConfig: AuthRuntimeConfig = {
       identityAuthority: 'https://identity.example',
-      customerApiBaseUrl: 'https://customer.example',
+      apiBaseUrl: 'https://customer.example',
       clientId: 'customer-spa',
       scopes: 'openid profile customer.api offline_access',
     };

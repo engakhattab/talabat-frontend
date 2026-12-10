@@ -6,10 +6,10 @@ import {
   CustomerApiService,
   ProfileResponse,
 } from '@talabat/api-customer';
-import { AppError, AppErrorCode } from '@talabat/core-http';
 import { AuthStore } from '@talabat/core-auth';
 
 import { ProfileStore } from './profile.store';
+import { AppError, AppErrorCode } from '../errors/app-error';
 
 describe('ProfileStore', () => {
   let store: ProfileStore;

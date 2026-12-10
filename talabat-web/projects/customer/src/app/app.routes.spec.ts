@@ -3,12 +3,14 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { signal } from '@angular/core';
-import { AuthStore } from '@talabat/core-auth';
+import { AUTH_APP_OPTIONS, AuthStore } from '@talabat/core-auth';
 import { APP_CONFIG } from '@talabat/core-config';
 import { CatalogApiService } from '@talabat/api-customer';
 import { of } from 'rxjs';
 
 import { routes } from './app.routes';
+import { CUSTOMER_AUTH_OPTIONS } from './core/auth/customer-auth-options';
+import { CUSTOMER_POLL_INTERVALS } from './core/config/customer-poll-intervals';
 import { ProfileStore } from './core/profile/profile.store';
 import { HeaderComponent } from './layout/header.component';
 import { CartEntryBarComponent } from './layout/cart-entry-bar.component';
@@ -75,15 +77,15 @@ describe('Routing and Navigation Architecture', () => {
           provide: APP_CONFIG,
           useValue: {
             identityAuthority: 'https://identity.example.test',
-            customerApiBaseUrl: 'https://api.example.test',
+            apiBaseUrl: 'https://api.example.test',
             clientId: 'customer-spa',
             scopes: 'openid profile',
-            orderStatusPollMs: 10000,
-            orderListPollMs: 20000,
           },
         },
+        { provide: CUSTOMER_POLL_INTERVALS, useValue: { orderStatusPollMs: 10000, orderListPollMs: 20000 } },
         { provide: ProfileStore, useValue: mockProfileStore },
         { provide: AuthStore, useValue: mockAuthStore },
+        { provide: AUTH_APP_OPTIONS, useValue: CUSTOMER_AUTH_OPTIONS },
         { provide: CartStore, useValue: mockCartStore },
         // Wide viewport (>= 768px): the header shows its full navigation (design D5).
         { provide: BreakpointObserver, useValue: { observe: () => of({ matches: true, breakpoints: {} }) } },

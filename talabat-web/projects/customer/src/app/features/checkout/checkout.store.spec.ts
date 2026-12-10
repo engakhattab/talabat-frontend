@@ -4,11 +4,11 @@ import { Router } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 
 import { AddressDto, CheckoutApiService, ProfileResponse } from '@talabat/api-customer';
-import { AppError, AppErrorCode } from '@talabat/core-http';
 
 import { ProfileStore } from '../../core/profile/profile.store';
 import { CartStore } from '../cart/cart.store';
 import { CheckoutStore, isCheckoutUnavailableResponse } from './checkout.store';
+import { AppError, AppErrorCode } from '../../core/errors/app-error';
 
 describe('CheckoutStore', () => {
   let store: CheckoutStore;

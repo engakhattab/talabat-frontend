@@ -4,12 +4,12 @@ import {
   RestaurantListResponse,
   RestaurantSummaryDto,
 } from '@talabat/api-customer';
-import { AppError, AppErrorCode } from '@talabat/core-http';
 import { of, Subject, throwError } from 'rxjs';
 
 import { provideRouter } from '@angular/router';
 
 import { RestaurantListPage } from './restaurant-list.page';
+import { AppError, AppErrorCode } from '../../../core/errors/app-error';
 
 describe('RestaurantListPage', () => {
   const api = {

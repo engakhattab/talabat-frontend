@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import {
+  AUTH_APP_OPTIONS,
   AUTH_CONFIG_READY,
   OIDC_ADAPTER,
   OidcAdapter,
@@ -11,6 +12,7 @@ import {
   OidcSession,
   provideAuthSessionRestore,
 } from '@talabat/core-auth';
+import { CUSTOMER_AUTH_OPTIONS } from '../core/auth/customer-auth-options';
 import { CartStore } from '../features/cart/cart.store';
 import { ProfileStore } from '../core/profile/profile.store';
 
@@ -49,6 +51,7 @@ describe('CustomerShellComponent session restore (D12)', () => {
         provideRouter([{ path: 'restaurants', component: BlankPage }]),
         { provide: OIDC_ADAPTER, useValue: adapter },
         { provide: AUTH_CONFIG_READY, useValue: Promise.resolve() },
+        { provide: AUTH_APP_OPTIONS, useValue: CUSTOMER_AUTH_OPTIONS },
         provideAuthSessionRestore(),
         // Wide layout, so the session area is in the header row rather than behind the menu button.
         { provide: BreakpointObserver, useValue: { observe: () => of({ matches: true, breakpoints: {} }) } },

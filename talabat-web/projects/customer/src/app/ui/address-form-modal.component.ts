@@ -3,10 +3,10 @@ import { DialogRef } from '@angular/cdk/dialog';
 import { form, required, validate, FormField, FieldTree } from '@angular/forms/signals';
 
 import { AddressResponse } from '@talabat/api-customer';
-import { AppError } from '@talabat/core-http';
 import { ButtonComponent } from '@talabat/shared-ui';
 
 import { ProfileStore } from '../core/profile/profile.store';
+import { AppError } from '../core/errors/app-error';
 
 interface AddressFormModel {
   street: string;

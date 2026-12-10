@@ -1,8 +1,22 @@
-import { ApplicationInitStatus } from '@angular/core';
+import { ApplicationInitStatus, InjectionToken } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { APP_CONFIG, APP_CONFIG_READY, AppConfig } from './app-config';
-import { AppConfigError, provideAppConfig } from './provide-app-config';
+import { APP_CONFIG, APP_CONFIG_READY, AppConfig, PollIntervals } from './app-config';
+import { AppConfigError, parseAppConfig, provideAppConfig } from './provide-app-config';
+
+/** An app's own polling keys: core-config knows only that they are positive integers. */
+const POLL_KEYS = ['orderStatusPollMs', 'orderListPollMs'] as const;
+type PollKey = (typeof POLL_KEYS)[number];
+const POLL_INTERVALS = new InjectionToken<PollIntervals<PollKey>>('TEST_POLL_INTERVALS');
+const pollOptions = { pollKeys: POLL_KEYS, pollIntervals: POLL_INTERVALS };
+
+const neutralConfig: AppConfig = {
+  identityAuthority: 'https://identity.example.test',
+  apiBaseUrl: 'https://api.example.test',
+  clientId: 'customer-spa',
+  scopes: 'openid profile',
+};
+const polls = { orderStatusPollMs: 10000, orderListPollMs: 20000 };
 
 describe('provideAppConfig', () => {
   afterEach(() => {
@@ -25,18 +39,19 @@ describe('provideAppConfig', () => {
 
   async function expectRejected(body: unknown, ok = true, status = 200) {
     stubConfigResponse(body, ok, status);
-    TestBed.configureTestingModule({ providers: [provideAppConfig()] });
+    TestBed.configureTestingModule({ providers: [provideAppConfig(pollOptions)] });
 
     const ready = TestBed.inject(APP_CONFIG_READY);
     await expect(ready).rejects.toThrow(AppConfigError);
     const initStatus = TestBed.inject(ApplicationInitStatus);
     await expect(initStatus.donePromise).rejects.toThrow(AppConfigError);
     expect(() => TestBed.inject(APP_CONFIG)).toThrow(AppConfigError);
+    expect(() => TestBed.inject(POLL_INTERVALS)).toThrow(AppConfigError);
   }
 
   async function expectRejectedFetch() {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
-    TestBed.configureTestingModule({ providers: [provideAppConfig()] });
+    TestBed.configureTestingModule({ providers: [provideAppConfig(pollOptions)] });
 
     const ready = TestBed.inject(APP_CONFIG_READY);
     await expect(ready).rejects.toThrow(AppConfigError);
@@ -45,19 +60,11 @@ describe('provideAppConfig', () => {
     expect(() => TestBed.inject(APP_CONFIG)).toThrow(AppConfigError);
   }
 
-  it('loads runtime config before making APP_CONFIG available', async () => {
-    const runtimeConfig: AppConfig = {
-      identityAuthority: 'https://identity.example.test',
-      customerApiBaseUrl: 'https://api.example.test',
-      clientId: 'customer-spa',
-      scopes: 'openid profile',
-      orderStatusPollMs: 10000,
-      orderListPollMs: 20000,
-    };
-    const fetchMock = stubConfigResponse(runtimeConfig);
+  it('loads runtime config before making APP_CONFIG and the app poll intervals available', async () => {
+    const fetchMock = stubConfigResponse({ ...neutralConfig, ...polls });
 
     TestBed.configureTestingModule({
-      providers: [provideAppConfig()],
+      providers: [provideAppConfig(pollOptions)],
     });
 
     const initStatus = TestBed.inject(ApplicationInitStatus);
@@ -66,7 +73,17 @@ describe('provideAppConfig', () => {
 
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(fetchMock).toHaveBeenCalledWith('/assets/config.json');
-    expect(TestBed.inject(APP_CONFIG)).toEqual(runtimeConfig);
+    expect(TestBed.inject(APP_CONFIG)).toEqual(neutralConfig);
+    expect(TestBed.inject(POLL_INTERVALS)).toEqual(polls);
+  });
+
+  it('accepts the app-neutral keys alone when the app owns no poll keys', async () => {
+    stubConfigResponse(neutralConfig);
+    TestBed.configureTestingModule({ providers: [provideAppConfig()] });
+
+    await TestBed.inject(APP_CONFIG_READY);
+
+    expect(TestBed.inject(APP_CONFIG)).toEqual(neutralConfig);
   });
 
   it('rejects a rejected fetch before provider use', async () => {
@@ -90,49 +107,51 @@ describe('provideAppConfig', () => {
   });
 
   it.each([
-    ['missing identityAuthority', { customerApiBaseUrl: 'https://api.example.test', clientId: 'customer-spa', scopes: 'openid profile' }],
-    ['missing customerApiBaseUrl', { identityAuthority: 'https://identity.example.test', clientId: 'customer-spa', scopes: 'openid profile' }],
-    ['missing clientId', { identityAuthority: 'https://identity.example.test', customerApiBaseUrl: 'https://api.example.test', scopes: 'openid profile' }],
-    ['missing scopes', { identityAuthority: 'https://identity.example.test', customerApiBaseUrl: 'https://api.example.test', clientId: 'customer-spa' }],
-    ['extra key', { identityAuthority: 'https://identity.example.test', customerApiBaseUrl: 'https://api.example.test', clientId: 'customer-spa', scopes: 'openid profile', clientSecret: 'top-secret' }],
+    ['missing identityAuthority', { apiBaseUrl: 'https://api.example.test', clientId: 'customer-spa', scopes: 'openid profile', ...polls }],
+    ['missing apiBaseUrl', { identityAuthority: 'https://identity.example.test', clientId: 'customer-spa', scopes: 'openid profile', ...polls }],
+    ['missing clientId', { identityAuthority: 'https://identity.example.test', apiBaseUrl: 'https://api.example.test', scopes: 'openid profile', ...polls }],
+    ['missing scopes', { identityAuthority: 'https://identity.example.test', apiBaseUrl: 'https://api.example.test', clientId: 'customer-spa', ...polls }],
+    ['extra key', { ...neutralConfig, ...polls, clientSecret: 'top-secret' }],
   ])('rejects %s', async (_label, body) => {
     await expectRejected(body);
   });
 
   it.each([
-    ['invalid authority URL', { identityAuthority: 'not-a-url', customerApiBaseUrl: 'https://api.example.test', clientId: 'customer-spa', scopes: 'openid profile' }],
-    ['relative authority URL', { identityAuthority: '/authority', customerApiBaseUrl: 'https://api.example.test', clientId: 'customer-spa', scopes: 'openid profile' }],
-    ['non-http authority scheme', { identityAuthority: 'ftp://identity.example.test', customerApiBaseUrl: 'https://api.example.test', clientId: 'customer-spa', scopes: 'openid profile' }],
-    ['invalid API URL', { identityAuthority: 'https://identity.example.test', customerApiBaseUrl: 'not-a-url', clientId: 'customer-spa', scopes: 'openid profile' }],
+    ['the Customer-named API key instead of apiBaseUrl', { identityAuthority: 'https://identity.example.test', customerApiBaseUrl: 'https://api.example.test', clientId: 'customer-spa', scopes: 'openid profile', ...polls }],
+    ['the Customer-named API key beside apiBaseUrl', { ...neutralConfig, customerApiBaseUrl: 'https://api.example.test', ...polls }],
   ])('rejects %s', async (_label, body) => {
     await expectRejected(body);
   });
 
   it.each([
-    ['empty clientId', { identityAuthority: 'https://identity.example.test', customerApiBaseUrl: 'https://api.example.test', clientId: '', scopes: 'openid profile' }],
-    ['empty scopes', { identityAuthority: 'https://identity.example.test', customerApiBaseUrl: 'https://api.example.test', clientId: 'customer-spa', scopes: '' }],
-    ['non-string clientId', { identityAuthority: 'https://identity.example.test', customerApiBaseUrl: 'https://api.example.test', clientId: 42, scopes: 'openid profile' }],
-    ['non-string scopes', { identityAuthority: 'https://identity.example.test', customerApiBaseUrl: 'https://api.example.test', clientId: 'customer-spa', scopes: ['openid'] }],
+    ['invalid authority URL', { ...neutralConfig, identityAuthority: 'not-a-url', ...polls }],
+    ['relative authority URL', { ...neutralConfig, identityAuthority: '/authority', ...polls }],
+    ['non-http authority scheme', { ...neutralConfig, identityAuthority: 'ftp://identity.example.test', ...polls }],
+    ['invalid API URL', { ...neutralConfig, apiBaseUrl: 'not-a-url', ...polls }],
+    ['non-http API scheme', { ...neutralConfig, apiBaseUrl: 'javascript:alert(1)', ...polls }],
+  ])('rejects %s', async (_label, body) => {
+    await expectRejected(body);
+  });
+
+  it.each([
+    ['empty clientId', { ...neutralConfig, clientId: '', ...polls }],
+    ['empty scopes', { ...neutralConfig, scopes: '', ...polls }],
+    ['non-string clientId', { ...neutralConfig, clientId: 42, ...polls }],
+    ['non-string scopes', { ...neutralConfig, scopes: ['openid'], ...polls }],
   ])('rejects %s', async (_label, body) => {
     await expectRejected(body);
   });
 
   it('accepts only allowed public values and rejects token-holding extras', async () => {
-    const allowed = stubConfigResponse({
-      identityAuthority: 'https://identity.example.test',
-      customerApiBaseUrl: 'https://api.example.test',
-      clientId: 'customer-spa',
-      scopes: 'openid profile',
-      orderStatusPollMs: 10000,
-      orderListPollMs: 20000,
-    });
+    const allowed = stubConfigResponse({ ...neutralConfig, ...polls });
 
-    TestBed.configureTestingModule({ providers: [provideAppConfig()] });
+    TestBed.configureTestingModule({ providers: [provideAppConfig(pollOptions)] });
     await TestBed.inject(APP_CONFIG_READY);
 
     expect(allowed).toHaveBeenCalledTimes(1);
     expect(TestBed.inject(APP_CONFIG).clientId).toBe('customer-spa');
   });
+
   it.each([
     ['missing orderStatusPollMs', { orderListPollMs: 20000 }],
     ['missing orderListPollMs', { orderStatusPollMs: 10000 }],
@@ -140,13 +159,28 @@ describe('provideAppConfig', () => {
     ['negative orderListPollMs', { orderStatusPollMs: 10000, orderListPollMs: -1 }],
     ['fractional orderStatusPollMs', { orderStatusPollMs: 10000.5, orderListPollMs: 20000 }],
     ['string orderListPollMs', { orderStatusPollMs: 10000, orderListPollMs: '20000' }],
-  ])('orderStatusPollMs and orderListPollMs are required positive integers in runtime config (%s)', async (_label, polls) => {
-    await expectRejected({
-      identityAuthority: 'https://identity.example.test',
-      customerApiBaseUrl: 'https://api.example.test',
-      clientId: 'customer-spa',
-      scopes: 'openid profile',
-      ...polls,
-    });
+  ])('orderStatusPollMs and orderListPollMs are required positive integers in runtime config (%s)', async (_label, pollValues) => {
+    await expectRejected({ ...neutralConfig, ...pollValues });
+  });
+
+  it('rejects an app poll key that another app does not own', async () => {
+    stubConfigResponse({ ...neutralConfig, ...polls });
+    TestBed.configureTestingModule({ providers: [provideAppConfig()] });
+
+    await expect(TestBed.inject(APP_CONFIG_READY)).rejects.toThrow(AppConfigError);
+    await expect(TestBed.inject(ApplicationInitStatus).donePromise).rejects.toThrow(AppConfigError);
+  });
+});
+
+describe('parseAppConfig', () => {
+  it('returns the neutral config and the app poll intervals separately', () => {
+    const parsed = parseAppConfig({ ...neutralConfig, deliveryQueuePollMs: 15000 }, ['deliveryQueuePollMs']);
+
+    expect(parsed.config).toEqual(neutralConfig);
+    expect(parsed.pollIntervals).toEqual({ deliveryQueuePollMs: 15000 });
+  });
+
+  it('rejects an app poll key that shadows a neutral key', () => {
+    expect(() => parseAppConfig(neutralConfig, ['clientId'])).toThrow(AppConfigError);
   });
 });

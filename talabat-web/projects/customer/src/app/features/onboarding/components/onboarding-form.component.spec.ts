@@ -1,9 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { CreateProfileRequest, CustomerApiService } from '@talabat/api-customer';
-import { AppError, AppErrorCode } from '@talabat/core-http';
 
 import { OnboardingFormComponent } from './onboarding-form.component';
+import { AppError, AppErrorCode } from '../../../core/errors/app-error';
 
 describe('OnboardingFormComponent', () => {
   let component: OnboardingFormComponent;
