@@ -1,11 +1,12 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { DeliveriesApiService, PendingDeliveryResponse } from '@talabat/api-delivery';
-import { EmptyStateComponent, ErrorStateComponent, SpinnerComponent } from '@talabat/shared-ui';
+import { ButtonComponent, EmptyStateComponent, ErrorStateComponent, SpinnerComponent } from '@talabat/shared-ui';
 import { firstValueFrom } from 'rxjs';
 
 import { AvailabilityCommandOutcome, AvailabilityStore } from '../../core/availability/availability.store';
 import { DELIVERY_POLL_INTERVALS } from '../../core/config/delivery-poll-intervals';
-import { DeliveryErrorCode } from '../../core/errors/delivery-error';
+import { DeliveryErrorCode, isDeliveryError } from '../../core/errors/delivery-error';
 import { createPollScheduler } from '../../core/polling/poll-scheduler';
 import { AvailabilityControlComponent } from './availability-control.component';
 import { QueueCardComponent } from './queue-card.component';
@@ -16,12 +17,24 @@ type QueueLoadState = 'loading' | 'failed' | 'loaded';
  * The queue screen (design D7, D9, D14): the agent's Availability control above the deliveries waiting for an
  * agent. The queue is always readable, whatever the Availability; the cards keep the API's order (the backend
  * decides it). The list is re-read every `queuePollMs` (D15) while the screen is open and the tab visible; a
- * failed re-read keeps the shown cards and says so. The Availability is not polled (D14). Messages after a refused command go to one polite live region, which is always in the DOM so screen
+ * failed re-read keeps the shown cards and says so. The Availability is not polled (D14).
+ *
+ * Claim (D9, D22) is enabled only when the server Availability is `Available` ("Go online to claim" otherwise; no
+ * Claim at all while Suspended) and is single-flight. A refusal branches on the typed code only: a lost race re-reads
+ * the queue, "not available" re-reads the Availability, anything else shows a generic message and re-reads both.
+ * Messages after a refused command go to one polite live region, which is always in the DOM so screen
  * readers announce changes to it.
  */
 @Component({
   selector: 'tal-queue-page',
-  imports: [AvailabilityControlComponent, EmptyStateComponent, ErrorStateComponent, QueueCardComponent, SpinnerComponent],
+  imports: [
+    AvailabilityControlComponent,
+    ButtonComponent,
+    EmptyStateComponent,
+    ErrorStateComponent,
+    QueueCardComponent,
+    SpinnerComponent,
+  ],
   template: `
     <h1 class="tal-ops-page-title">Queue</h1>
     <p class="mb-2 font-semibold text-clay-ink" data-testid="queue-notice" role="status" aria-live="polite">
@@ -49,7 +62,20 @@ type QueueLoadState = 'loading' | 'failed' | 'loaded';
           }
           <ul class="flex flex-col gap-3">
             @for (delivery of list; track delivery.id) {
-              <li><tal-queue-card [delivery]="delivery" [now]="readAt()" /></li>
+              <li>
+                <tal-queue-card [delivery]="delivery" [now]="readAt()">
+                  @if (availability.status() !== 'Suspended') {
+                    <tal-button
+                      class="mt-3 w-full"
+                      [disabled]="!canClaim() || (claimingId() !== null && claimingId() !== delivery.id)"
+                      [busy]="claimingId() === delivery.id"
+                      (pressed)="claim(delivery.id)"
+                    >
+                      {{ canClaim() ? 'Claim' : 'Go online to claim' }}
+                    </tal-button>
+                  }
+                </tal-queue-card>
+              </li>
             }
           </ul>
         }
@@ -68,6 +94,7 @@ type QueueLoadState = 'loading' | 'failed' | 'loaded';
 export class QueuePage {
   protected readonly availability = inject(AvailabilityStore);
   private readonly deliveriesApi = inject(DeliveriesApiService);
+  private readonly router = inject(Router);
   private readonly poller = createPollScheduler({
     intervalMs: inject(DELIVERY_POLL_INTERVALS).queuePollMs,
     poll: () => void this.loadQueue(),
@@ -77,6 +104,9 @@ export class QueuePage {
   protected readonly notice = signal('');
   protected readonly deliveries = signal<readonly PendingDeliveryResponse[] | null>(null);
   protected readonly queueState = signal<QueueLoadState>('loading');
+  /** The delivery whose claim is in flight; while set, no other claim can start. */
+  protected readonly claimingId = signal<number | null>(null);
+  protected readonly canClaim = computed(() => this.availability.status() === 'Available');
   /** A re-read failed while an older list is shown. */
   protected readonly refreshFailed = signal(false);
   /** When the shown queue was read; the cards measure the waiting time against it. */
@@ -107,6 +137,27 @@ export class QueuePage {
     this.poller.settled(ok);
   }
 
+  /** Single-flight claim: a second tap (or another card) while one claim runs is ignored. */
+  protected async claim(deliveryId: number): Promise<void> {
+    if (this.claimingId() !== null || !this.canClaim()) return;
+    this.claimingId.set(deliveryId);
+    this.notice.set('');
+    try {
+      await firstValueFrom(this.deliveriesApi.assignDelivery({ deliveryId }));
+      await this.availability.refresh();
+      await this.router.navigateByUrl('/active');
+    } catch (error) {
+      const code = isDeliveryError(error) ? error.code : DeliveryErrorCode.Unknown;
+      this.notice.set(claimNotice(code));
+      await Promise.all([
+        code === DeliveryErrorCode.AgentNotAvailableException ? Promise.resolve() : this.loadQueue(),
+        code === DeliveryErrorCode.DeliveryAlreadyAssignedException ? Promise.resolve() : this.availability.refresh(),
+      ]);
+    } finally {
+      this.claimingId.set(null);
+    }
+  }
+
   protected async changeAvailability(target: 'online' | 'offline'): Promise<void> {
     this.notice.set('');
     const outcome =
@@ -126,5 +177,17 @@ function availabilityNotice(outcome: AvailabilityCommandOutcome): string {
       return 'We could not change your Availability: it had already changed. This is your current Availability.';
     default:
       return 'We could not change your Availability. This is your current Availability.';
+  }
+}
+
+/** The message after a refused claim (D22): the wire codes as they are, never the status or the message text. */
+function claimNotice(code: DeliveryErrorCode): string {
+  switch (code) {
+    case DeliveryErrorCode.DeliveryAlreadyAssignedException:
+      return 'Another agent took this delivery. The queue is up to date.';
+    case DeliveryErrorCode.AgentNotAvailableException:
+      return 'You are not available to claim right now. This is your current Availability.';
+    default:
+      return 'We could not claim this delivery. The queue and your Availability are up to date.';
   }
 }
