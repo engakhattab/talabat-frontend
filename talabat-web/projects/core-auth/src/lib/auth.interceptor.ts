@@ -9,7 +9,7 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
   const config = inject(AUTH_RUNTIME_CONFIG);
   const auth = inject(AuthStore);
   const token = auth.getAccessToken();
-  const eligible = isProtectedCustomerRequest(request.url, config.customerApiBaseUrl);
+  const eligible = isProtectedCustomerRequest(request.url, config.apiBaseUrl);
   const outgoing =
     eligible && token && !request.headers.has('Authorization')
       ? request.clone({ setHeaders: { Authorization: `Bearer ${token}` } })

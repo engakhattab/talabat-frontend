@@ -1,15 +1,16 @@
 import { InjectionToken } from '@angular/core';
 
+/** The app-neutral runtime config every app supplies (design D5). App-specific keys never live here. */
 export interface AppConfig {
   readonly identityAuthority: string;
-  readonly customerApiBaseUrl: string;
+  /** Base URL of the one API this app calls (the generated client's `BASE_PATH`). */
+  readonly apiBaseUrl: string;
   readonly clientId: string;
   readonly scopes: string;
-  /** Order details polling interval in milliseconds (spec D13). */
-  readonly orderStatusPollMs: number;
-  /** Order list polling interval in milliseconds (spec D13). */
-  readonly orderListPollMs: number;
 }
+
+/** Polling intervals in milliseconds, keyed by names the app owns (for example `orderStatusPollMs`). */
+export type PollIntervals<K extends string> = { readonly [P in K]: number };
 
 export const APP_CONFIG = new InjectionToken<AppConfig>('APP_CONFIG');
 export const APP_CONFIG_READY = new InjectionToken<Promise<void>>('APP_CONFIG_READY');

@@ -12,11 +12,9 @@ describe('generated Customer API authentication integration', () => {
   const configuredBase = 'https://customer-api.example';
   const config: AppConfig = {
     identityAuthority: 'https://identity.example',
-    customerApiBaseUrl: configuredBase,
+    apiBaseUrl: configuredBase,
     clientId: 'customer-spa',
     scopes: 'openid customer.api',
-    orderStatusPollMs: 10000,
-    orderListPollMs: 20000,
   };
 
   it('attaches bearer auth to generated /api/me request at the configured base', async () => {

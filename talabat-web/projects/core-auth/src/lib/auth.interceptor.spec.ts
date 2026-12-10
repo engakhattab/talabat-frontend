@@ -42,11 +42,9 @@ describe('authInterceptor', () => {
   };
   const config: AppConfig = {
     identityAuthority: 'https://localhost:7237',
-    customerApiBaseUrl: 'https://localhost:7056',
+    apiBaseUrl: 'https://localhost:7056',
     clientId: 'customer-spa',
     scopes: 'openid customer.api',
-    orderStatusPollMs: 10000,
-    orderListPollMs: 20000,
   };
 
   beforeEach(() => {

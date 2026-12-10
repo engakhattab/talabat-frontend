@@ -9,7 +9,6 @@ import {
   OrderDetailResponse,
   OrdersApiService,
 } from '@talabat/api-customer';
-import { APP_CONFIG } from '@talabat/core-config';
 import { AppError, AppErrorCode, isAppError } from '@talabat/core-http';
 import {
   ButtonComponent,
@@ -20,6 +19,7 @@ import {
 } from '@talabat/shared-ui';
 import { formatDateTime, MoneyPipe } from '@talabat/shared-util';
 
+import { CUSTOMER_POLL_INTERVALS } from '../../../core/config/customer-poll-intervals';
 import { PlacedOrderNoticeStore } from '../../../core/placed-order/placed-order-notice.store';
 
 import {
@@ -225,7 +225,7 @@ export class OrderDetailsPage {
   readonly orderIdParam = input.required<string>({ alias: 'orderId' });
 
   private readonly ordersApi = inject(OrdersApiService);
-  private readonly config = inject(APP_CONFIG);
+  private readonly pollIntervals = inject(CUSTOMER_POLL_INTERVALS);
   private readonly dialog = inject(DialogService);
 
   private readonly viewStateState = signal<OrderViewState>('loading');
@@ -236,7 +236,7 @@ export class OrderDetailsPage {
   private generation = 0;
 
   private readonly poller = createPollScheduler({
-    intervalMs: this.config.orderStatusPollMs,
+    intervalMs: this.pollIntervals.orderStatusPollMs,
     poll: () => void this.load(this.orderId(), 'poll'),
   });
 

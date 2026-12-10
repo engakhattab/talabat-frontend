@@ -6,7 +6,7 @@ export const SIGNOUT_CALLBACK_PATH = '/signout-callback';
 
 export interface AuthRuntimeConfig {
   readonly identityAuthority: string;
-  readonly customerApiBaseUrl: string;
+  readonly apiBaseUrl: string;
   readonly clientId: string;
   readonly scopes: string;
 }

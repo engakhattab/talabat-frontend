@@ -1,7 +1,6 @@
 import { Component, computed, inject, resource, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { OrdersApiService, OrderListResponse, OrderSummaryDto } from '@talabat/api-customer';
-import { APP_CONFIG } from '@talabat/core-config';
 import { AppError, AppErrorCode } from '@talabat/core-http';
 import {
   ButtonComponent,
@@ -13,6 +12,7 @@ import {
 import { CountPipe, formatDateTime, MoneyPipe } from '@talabat/shared-util';
 import { firstValueFrom } from 'rxjs';
 
+import { CUSTOMER_POLL_INTERVALS } from '../../../core/config/customer-poll-intervals';
 import { OrderProgressDotsComponent } from '../components/order-progress-dots.component';
 import { ORDER_STATUS_COPY } from '../copy/order-status-copy';
 import { createPollScheduler } from '../polling/poll-scheduler';
@@ -153,7 +153,7 @@ export class OrdersPage {
   readonly currentPage = signal(1);
   protected readonly formatDateTime = formatDateTime;
 
-  private readonly config = inject(APP_CONFIG);
+  private readonly pollIntervals = inject(CUSTOMER_POLL_INTERVALS);
   protected readonly statusCopy = ORDER_STATUS_COPY;
 
   private readonly refreshFailedState = signal(false);
@@ -163,7 +163,7 @@ export class OrdersPage {
   private lastLoaded: OrderListResponse | null = null;
 
   private readonly poller = createPollScheduler({
-    intervalMs: this.config.orderListPollMs,
+    intervalMs: this.pollIntervals.orderListPollMs,
     poll: () => this.orders.reload(),
   });
 
