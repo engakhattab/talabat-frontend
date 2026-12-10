@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, provideRouter, Router, RouterStateSnapshot } from '@angular/router';
 
+import { AUTH_APP_OPTIONS } from './auth-app-options';
 import { authGuard } from './auth.guard';
 import { AuthError } from './auth.models';
 import { AuthStore } from './auth.store';
@@ -23,7 +24,11 @@ describe('authGuard', () => {
     auth.initialize.mockResolvedValue(undefined);
     auth.signIn.mockResolvedValue(undefined);
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: AuthStore, useValue: auth }],
+      providers: [
+        provideRouter([]),
+        { provide: AuthStore, useValue: auth },
+        { provide: AUTH_APP_OPTIONS, useValue: { protectedPathPrefix: '/api/me', fallbackUrl: '/restaurants' } },
+      ],
     });
   });
 
@@ -75,6 +80,14 @@ describe('authGuard', () => {
     const result = await runGuard('/auth-check');
     expect(result).toEqual(TestBed.inject(Router).parseUrl('/restaurants'));
     expect(auth.signIn).not.toHaveBeenCalled();
+  });
+
+  it('uses the fallback URL the app supplies, not a built-in route', async () => {
+    TestBed.overrideProvider(AUTH_APP_OPTIONS, { useValue: { protectedPathPrefix: '/api/agent', fallbackUrl: '/queue' } });
+    const result = await runGuard('/signout-callback');
+    expect(result).toEqual(TestBed.inject(Router).parseUrl('/queue'));
+    await expect(runGuard('//evil.example')).resolves.toBe(false);
+    expect(auth.signIn).toHaveBeenCalledWith('/queue');
   });
 
   function runGuard(url: string): Promise<unknown> {
