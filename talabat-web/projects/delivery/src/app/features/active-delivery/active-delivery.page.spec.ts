@@ -411,6 +411,42 @@ describe('Active delivery screen', () => {
       expect(primaryButton()?.disabled).toBe(false);
     });
   });
+
+  function queueNotice(): string {
+    return root().querySelector('[data-testid="queue-notice"]')?.textContent?.trim() ?? '';
+  }
+
+  describe('delivered', () => {
+    it('confirms the hand-over, re-reads the Availability and goes back to the queue', async () => {
+      await open(activeReads(activeDelivery({ status: 'OutForDelivery', fulfillmentStatus: 'HandedOver' })));
+      const statusReadsBefore = statusApi.getCurrentDeliveryAgentStatus.mock.calls.length;
+
+      primaryButton()?.click();
+      primaryButton()?.click();
+      await settle();
+
+      expect(deliveriesApi.deliverOrder).toHaveBeenCalledExactlyOnceWith({ deliveryId: 501 });
+      expect(statusApi.getCurrentDeliveryAgentStatus.mock.calls.length).toBeGreaterThan(statusReadsBefore);
+      expect(router.url).toBe('/queue');
+      expect(queueNotice()).toMatch(/delivered/i);
+    });
+
+    it('stays on the delivery and re-reads it when Delivered is refused', async () => {
+      await open(
+        activeReads(activeDelivery({ status: 'OutForDelivery', fulfillmentStatus: 'HandedOver' })),
+      );
+      deliveriesApi.deliverOrder.mockReturnValue(
+        throwError(() => failure(DeliveryErrorCode.InvalidDeliveryStatusTransitionException, 409)),
+      );
+
+      primaryButton()?.click();
+      await settle();
+
+      expect(router.url).toBe('/active');
+      expect(notice()).toMatch(/this delivery changed/i);
+      expect(deliveriesApi.getActiveDelivery).toHaveBeenCalledTimes(2);
+    });
+  });
 });
 
 function activeDelivery(overrides: Partial<ActiveDeliveryResponse> = {}): ActiveDeliveryResponse {
