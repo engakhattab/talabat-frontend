@@ -12,6 +12,7 @@ import { correlationIdInterceptor, problemDetailsInterceptor } from '@talabat/co
 
 import { routes } from './app.routes';
 import { CUSTOMER_AUTH_OPTIONS } from './core/auth/customer-auth-options';
+import { customerErrorInterceptor } from './core/errors/customer-error.interceptor';
 import { provideCustomerConfig } from './core/config/provide-customer-config';
 import { customerRouterFeatures } from './core/router/customer-router-features';
 
@@ -30,6 +31,7 @@ export const appConfig: ApplicationConfig = {
       withInterceptors([
         correlationIdInterceptor,
         authInterceptor,
+        customerErrorInterceptor,
         problemDetailsInterceptor,
       ]),
     ),

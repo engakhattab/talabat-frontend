@@ -1,54 +1,39 @@
 import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { catchError, throwError } from 'rxjs';
 
-import { AppError, AppErrorCode, TalabatProblemDetails } from './app-error';
+import { HttpTransportError } from './http-transport-error';
 
-export const publicErrorTitle = 'Something went wrong';
-
+/** Turns every failed response into an app-neutral `HttpTransportError` (design D5). */
 export const problemDetailsInterceptor: HttpInterceptorFn = (req, next) =>
-  next(req).pipe(catchError((e: HttpErrorResponse) => throwError(() => toAppError(e))));
+  next(req).pipe(catchError((e: HttpErrorResponse) => throwError(() => toTransportError(e))));
 
-function isCheckoutUnavailableBody(value: unknown): boolean {
-  if (value === null || typeof value !== 'object') return false;
-
-  const candidate = value as Record<string, unknown>;
-  if (!('unavailableItems' in candidate)) return false;
-  return candidate['unavailableItems'] === null || Array.isArray(candidate['unavailableItems']);
-}
-
-function toAppError(e: HttpErrorResponse): AppError {
+function toTransportError(e: HttpErrorResponse): HttpTransportError {
   if (e.status === 0) {
     return {
+      kind: 'http-transport',
       status: 0,
-      code: AppErrorCode.Unknown,
-      title: 'Cannot reach the server',
+      errorCode: undefined,
+      title: undefined,
+      detail: undefined,
       isNetworkError: true,
+      body: undefined,
     };
   }
 
-  const body = e.error as TalabatProblemDetails | null;
-  const raw = body?.errorCode ?? undefined;
-  const code: AppErrorCode =
-    raw && raw in AppErrorCode ? (raw as AppErrorCode) : AppErrorCode.Unknown;
-
-  const typedCheckout422 = isCheckoutUnavailableBody(e.error);
-
-  if (code === AppErrorCode.Unknown) {
-    return {
-      status: e.status,
-      code,
-      title: publicErrorTitle,
-      isNetworkError: false,
-      rawError: typedCheckout422 ? e.error : undefined,
-    };
-  }
-
+  const body: unknown = e.error;
   return {
+    kind: 'http-transport',
     status: e.status,
-    code,
-    title: body?.title ?? publicErrorTitle,
-    detail: body?.detail ?? undefined,
+    errorCode: stringField(body, 'errorCode') || undefined,
+    title: stringField(body, 'title'),
+    detail: stringField(body, 'detail'),
     isNetworkError: false,
-    rawError: typedCheckout422 ? e.error : undefined,
+    body,
   };
+}
+
+function stringField(body: unknown, key: string): string | undefined {
+  if (typeof body !== 'object' || body === null || !(key in body)) return undefined;
+  const value: unknown = (body as Record<string, unknown>)[key];
+  return typeof value === 'string' ? value : undefined;
 }

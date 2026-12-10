@@ -1,3 +1,7 @@
+/**
+ * The Customer's typed error codes (design D5): the backend ProblemDetails `errorCode` values the Customer screens
+ * branch on. core-http carries the backend code as an untrusted string; `customerErrorInterceptor` maps it here.
+ */
 export const AppErrorCode = {
   ProfileNotCreated: 'ProfileNotCreated',
   InvalidCustomerProfile: 'InvalidCustomerProfile',
@@ -18,17 +22,7 @@ export const AppErrorCode = {
 } as const;
 export type AppErrorCode = (typeof AppErrorCode)[keyof typeof AppErrorCode];
 
-/** ProblemDetails plus RFC 9457 root-level extension members. */
-export interface TalabatProblemDetails {
-  type?: string | null;
-  title?: string | null;
-  status?: number | null;
-  detail?: string | null;
-  instance?: string | null;
-  errorCode?: string | null;
-}
-
-/** Narrows an unknown rejection to an `AppError` produced by the ProblemDetails interceptor. */
+/** Narrows an unknown rejection to an `AppError` produced by `customerErrorInterceptor`. */
 export function isAppError(error: unknown): error is AppError {
   return (
     typeof error === 'object' &&

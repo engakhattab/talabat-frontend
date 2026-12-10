@@ -15,7 +15,8 @@ const customerVocabulary: readonly { readonly rule: string; readonly pattern: Re
   { rule: 'Restaurant', pattern: /restaurant/i },
   { rule: 'Cart', pattern: /\bcart|cart[A-Z]|Cart/ },
   { rule: 'Checkout', pattern: /checkout/i },
-  { rule: 'Order', pattern: /\border(s|Status|List|Id)?\b|Order[A-Z]|PollMs/ },
+  // Word-start "order" catches Order, Orders, OrderNotFound and the orderStatusPollMs / orderListPollMs keys.
+  { rule: 'Order', pattern: /\border/i },
   { rule: 'Menu', pattern: /\bmenu\b/i },
   { rule: 'Onboarding', pattern: /onboarding/i },
   { rule: 'Customer profile error code', pattern: /Profile(NotCreated|AlreadyExists)|InvalidCustomerProfile/ },

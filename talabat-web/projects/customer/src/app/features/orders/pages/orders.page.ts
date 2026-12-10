@@ -1,7 +1,6 @@
 import { Component, computed, inject, resource, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { OrdersApiService, OrderListResponse, OrderSummaryDto } from '@talabat/api-customer';
-import { AppError, AppErrorCode } from '@talabat/core-http';
 import {
   ButtonComponent,
   EmptyStateComponent,
@@ -16,6 +15,7 @@ import { CUSTOMER_POLL_INTERVALS } from '../../../core/config/customer-poll-inte
 import { OrderProgressDotsComponent } from '../components/order-progress-dots.component';
 import { ORDER_STATUS_COPY } from '../copy/order-status-copy';
 import { createPollScheduler } from '../polling/poll-scheduler';
+import { AppError, AppErrorCode } from '../../../core/errors/app-error';
 
 @Component({
   selector: 'tal-orders-page',

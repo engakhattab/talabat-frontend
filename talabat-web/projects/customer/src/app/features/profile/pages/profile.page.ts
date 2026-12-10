@@ -2,7 +2,6 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { form, required, validate, FormField, FieldTree } from '@angular/forms/signals';
 import { AddressDto, AddressResponse, UpdateProfileRequest } from '@talabat/api-customer';
-import { AppError, AppErrorCode } from '@talabat/core-http';
 import {
   ButtonComponent,
   DialogService,
@@ -14,6 +13,7 @@ import { firstValueFrom, take } from 'rxjs';
 import { ProfileStore } from '../../../core/profile/profile.store';
 import { AddressFormModalComponent } from '../../../ui/address-form-modal.component';
 import { RemoveAddressDialogComponent } from '../components/remove-address-dialog.component';
+import { AppError, AppErrorCode } from '../../../core/errors/app-error';
 
 interface ProfileFormModel {
   fullName: string;

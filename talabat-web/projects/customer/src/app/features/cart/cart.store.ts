@@ -6,8 +6,8 @@ import {
   CartLineItemDto,
   CartResponse,
 } from '@talabat/api-customer';
-import { AppError, AppErrorCode } from '@talabat/core-http';
 import { AuthStore } from '@talabat/core-auth';
+import { AppError, AppErrorCode } from '../../core/errors/app-error';
 
 export type CartStatusState = 'uninitialized' | 'loading' | 'loaded' | 'error';
 

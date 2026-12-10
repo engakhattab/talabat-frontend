@@ -9,7 +9,7 @@ export interface AppConfig {
   readonly scopes: string;
 }
 
-/** Polling intervals in milliseconds, keyed by names the app owns (for example `orderStatusPollMs`). */
+/** Polling intervals in milliseconds, keyed by names the app owns (for example `queuePollMs`). */
 export type PollIntervals<K extends string> = { readonly [P in K]: number };
 
 export const APP_CONFIG = new InjectionToken<AppConfig>('APP_CONFIG');

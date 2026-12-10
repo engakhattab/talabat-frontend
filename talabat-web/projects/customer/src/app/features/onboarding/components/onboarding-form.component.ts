@@ -1,8 +1,8 @@
 import { Component, input, output, signal } from '@angular/core';
 import { form, required, validate, FormField, FieldTree } from '@angular/forms/signals';
 import { CreateProfileRequest } from '@talabat/api-customer';
-import { AppError } from '@talabat/core-http';
 import { ButtonComponent } from '@talabat/shared-ui';
+import { AppError } from '../../../core/errors/app-error';
 
 interface OnboardingModel {
   fullName: string;

@@ -1,10 +1,10 @@
 import { Component, computed, inject, resource } from '@angular/core';
 import { CatalogApiService, RestaurantListResponse } from '@talabat/api-customer';
-import { AppError, AppErrorCode } from '@talabat/core-http';
 import { EmptyStateComponent, ErrorStateComponent, SpinnerComponent } from '@talabat/shared-ui';
 import { firstValueFrom } from 'rxjs';
 
 import { RestaurantCardComponent } from '../components/restaurant-card.component';
+import { AppError, AppErrorCode } from '../../../core/errors/app-error';
 
 @Component({
   selector: 'tal-restaurant-list-page',

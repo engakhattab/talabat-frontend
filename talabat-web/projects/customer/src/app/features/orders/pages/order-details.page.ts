@@ -9,7 +9,6 @@ import {
   OrderDetailResponse,
   OrdersApiService,
 } from '@talabat/api-customer';
-import { AppError, AppErrorCode, isAppError } from '@talabat/core-http';
 import {
   ButtonComponent,
   DialogService,
@@ -31,6 +30,7 @@ import { OrderTimelineComponent } from '../components/order-timeline.component';
 import { orderReasonCopy } from '../copy/order-reason-copy';
 import { ORDER_STATUS_COPY } from '../copy/order-status-copy';
 import { createPollScheduler } from '../polling/poll-scheduler';
+import { AppError, AppErrorCode, isAppError } from '../../../core/errors/app-error';
 
 type OrderViewState = 'loading' | 'loaded' | 'error';
 type LoadMode = 'initial' | 'poll';
