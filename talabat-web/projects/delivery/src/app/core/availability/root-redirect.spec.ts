@@ -48,7 +48,7 @@ describe('Delivery root redirect', () => {
           provide: AgentStatusApiService,
           useValue: { getCurrentDeliveryAgentStatus: getStatus, goOnline: vi.fn(), goOffline: vi.fn() },
         },
-        { provide: DeliveriesApiService, useValue: { getPendingDeliveries: () => NEVER, assignDelivery: vi.fn() } },
+        { provide: DeliveriesApiService, useValue: { getPendingDeliveries: () => NEVER, getActiveDelivery: () => NEVER, assignDelivery: vi.fn() } },
       ],
     });
     router = TestBed.inject(Router);
