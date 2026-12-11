@@ -18,7 +18,8 @@ import { Observable, of, throwError } from 'rxjs';
 import { routes } from '../../app.routes';
 import { DELIVERY_AUTH_OPTIONS } from '../../core/auth/delivery-auth-options';
 import { DELIVERY_POLL_INTERVALS } from '../../core/config/delivery-poll-intervals';
-import { DeliveryError, DeliveryErrorCode } from '../../core/errors/delivery-error';
+import { DeliveryError } from '../../core/errors/delivery-error';
+import { DeliveryErrorCode } from '../../core/errors/delivery-error-code';
 
 type Answer = ActiveDeliveryResponse | DeliveryError;
 type Command = ReturnType<typeof vi.fn<(params: { deliveryId: number }) => Observable<DeliveryIdResponse>>>;
@@ -802,6 +803,22 @@ describe('Active delivery screen', () => {
       await advance(10_000);
       expect(deliveriesApi.getActiveDelivery).toHaveBeenCalledTimes(3);
       expect(screen()?.textContent).not.toMatch(/couldn't refresh/i);
+    });
+  });
+
+  describe('#32 access unavailable', () => {
+    it('shows the access-unavailable view with Sign out only when the active read is refused (403)', async () => {
+      await open(activeReads(failure(DeliveryErrorCode.AccessDenied, 403)));
+      await settle();
+      const main = root().querySelector('main');
+      const auth = TestBed.inject(AuthStore);
+
+      expect(main?.querySelector('h1')?.textContent?.trim()).toBe('Access unavailable');
+      expect(main?.textContent).not.toContain('Check your connection');
+      expect(Array.from(main?.querySelectorAll('button') ?? []).map((b) => b.textContent?.trim())).toEqual(['Sign out']);
+      button('Sign out', main ?? root())?.click();
+      expect(auth.signOut).toHaveBeenCalledOnce();
+      expect(auth.signIn).not.toHaveBeenCalled();
     });
   });
 });

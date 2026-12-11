@@ -4,8 +4,11 @@ import { TestBed } from '@angular/core/testing';
 import { problemDetailsInterceptor } from '@talabat/core-http';
 import { firstValueFrom } from 'rxjs';
 
-import { DeliveryError, DeliveryErrorCode, isDeliveryError } from './delivery-error';
-import { deliveryErrorInterceptor, publicErrorTitle } from './delivery-error.interceptor';
+import { DeliveryError } from './delivery-error';
+import { DeliveryErrorCode } from './delivery-error-code';
+import { isDeliveryError } from './is-delivery-error';
+import { deliveryErrorInterceptor } from './delivery-error.interceptor';
+import { publicErrorTitle } from './public-error-title';
 
 /**
  * The Delivery app maps core-http's untrusted transport error to its own typed codes (design D5, D22). Features

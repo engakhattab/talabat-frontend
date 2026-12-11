@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseAppConfig } from '@talabat/core-config';
 
-import { DELIVERY_POLL_KEYS } from './app/core/config/delivery-poll-intervals';
+import { DELIVERY_POLL_KEYS } from './app/core/config/delivery-poll-keys';
 
 /**
  * The runtime config the Delivery app ships with (issue #32; design D15): the local Delivery API and Identity hosts,

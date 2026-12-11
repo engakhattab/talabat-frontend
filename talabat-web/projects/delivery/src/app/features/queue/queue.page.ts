@@ -4,11 +4,15 @@ import { DeliveriesApiService, PendingDeliveryResponse } from '@talabat/api-deli
 import { ButtonComponent, EmptyStateComponent, ErrorStateComponent, SpinnerComponent } from '@talabat/shared-ui';
 import { firstValueFrom } from 'rxjs';
 
-import { AvailabilityCommandOutcome, AvailabilityStore } from '../../core/availability/availability.store';
+import { AvailabilityCommandOutcome } from '../../core/availability/availability-command-outcome';
+import { AvailabilityStore } from '../../core/availability/availability.store';
 import { DELIVERY_POLL_INTERVALS } from '../../core/config/delivery-poll-intervals';
 import { QueueNoticeStore } from '../../core/notices/queue-notice.store';
-import { DeliveryErrorCode, isDeliveryError } from '../../core/errors/delivery-error';
+import { DeliveryErrorCode } from '../../core/errors/delivery-error-code';
+import { isDeliveryError } from '../../core/errors/is-delivery-error';
+import { isAccessDenied } from '../../core/errors/is-access-denied';
 import { createPollScheduler } from '../../core/polling/poll-scheduler';
+import { AccessUnavailableComponent } from '../../ui/access-unavailable.component';
 import { AvailabilityControlComponent } from './availability-control.component';
 import { QueueCardComponent } from './queue-card.component';
 
@@ -29,6 +33,7 @@ type QueueLoadState = 'loading' | 'failed' | 'loaded';
 @Component({
   selector: 'tal-queue-page',
   imports: [
+    AccessUnavailableComponent,
     AvailabilityControlComponent,
     ButtonComponent,
     EmptyStateComponent,
@@ -37,59 +42,63 @@ type QueueLoadState = 'loading' | 'failed' | 'loaded';
     SpinnerComponent,
   ],
   template: `
-    <h1 class="tal-ops-page-title">Queue</h1>
-    <p class="mb-2 font-semibold text-clay-ink" data-testid="queue-notice" role="status" aria-live="polite">
-      {{ notice() }}
-    </p>
-    <tal-availability-control
-      [status]="availability.status()"
-      [state]="availability.state()"
-      [pending]="availability.commandPending()"
-      (goOnline)="changeAvailability('online')"
-      (goOffline)="changeAvailability('offline')"
-      (retry)="availability.refresh()"
-    />
-    <section data-testid="queue" aria-labelledby="queue-heading">
-      <h2 id="queue-heading" class="mb-2 text-lg font-semibold">Waiting for an agent</h2>
-      @if (deliveries(); as list) {
-        @if (list.length === 0) {
-          <tal-empty-state
-            title="No deliveries are waiting"
-            description="New deliveries appear here when restaurants accept orders."
+    @if (accessDenied()) {
+      <tal-access-unavailable />
+    } @else {
+      <h1 class="tal-ops-page-title">Queue</h1>
+      <p class="mb-2 font-semibold text-clay-ink" data-testid="queue-notice" role="status" aria-live="polite">
+        {{ notice() }}
+      </p>
+      <tal-availability-control
+        [status]="availability.status()"
+        [state]="availability.state()"
+        [pending]="availability.commandPending()"
+        (goOnline)="changeAvailability('online')"
+        (goOffline)="changeAvailability('offline')"
+        (retry)="availability.refresh()"
+      />
+      <section data-testid="queue" aria-labelledby="queue-heading">
+        <h2 id="queue-heading" class="mb-2 text-lg font-semibold">Waiting for an agent</h2>
+        @if (deliveries(); as list) {
+          @if (list.length === 0) {
+            <tal-empty-state
+              title="No deliveries are waiting"
+              description="New deliveries appear here when restaurants accept orders."
+            />
+          } @else {
+            @if (refreshFailed()) {
+              <p class="mb-2 text-clay-ink">We couldn't refresh the queue. This is the last list we read.</p>
+            }
+            <ul class="flex flex-col gap-3">
+              @for (delivery of list; track delivery.id) {
+                <li [attr.data-delivery-id]="delivery.id">
+                  <tal-queue-card [delivery]="delivery" [now]="readAt()">
+                    @if (availability.status() !== 'Suspended') {
+                      <tal-button
+                        class="mt-3 w-full"
+                        [disabled]="!canClaim() || (claimingId() !== null && claimingId() !== delivery.id)"
+                        [busy]="claimingId() === delivery.id"
+                        (pressed)="claim(delivery.id)"
+                      >
+                        {{ canClaim() ? 'Claim' : 'Go online to claim' }}
+                      </tal-button>
+                    }
+                  </tal-queue-card>
+                </li>
+              }
+            </ul>
+          }
+        } @else if (queueState() === 'failed') {
+          <tal-error-state
+            title="We could not load the queue"
+            description="Check your connection and try again."
+            (retry)="loadQueue()"
           />
         } @else {
-          @if (refreshFailed()) {
-            <p class="mb-2 text-clay-ink">We couldn't refresh the queue. This is the last list we read.</p>
-          }
-          <ul class="flex flex-col gap-3">
-            @for (delivery of list; track delivery.id) {
-              <li [attr.data-delivery-id]="delivery.id">
-                <tal-queue-card [delivery]="delivery" [now]="readAt()">
-                  @if (availability.status() !== 'Suspended') {
-                    <tal-button
-                      class="mt-3 w-full"
-                      [disabled]="!canClaim() || (claimingId() !== null && claimingId() !== delivery.id)"
-                      [busy]="claimingId() === delivery.id"
-                      (pressed)="claim(delivery.id)"
-                    >
-                      {{ canClaim() ? 'Claim' : 'Go online to claim' }}
-                    </tal-button>
-                  }
-                </tal-queue-card>
-              </li>
-            }
-          </ul>
+          <tal-spinner label="Loading the queue" />
         }
-      } @else if (queueState() === 'failed') {
-        <tal-error-state
-          title="We could not load the queue"
-          description="Check your connection and try again."
-          (retry)="loadQueue()"
-        />
-      } @else {
-        <tal-spinner label="Loading the queue" />
-      }
-    </section>
+      </section>
+    }
   `,
 })
 export class QueuePage {
@@ -108,6 +117,10 @@ export class QueuePage {
   protected readonly queueState = signal<QueueLoadState>('loading');
   /** The delivery whose claim is in flight; while set, no other claim can start. */
   protected readonly claimingId = signal<number | null>(null);
+  /** The queue read refused this account (403). */
+  private readonly queueDenied = signal(false);
+  /** Either read was refused with 403: the access-unavailable view, with no retry (catalogue #32). */
+  protected readonly accessDenied = computed(() => this.queueDenied() || this.availability.accessDenied());
   protected readonly canClaim = computed(() => this.availability.status() === 'Available');
   /** A re-read failed while an older list is shown. */
   protected readonly refreshFailed = signal(false);
@@ -130,9 +143,16 @@ export class QueuePage {
       this.readAt.set(Date.now());
       this.deliveries.set(list);
       this.queueState.set('loaded');
-    } catch {
+    } catch (error) {
       ok = false;
       this.queueState.set('failed');
+      if (isAccessDenied(error)) {
+        // Asking again gets the same answer, so polling stops with the view.
+        this.queueDenied.set(true);
+        this.loading = false;
+        this.poller.settled(false, false);
+        return;
+      }
     }
     this.refreshFailed.set(!ok && this.deliveries() !== null);
     this.loading = false;

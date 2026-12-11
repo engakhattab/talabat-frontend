@@ -5,7 +5,9 @@ import { ButtonComponent, ErrorStateComponent, SpinnerComponent } from '@talabat
 import { firstValueFrom } from 'rxjs';
 
 import { DELIVERY_AUTH_OPTIONS } from '../../core/auth/delivery-auth-options';
-import { DeliveryErrorCode, isDeliveryError } from '../../core/errors/delivery-error';
+import { DeliveryErrorCode } from '../../core/errors/delivery-error-code';
+import { isDeliveryError } from '../../core/errors/is-delivery-error';
+import { AccessUnavailableComponent } from '../../ui/access-unavailable.component';
 
 type FailureView = 'no-application' | 'session-ended' | 'access-unavailable' | 'retryable';
 
@@ -22,7 +24,7 @@ type FailureView = 'no-application' | 'session-ended' | 'access-unavailable' | '
  */
 @Component({
   selector: 'tal-application-page',
-  imports: [ButtonComponent, ErrorStateComponent, SpinnerComponent],
+  imports: [AccessUnavailableComponent, ButtonComponent, ErrorStateComponent, SpinnerComponent],
   template: `
     @if (application.isLoading()) {
       <tal-spinner label="Checking your application" />
@@ -39,9 +41,7 @@ type FailureView = 'no-application' | 'session-ended' | 'access-unavailable' | '
           <tal-button class="mt-6 w-full" size="lg" (pressed)="signInAgain()">Sign in again</tal-button>
         }
         @case ('access-unavailable') {
-          <h1 class="tal-ops-page-title">Access unavailable</h1>
-          <p class="text-muted-ink">This account cannot use the agent app. Sign out to switch accounts.</p>
-          <tal-button class="mt-6 w-full" variant="secondary" (pressed)="signOut()">Sign out</tal-button>
+          <tal-access-unavailable />
         }
         @default {
           <h1 class="tal-ops-page-title">Your application</h1>

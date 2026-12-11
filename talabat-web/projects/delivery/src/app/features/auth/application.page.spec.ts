@@ -8,7 +8,8 @@ import { NEVER, Observable, of, throwError } from 'rxjs';
 
 import { routes } from '../../app.routes';
 import { DELIVERY_AUTH_OPTIONS } from '../../core/auth/delivery-auth-options';
-import { DeliveryError, DeliveryErrorCode } from '../../core/errors/delivery-error';
+import { DeliveryError } from '../../core/errors/delivery-error';
+import { DeliveryErrorCode } from '../../core/errors/delivery-error-code';
 
 /**
  * The Delivery Agent Application states on `/application` through the real routes (design D23, seam 1; test

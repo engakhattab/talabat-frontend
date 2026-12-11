@@ -8,9 +8,9 @@ import { DeliveryShellComponent } from './layout/delivery-shell.component';
 
 type LoadComponent = NonNullable<Route['loadComponent']>;
 
-/** One screen inside the access shell (no bottom navigation). */
-function accessRoute(path: string, title: string, loadComponent: LoadComponent): Route {
-  return { path, component: AccessShellComponent, children: [{ path: '', title, loadComponent }] };
+/** One screen inside the access shell (no bottom navigation); `signOut` puts Sign out in the shell's bar. */
+function accessRoute(path: string, title: string, loadComponent: LoadComponent, signOut = false): Route {
+  return { path, component: AccessShellComponent, data: { signOut }, children: [{ path: '', title, loadComponent }] };
 }
 
 /**
@@ -32,6 +32,7 @@ export const routes: Routes = [
   {
     ...accessRoute('application', 'Your application · Talabat Agent', () =>
       import('./features/auth/application.page').then((m) => m.ApplicationPage),
+      true,
     ),
     canActivate: [authGuard],
   },

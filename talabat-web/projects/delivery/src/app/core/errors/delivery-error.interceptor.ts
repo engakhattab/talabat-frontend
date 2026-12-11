@@ -2,9 +2,9 @@ import { HttpInterceptorFn } from '@angular/common/http';
 import { HttpTransportError, isHttpTransportError } from '@talabat/core-http';
 import { catchError, throwError } from 'rxjs';
 
-import { DeliveryError, DeliveryErrorCode } from './delivery-error';
-
-export const publicErrorTitle = 'Something went wrong';
+import { DeliveryError } from './delivery-error';
+import { DeliveryErrorCode } from './delivery-error-code';
+import { publicErrorTitle } from './public-error-title';
 
 /**
  * Maps core-http's untrusted transport error to the Delivery's typed `DeliveryError` (design D5, D22). Listed before

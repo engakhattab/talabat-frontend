@@ -16,7 +16,8 @@ import { Observable, of, throwError } from 'rxjs';
 import { routes } from '../../app.routes';
 import { DELIVERY_AUTH_OPTIONS } from '../../core/auth/delivery-auth-options';
 import { DELIVERY_POLL_INTERVALS } from '../../core/config/delivery-poll-intervals';
-import { DeliveryError, DeliveryErrorCode } from '../../core/errors/delivery-error';
+import { DeliveryError } from '../../core/errors/delivery-error';
+import { DeliveryErrorCode } from '../../core/errors/delivery-error-code';
 
 /**
  * The queue screen through the real routes (design D9, D14, D15, D22; seam 1; test catalogue T5 #34–#45): the
@@ -462,6 +463,31 @@ describe('Queue screen', () => {
       await advance(20_000);
       expect(deliveriesApi.getPendingDeliveries).toHaveBeenCalledTimes(3);
       expect(root().querySelector('[data-testid="queue"]')?.textContent).not.toMatch(/couldn't refresh/i);
+    });
+  });
+
+  describe('#32 access unavailable', () => {
+    function mainButtons(): string[] {
+      return Array.from(root().querySelectorAll('main button')).map((element) => element.textContent?.trim() ?? '');
+    }
+
+    it('shows the access-unavailable view with Sign out only when the queue read is refused (403)', async () => {
+      await open(statusReads('Available'), () => throwError(() => failure(DeliveryErrorCode.AccessDenied, 403)));
+      const auth = TestBed.inject(AuthStore);
+
+      expect(root().querySelector('main h1')?.textContent?.trim()).toBe('Access unavailable');
+      expect(availability()).toBeNull();
+      expect(mainButtons()).toEqual(['Sign out']);
+      button('Sign out', root().querySelector('main') ?? root())?.click();
+      expect(auth.signOut).toHaveBeenCalledOnce();
+      expect(auth.signIn).not.toHaveBeenCalled();
+    });
+
+    it('shows the access-unavailable view when the Availability read is refused (403)', async () => {
+      await open(statusReads(failure(DeliveryErrorCode.AccessDenied, 403)));
+
+      expect(root().querySelector('main h1')?.textContent?.trim()).toBe('Access unavailable');
+      expect(mainButtons()).toEqual(['Sign out']);
     });
   });
 });

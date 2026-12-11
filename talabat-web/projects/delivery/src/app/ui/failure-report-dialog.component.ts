@@ -1,16 +1,10 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormField, form, validate } from '@angular/forms/signals';
-import { FailDeliveryBody, FulfillmentReasonCode } from '@talabat/api-delivery';
+import { FulfillmentReasonCode } from '@talabat/api-delivery';
 import { ButtonComponent } from '@talabat/shared-ui';
 
-/** What the screen reports back after one attempt: closed (sent, or the delivery moved on), or kept with a message. */
-export type FailureReportOutcome = { readonly kind: 'close' } | { readonly kind: 'keep'; readonly message: string };
-
-export interface FailureReportDialogData {
-  /** Sends the report; the dialog stays open, with the agent's text, unless the outcome closes it. */
-  readonly submit: (body: FailDeliveryBody) => Promise<FailureReportOutcome>;
-}
+import { FailureReportDialogData } from './failure-report-dialog-data';
 
 /** The note limit of backend rule BR-FUL-009 (`FulfillmentReasons.MaxNoteLength`). */
 const NOTE_MAX = 500;

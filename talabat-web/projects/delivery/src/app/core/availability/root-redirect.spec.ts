@@ -14,7 +14,8 @@ import { NEVER, Observable, of, throwError } from 'rxjs';
 import { routes } from '../../app.routes';
 import { DELIVERY_AUTH_OPTIONS } from '../auth/delivery-auth-options';
 import { DELIVERY_POLL_INTERVALS } from '../config/delivery-poll-intervals';
-import { DeliveryError, DeliveryErrorCode } from '../errors/delivery-error';
+import { DeliveryError } from '../errors/delivery-error';
+import { DeliveryErrorCode } from '../errors/delivery-error-code';
 
 /**
  * The Busy-aware root redirect through the real routes (design D18, seam 1; test catalogue T5 #33): `/` opens the
