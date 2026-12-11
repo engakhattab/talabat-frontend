@@ -259,5 +259,22 @@ describe('History screen', () => {
       },
     );
   });
+
+  describe('#66 fresh load', () => {
+    it('reads the history again each time it is opened, so a just-finished delivery appears', async () => {
+      const underway: DeliveryHistoryResponse = { ...delivered, status: 'OutForDelivery', deliveredAt: null };
+      await open(historyReads([underway], [delivered]));
+      expect(records()[0]?.textContent).toContain('On the way to the customer');
+
+      await harness.navigateByUrl('/queue');
+      await harness.fixture.whenStable();
+      await harness.navigateByUrl('/history');
+      await harness.fixture.whenStable();
+
+      expect(deliveriesApi.getDeliveryHistory).toHaveBeenCalledTimes(2);
+      expect(records()).toHaveLength(1);
+      expect(records()[0]?.querySelector('[data-testid="record-status"]')?.textContent?.trim()).toBe('Delivered');
+    });
+  });
 });
 
