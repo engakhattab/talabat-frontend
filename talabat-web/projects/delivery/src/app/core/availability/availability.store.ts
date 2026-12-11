@@ -2,14 +2,11 @@ import { Injectable, inject, signal } from '@angular/core';
 import { AgentStatusApiService, DeliveryAgentStatus } from '@talabat/api-delivery';
 import { Observable, firstValueFrom } from 'rxjs';
 
-import { DeliveryErrorCode, isDeliveryError } from '../errors/delivery-error';
+import { DeliveryErrorCode } from '../errors/delivery-error-code';
+import { isDeliveryError } from '../errors/is-delivery-error';
 import { isAccessDenied } from '../errors/is-access-denied';
-
-/** Where the last read of the Availability stands. */
-export type AvailabilityLoadState = 'idle' | 'loading' | 'loaded' | 'failed';
-
-/** What an Availability command ended with: `null` when the server accepted it, otherwise the typed error code. */
-export type AvailabilityCommandOutcome = DeliveryErrorCode | null;
+import { AvailabilityCommandOutcome } from './availability-command-outcome';
+import { AvailabilityLoadState } from './availability-load-state';
 
 /**
  * The agent's Availability as the server knows it (design D14, glossary *Availability*). It is cross-feature state

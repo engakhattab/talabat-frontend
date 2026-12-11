@@ -3,8 +3,7 @@ import { HttpTransportError, isHttpTransportError } from '@talabat/core-http';
 import { catchError, throwError } from 'rxjs';
 
 import { AppError, AppErrorCode } from './app-error';
-
-export const publicErrorTitle = 'Something went wrong';
+import { publicErrorTitle } from './public-error-title';
 
 /**
  * Maps core-http's untrusted transport error to the Customer's typed `AppError` (design D5). Listed before

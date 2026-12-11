@@ -7,7 +7,8 @@ import { firstValueFrom } from 'rxjs';
 import { problemDetailsInterceptor } from '@talabat/core-http';
 
 import { AppError, AppErrorCode, isAppError } from './app-error';
-import { customerErrorInterceptor, publicErrorTitle } from './customer-error.interceptor';
+import { customerErrorInterceptor } from './customer-error.interceptor';
+import { publicErrorTitle } from './public-error-title';
 
 /**
  * The Customer maps core-http's untrusted transport error to its own typed codes (design D5, test catalogue T1 #11).

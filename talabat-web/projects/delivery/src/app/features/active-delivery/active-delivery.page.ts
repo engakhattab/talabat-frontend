@@ -17,15 +17,15 @@ import { Observable, firstValueFrom } from 'rxjs';
 
 import { AvailabilityStore } from '../../core/availability/availability.store';
 import { DELIVERY_POLL_INTERVALS } from '../../core/config/delivery-poll-intervals';
-import { DeliveryError, DeliveryErrorCode, isDeliveryError } from '../../core/errors/delivery-error';
+import { DeliveryError } from '../../core/errors/delivery-error';
+import { DeliveryErrorCode } from '../../core/errors/delivery-error-code';
+import { isDeliveryError } from '../../core/errors/is-delivery-error';
 import { isAccessDenied } from '../../core/errors/is-access-denied';
 import { QueueNoticeStore } from '../../core/notices/queue-notice.store';
 import { createPollScheduler } from '../../core/polling/poll-scheduler';
-import {
-  FailureReportDialogComponent,
-  FailureReportDialogData,
-  FailureReportOutcome,
-} from '../../ui/failure-report-dialog.component';
+import { FailureReportDialogComponent } from '../../ui/failure-report-dialog.component';
+import { FailureReportDialogData } from '../../ui/failure-report-dialog-data';
+import { FailureReportOutcome } from '../../ui/failure-report-outcome';
 import { AccessUnavailableComponent } from '../../ui/access-unavailable.component';
 import { addressLine } from '../../ui/address-line';
 import { DELIVERY_STATUS_COPY } from '../../ui/delivery-status-copy';

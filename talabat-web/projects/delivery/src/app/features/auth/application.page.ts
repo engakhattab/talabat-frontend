@@ -5,7 +5,8 @@ import { ButtonComponent, ErrorStateComponent, SpinnerComponent } from '@talabat
 import { firstValueFrom } from 'rxjs';
 
 import { DELIVERY_AUTH_OPTIONS } from '../../core/auth/delivery-auth-options';
-import { DeliveryErrorCode, isDeliveryError } from '../../core/errors/delivery-error';
+import { DeliveryErrorCode } from '../../core/errors/delivery-error-code';
+import { isDeliveryError } from '../../core/errors/is-delivery-error';
 import { AccessUnavailableComponent } from '../../ui/access-unavailable.component';
 
 type FailureView = 'no-application' | 'session-ended' | 'access-unavailable' | 'retryable';

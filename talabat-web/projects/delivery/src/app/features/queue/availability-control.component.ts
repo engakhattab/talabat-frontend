@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import { DeliveryAgentStatus } from '@talabat/api-delivery';
 import { ButtonComponent, ErrorStateComponent, SpinnerComponent } from '@talabat/shared-ui';
 
-import { AvailabilityLoadState } from '../../core/availability/availability.store';
+import { AvailabilityLoadState } from '../../core/availability/availability-load-state';
 
 /**
  * The Availability control (design D14), presentational: it words the server's status and offers only the command

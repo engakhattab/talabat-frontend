@@ -16,7 +16,8 @@ import { Observable, of, throwError } from 'rxjs';
 import { routes } from '../../app.routes';
 import { DELIVERY_AUTH_OPTIONS } from '../../core/auth/delivery-auth-options';
 import { DELIVERY_POLL_INTERVALS } from '../../core/config/delivery-poll-intervals';
-import { DeliveryError, DeliveryErrorCode } from '../../core/errors/delivery-error';
+import { DeliveryError } from '../../core/errors/delivery-error';
+import { DeliveryErrorCode } from '../../core/errors/delivery-error-code';
 
 /**
  * The queue screen through the real routes (design D9, D14, D15, D22; seam 1; test catalogue T5 #34–#45): the
