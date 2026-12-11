@@ -55,7 +55,7 @@ type HistoryLoadState = 'loading' | 'failed' | 'loaded';
                         —
                       }
                     </dd>
-                    <dt class="text-muted-ink">Delivered</dt>
+                    <dt class="text-muted-ink">Handed over</dt>
                     <dd class="m-0" data-testid="delivered-at">
                       @if (delivery.deliveredAt; as at) {
                         <time [attr.datetime]="at">{{ localTime(at) }}</time>
