@@ -20,6 +20,8 @@ export class AuthStore {
   private signInCallbackOperation: Promise<string> | undefined;
   private signOutCallbackOperation: Promise<void> | undefined;
   private unauthorizedSessionCleared = false;
+  /** Set once a redirect callback applied a session; a later initialization result must never replace it (#54). */
+  private callbackSessionApplied = false;
 
   readonly initialized = this.initializedState.asReadonly();
   readonly busy = this.busyState.asReadonly();
@@ -101,9 +103,11 @@ export class AuthStore {
     this.errorState.set(null);
     try {
       const session = await this.oidc.initialize();
+      if (this.callbackSessionApplied) return;
       if (session) this.applySession(session);
       else this.clearLocalState();
     } catch {
+      if (this.callbackSessionApplied) return;
       this.clearLocalState();
       this.errorState.set({
         code: 'initialization_failed',
@@ -138,6 +142,7 @@ export class AuthStore {
       const session = await this.oidc.completeSignInCallback(callbackUrl);
       if (session.expired) throw new Error('Expired callback session');
       this.applySession(session);
+      this.callbackSessionApplied = true;
       return safeReturnUrl(session.returnUrl, this.fallbackUrl);
     } catch {
       await this.oidc.clearSession();
