@@ -205,7 +205,7 @@ function parseProvisionMetadata(stdout: string): ProvisionMetadata {
 
 export interface PublicSpaConfig {
   identityAuthority: string;
-  customerApiBaseUrl: string;
+  apiBaseUrl: string;
   clientId: string;
   scopes: string;
 }
@@ -216,9 +216,9 @@ export function assertPublicSpaConfig(config: PublicSpaConfig): void {
       `blocked-preflight: SPA identityAuthority ${config.identityAuthority} does not match the fixed loopback topology`,
     );
   }
-  if (config.customerApiBaseUrl !== E2E_CUSTOMER_API_ORIGIN) {
+  if (config.apiBaseUrl !== E2E_CUSTOMER_API_ORIGIN) {
     throw new BlockedPreflightError(
-      `blocked-preflight: SPA customerApiBaseUrl ${config.customerApiBaseUrl} does not match the fixed loopback topology`,
+      `blocked-preflight: SPA apiBaseUrl ${config.apiBaseUrl} does not match the fixed loopback topology`,
     );
   }
   if (!config.clientId || !config.scopes) {

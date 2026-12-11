@@ -1,12 +1,12 @@
 # Talabat frontend — project context
 
-Angular 22 SPAs for a Talabat-style food-delivery platform. Only the **Customer** app exists today.
+Angular 22 SPAs for a Talabat-style food-delivery platform. Two apps exist: **Customer** and **Delivery Agent** (Phase 5).
 
 - This repo: `D:\link-dev\talabat-frontend` → `github.com/engakhattab/talabat-frontend`, default branch `master`.
   The Angular CLI workspace lives in `talabat-web/` (run npm/ng commands there).
 - Backend (system of record for every rule and contract): `D:\link-dev\talabat` →
   `github.com/engakhattab/Talabat_API` (`main`). Its `CLAUDE.md` and `PROJECT_STATUS_REPORT.md` describe the APIs.
-- Governing rules: `.specify/memory/constitution.md` (v2.0.0). It wins over tutorials or general Angular habits;
+- Governing rules: `.specify/memory/constitution.md` (v2.1.0). It wins over tutorials or general Angular habits;
   report conflicts to the user instead of working around them.
 
 ## Workspace (`talabat-web/angular.json`)
@@ -14,14 +14,18 @@ Angular 22 SPAs for a Talabat-style food-delivery platform. Only the **Customer*
 | Project | Path alias | Purpose |
 |---|---|---|
 | `customer` (app, port 4200) | — | Customer SPA: catalog, menu, onboarding, profile/addresses, cart, checkout, orders |
+| `delivery` (app, port 4300) | — | Delivery Agent SPA: sign-in + `/application` states, Availability, queue + claim, active delivery lifecycle, history; operations skin (`DESIGN.md` §8.1) |
 | `api-customer` | `@talabat/api-customer` | **Generated** client for the Customer API — never hand-edit |
-| `core-config` | `@talabat/core-config` | Runtime config from `projects/customer/public/assets/config.json` (`APP_CONFIG`) |
+| `api-delivery` | `@talabat/api-delivery` | **Generated** client for the Delivery API — never hand-edit |
+| `core-config` | `@talabat/core-config` | App-neutral runtime config (`APP_CONFIG`) from each app's `public/assets/config.json`; each app owns its poll keys |
 | `core-auth` | `@talabat/core-auth` | `oidc-client-ts` Authorization Code + PKCE, in-memory token store, guard, interceptor |
-| `core-http` | `@talabat/core-http` | Correlation-ID + ProblemDetails interceptors → typed `AppError` / `AppErrorCode` |
+| `core-http` | `@talabat/core-http` | Correlation-ID + ProblemDetails interceptors → app-neutral transport error (backend code as an untrusted string); each app maps it to its own typed error |
 | `shared-ui` | `@talabat/shared-ui` | Domain-free primitives (Button, Card, Input, StatusChip, Spinner, Empty/ErrorState, DialogService) |
 | `shared-util` | `@talabat/shared-util` | Money pipe, date formatting |
 
-Customer app layout: `projects/customer/src/app/{core,layout,ui,features/<feature>}`, with lazy feature routes.
+App layout: `projects/<app>/src/app/{core,layout,ui,features/<feature>}`, with lazy feature routes. The Customer's
+`AppError` / `AppErrorCode` live in `projects/customer/src/app/core/errors`; the Delivery app's `DeliveryError` /
+`DeliveryErrorCode` live in `projects/delivery/src/app/core/errors`.
 
 ## Non-negotiable rules (summary of the constitution)
 
@@ -34,11 +38,14 @@ Customer app layout: `projects/customer/src/app/{core,layout,ui,features/<featur
   `input()/output()`, `inject()`, Signal Forms. Prohibited: NgModule, `*ngIf/*ngFor`, `@Input/@Output`, constructor DI,
   Reactive Forms/FormBuilder, BehaviorSubject for local state, zone.js, Karma/Jasmine, Angular Material, NgRx.
 - **Auth**: PKCE via `Talabat.Identity` (https://localhost:7237); no app-owned login/register UI; tokens in memory
-  only; bearer token attached only for an exact origin + `/api/me` path-boundary match.
-- **Errors**: features branch on typed `AppErrorCode` (from the ProblemDetails root `errorCode`), never on raw
+  only; bearer token attached only for an exact origin + path-boundary match on the app's protected prefix
+  (Customer `/api/me`, Delivery `/api/agent`).
+- **Errors**: features branch on their app's typed code (`AppErrorCode` / `DeliveryErrorCode`, from the ProblemDetails
+  root `errorCode`), never on raw
   status or message text. Every server-driven view renders loading, error, empty/not-found, and data states.
-- **Routing**: lazy routes; `authGuard` before `profileGuard`; guards return `UrlTree`. `GET /api/me/profile` 404 is
-  the single "no profile" signal.
+- **Routing**: lazy routes; guards return `UrlTree`. Customer: `authGuard` before `profileGuard`; `GET /api/me/profile`
+  404 is the single "no profile" signal. Delivery: `authGuard` before `deliveryAccessGuard`, which sends a person
+  without the `DeliveryAgent` role (read from the ID token) to `/application`.
 - **UI**: Tailwind v4 `@theme` tokens + Angular CDK only; logical CSS properties only (`ps/pe/ms/me`); responsive at
   320/768/1280px and 200% zoom; touch targets ≥ 42px (customer) / 56px (delivery). Design source:
   `talabat-web/DESIGN.md` only (direction A, "Cairo evening market"; written by ticket T3; see `docs/adr/0001-replace-fooddash-with-direction-a.md`).
@@ -59,26 +66,38 @@ Customer app layout: `projects/customer/src/app/{core,layout,ui,features/<featur
 ```bash
 npm ci
 npx ng test customer --watch=false
+npx ng test delivery --watch=false
 npx ng test core-auth --watch=false
 npm run build:customer:production
+npm run build:delivery:production
 npm run api:gen
 npm run api:verify
 npm run e2e:preflight
+npm run e2e:delivery:preflight
+npm run e2e:delivery
 ```
 
 - Library test targets: `core-config`, `core-auth`, `core-http`, `shared-ui`, `shared-util` (Vitest via
-  `@angular/build:unit-test`). `npm run test:openapi-tools` tests the contract tooling.
-- `api:gen` = `api:copy` (byte-copies `customer-api.json` and `delivery-api.json` from `../../talabat/src/...`, or
-  `E2E_BACKEND_ROOT`) + builds the custom Maven generator in `tools/talabat-openapi-generator` (needs a **JDK**) +
-  generates `projects/api-customer`. Only the Customer client is generated today; `openapi/delivery-api.json` is
-  copied but unused, and there is no `admin-api.json` yet.
-- `build:customer:production` also runs `tools/verify-customer-bundle.mjs` (bundle audit; budgets: initial 1MB error).
+  `@angular/build:unit-test`). `npm run test:openapi-tools` tests the contract tooling;
+  `npm run test:build-tools` tests the bundle audit.
+- `api:gen` = `api:copy` (byte-copies `customer-api.json`, `delivery-api.json` and `admin-api.json` from
+  `../../talabat/src/...`, or `E2E_BACKEND_ROOT`) + builds the custom Maven generator in
+  `tools/talabat-openapi-generator` (needs a **JDK**) + generates `projects/api-customer` and `projects/api-delivery`
+  (`api:gen:customer` / `api:gen:delivery`). `openapi/admin-api.json` is copied but no Admin client is generated.
+  The Delivery client emits enums as string-literal unions; the Customer client keeps TS string enums.
+- `build:<app>:production` also runs `tools/verify-app-bundle.mjs <app>` (bundle audit: no `features/**` code in the
+  main bundle; budgets: initial 1MB error). `verify-customer-bundle.mjs` only delegates to it.
 - Playwright E2E (`e2e/`) needs the backend running and credentials in `E2E_CUSTOMER_EMAIL` / `E2E_CUSTOMER_PASSWORD`
   (never commit them); endpoints are overridable with `E2E_IDENTITY_ORIGIN`, `E2E_CUSTOMER_API_ORIGIN`, `E2E_SPA_URL`.
-  The runbook is `talabat-web/docs/customer-release-runbook.md`.
-- CI: `.github/workflows/customer-ci.yml` (staged unit tests, client verify, prod build). Its `live-e2e` job runs
+  The Delivery suite (`e2e-delivery/`, `playwright.delivery.config.ts`) also needs `E2E_AGENT_PASSWORD`; its browserless
+  helper tests run with `npm run test:e2e-delivery-support`. The runbook for both is
+  `talabat-web/docs/customer-release-runbook.md`.
+- CI: `.github/workflows/frontend-ci.yml` (staged unit tests for every library and both apps, tooling tests, Delivery
+  E2E support tests, client verify, Customer and Delivery prod builds). Its `live-e2e` job runs
   only on manual dispatch and merely probes already-running services — it does not start the backend or SPA.
 - GitHub: use `gh` (logged in as `engakhattab`); if Bash cannot find it, use `"/c/Program Files/GitHub CLI/gh.exe"`.
+  If its GraphQL calls (`gh pr create`, `gh pr checks`, `gh issue view`) time out from this machine, use the REST API
+  through `gh api` instead (for example `gh api repos/<owner>/<repo>/commits/<sha>/check-runs`).
 
 ## Local environment gotchas
 
@@ -90,11 +109,14 @@ npm run e2e:preflight
 - npm 11 blocks package install scripts until approved. The five it lists (openapi-generator-cli, @parcel/watcher,
   esbuild, lmdb, msgpackr-extract) are not needed (donation message / prebuilt binaries exist) — leave them blocked.
 - Full stack locally: the backend repo's `.claude/launch.json` has `identity`, `customer-api` and `customer-web`
-  (this app on http://localhost:4200). Start the backend hosts one at a time — concurrent `dotnet run` builds can
+  (this app on http://localhost:4200). The Delivery app runs with `npx ng serve delivery` on http://localhost:4300
+  (Identity client `talabat-delivery-spa`, Delivery API https://localhost:7225). Start the backend hosts one at a time — concurrent `dotnet run` builds can
   lock shared assemblies.
 - Repos were copied from another machine: git reports "dubious ownership"; prefix git with `git -c safe.directory=*`.
 - `.gitignore` ignores `*.log`, `dist/`, `node_modules/`, Playwright `test-results/` and `playwright-report/`.
-- Line endings: the index is LF (`core.autocrlf=true`); never stage with `core.autocrlf=false`.
+- Line endings: the index is LF (`core.autocrlf=true`); never stage with `core.autocrlf=false`. On a Windows checkout
+  `api:verify` can report drift only in `api-*/src/.openapi-generator-ignore` (CRLF vs the generator's LF); CI on
+  Linux is not affected.
 
 ## Backend contract facts the UI depends on
 
@@ -107,8 +129,8 @@ npm run e2e:preflight
 
 Current position: see [`ROADMAP.md`](https://github.com/engakhattab/Talabat_API/blob/main/ROADMAP.md) in the backend repository (`D:\link-dev\talabat\ROADMAP.md`) (kept up to date there only). This file carries no phase number.
 
-- The Delivery app plan is `docs/talabat-delivery-frontend-roadmap.md`; the constitution's Scope Guard still lists
-  `delivery` as deferred, so confirm with the user before starting it.
+- The Delivery Agent app is in scope from constitution v2.1.0 (Phase 5). Its plan is
+  `specs/007-delivery-agent-app/design.md`, which supersedes `docs/talabat-delivery-frontend-roadmap.md` where they differ (D1).
 - Admin and Restaurant Owner apps are out of scope per the constitution's Scope Guard.
 
 ## Agent skills
@@ -123,4 +145,5 @@ Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-
 
 ### Domain docs
 
-Single-context: root `GLOSSARY.md` + `docs/adr/`. See `docs/agents/domain.md`.
+Single-context: the glossary is the backend `CONTEXT.md` (`D:\link-dev\talabat\CONTEXT.md`) plus the frontend `docs/adr/`. See
+`docs/agents/domain.md`.

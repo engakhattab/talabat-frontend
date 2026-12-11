@@ -3,11 +3,11 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { Subject } from 'rxjs';
 import { CartResponse } from '@talabat/api-customer';
-import { AppError, AppErrorCode } from '@talabat/core-http';
 import { DialogService } from '@talabat/shared-ui';
 
 import { CartPage } from './cart.page';
 import { CartNotice, CartStore } from '../cart.store';
+import { AppError, AppErrorCode } from '../../../core/errors/app-error';
 
 describe('CartPage', () => {
   let fixture: ComponentFixture<CartPage>;

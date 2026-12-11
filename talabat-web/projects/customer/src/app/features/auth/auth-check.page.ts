@@ -1,8 +1,8 @@
 import { Component, computed, inject, resource } from '@angular/core';
 import { CustomerApiService } from '@talabat/api-customer';
-import { AppError, AppErrorCode } from '@talabat/core-http';
 import { ErrorStateComponent, SpinnerComponent } from '@talabat/shared-ui';
 import { firstValueFrom } from 'rxjs';
+import { AppError, AppErrorCode } from '../../core/errors/app-error';
 
 @Component({
   selector: 'tal-auth-check-page',

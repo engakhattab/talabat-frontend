@@ -70,6 +70,73 @@
         }
       }
     },
+    "delivery": {
+      "projectType": "application",
+      "schematics": {},
+      "root": "projects/delivery",
+      "sourceRoot": "projects/delivery/src",
+      "prefix": "app",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "browser": "projects/delivery/src/main.ts",
+            "tsConfig": "projects/delivery/tsconfig.app.json",
+            "assets": [
+              {
+                "glob": "**/*",
+                "input": "projects/delivery/public"
+              }
+            ],
+            "styles": ["projects/delivery/src/styles.css"]
+          },
+          "configurations": {
+            "production": {
+              "budgets": [
+                {
+                  "type": "initial",
+                  "maximumWarning": "500kB",
+                  "maximumError": "1MB"
+                },
+                {
+                  "type": "anyComponentStyle",
+                  "maximumWarning": "4kB",
+                  "maximumError": "8kB"
+                }
+              ],
+              "outputHashing": "all"
+            },
+            "development": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true
+            }
+          },
+          "defaultConfiguration": "production"
+        },
+        "serve": {
+          "builder": "@angular/build:dev-server",
+          "options": {
+            "port": 4300
+          },
+          "configurations": {
+            "production": {
+              "buildTarget": "delivery:build:production"
+            },
+            "development": {
+              "buildTarget": "delivery:build:development"
+            }
+          },
+          "defaultConfiguration": "development"
+        },
+        "test": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "tsConfig": "projects/delivery/tsconfig.spec.json"
+          }
+        }
+      }
+    },
     "core-config": {
       "projectType": "library",
       "root": "projects/core-config",
@@ -110,6 +177,26 @@
             },
             "development": {
               "tsConfig": "projects/api-customer/tsconfig.lib.json"
+            }
+          },
+          "defaultConfiguration": "production"
+        }
+      }
+    },
+    "api-delivery": {
+      "projectType": "library",
+      "root": "projects/api-delivery",
+      "sourceRoot": "projects/api-delivery/src",
+      "prefix": "tal",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:ng-packagr",
+          "configurations": {
+            "production": {
+              "tsConfig": "projects/api-delivery/tsconfig.lib.prod.json"
+            },
+            "development": {
+              "tsConfig": "projects/api-delivery/tsconfig.lib.json"
             }
           },
           "defaultConfiguration": "production"

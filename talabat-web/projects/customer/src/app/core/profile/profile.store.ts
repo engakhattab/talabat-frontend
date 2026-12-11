@@ -7,9 +7,9 @@ import {
   ProfileResponse,
   UpdateProfileRequest,
 } from '@talabat/api-customer';
-import { AppError, AppErrorCode } from '@talabat/core-http';
 import { AuthStore } from '@talabat/core-auth';
 import { firstValueFrom } from 'rxjs';
+import { AppError, AppErrorCode } from '../errors/app-error';
 
 export type ProfileLoadState = 'idle' | 'loading' | 'loaded' | 'missing' | 'error';
 

@@ -135,11 +135,70 @@ Fixed topology:
 
 Set `E2E_CUSTOMER_EMAIL` and `E2E_CUSTOMER_PASSWORD` in the invoking process without printing them. Run preflight before the E2E suite. A successful preflight runs the backend-owned `prepare` operation against the real Development/E2E database and consumes its JSON metadata for the marker-owned restaurant, happy product, negative product, and baseline addresses. Do not create a local `prepare.json`, hardcode generated IDs, substitute personal credentials/mocks/SQL edits, or toggle shared developer catalog rows. If the provisioner is missing or invalid, stop: Phase 11 remains blocked.
 
-## CI timing/failure convention (`.github/workflows/customer-ci.yml`)
+## Delivery Agent E2E suite (Phase 5, design D20)
 
-- Fast PR validation runs one named step per stage (`Stage openapi-tools`, `Stage generated-client verify`, each library, `Stage customer tests`, `Stage production build and bundle audit`). No aggregate `verify` wrapper exists.
+The Delivery app has its own Playwright configuration, `playwright.delivery.config.ts`, with specs in `e2e-delivery/`.
+The Customer configuration (`testDir: ./e2e`) never runs them. It has two projects:
+
+- `support` runs `npm run test:e2e-delivery-support`. These are browserless tests of the suite's own helpers: the
+  bearer-boundary predicate, parsing of the provisioner output, the credential check and the SPA config check. They
+  need no backend, and CI runs them on every push.
+- `chromium` runs `npm run e2e:delivery:preflight`, then `npm run e2e:delivery`. This is the live gate suite.
+  Run it manually only.
+
+Fixed topology:
+
+| Service | Required URL | Readiness proof |
+|---|---|---|
+| Delivery SPA | `http://localhost:4300` | `/assets/config.json` names Identity :7237, the Delivery API :7225 and `talabat-delivery-spa` |
+| Identity | `https://localhost:7237` | `/.well-known/openid-configuration` |
+| Delivery API | `https://localhost:7225` | `/health` returns `Healthy` |
+
+Startup, one host at a time, because concurrent `dotnet run` builds lock shared assemblies:
+
+```powershell
+dotnet run --project D:\link-dev\talabat\src\Talabat\Talabat.Delivery.API --launch-profile https
+dotnet run --project D:\link-dev\talabat\src\Talabat\Talabat.Identity --launch-profile https
+npx ng serve delivery
+```
+
+Start the Delivery API **before** Identity. The suite runs the backend provisioner with `dotnet run` on the Identity
+project. If another host's build has refreshed the shared assemblies after Identity started, that build cannot copy
+them over the running Identity host's files (MSB3026, "file is locked"). The provisioner then exits 1, and the suite
+stops with `blocked-preflight: provisioner 'prepare' exited 1 [no_code]`. To recover, restart Identity.
+
+Secrets come only from environment variables of the invoking process. Never print them, commit them or write them
+into config or fixtures:
+
+- `E2E_CUSTOMER_EMAIL` and `E2E_CUSTOMER_PASSWORD` are needed because `prepare` also creates the Customer fixtures.
+- `E2E_AGENT_PASSWORD` is the test agent's password. `prepare` sets it on the marker-owned agent
+  (`E2E:Provisioning:DeliveryAgentEmail` in the Identity appsettings).
+- `E2E_BACKEND_ROOT` is optional. Set it when the backend is not at `../../talabat` from `talabat-web`, for example
+  when you run from a git worktree.
+
+What the suite does, in order (serial: the agent holds one active delivery at a time):
+
+1. `beforeAll`: `prepare`, then `prepare-delivery`. This creates the `notReady` (kitchen Accepted) and
+   `readyForPickup` fixture orders and returns their delivery ids. Each queue card carries `data-delivery-id`.
+2. #67 runs on `notReady`: go offline, go online, claim, arrive. "Picked up" stays disabled and shows the kitchen
+   status. Then `advance-order --to ReadyForPickup` runs, and "Picked up" enables through the 10 s poll without a
+   reload. The scenario continues: out for delivery, then delivered. History shows the delivery as Delivered.
+3. #68 runs on `readyForPickup`: claim, then release. The delivery is back in the queue.
+4. #69: `prepare-delivery` heals the fixtures (`healed: true`), then the agent claims, arrives and picks up, and
+   reports a failure with the reason CustomerUnreachable. History shows "Delivery failed" and then "Reason: Customer
+   unreachable". The reason needs backend Talabat_API#63 (merged in PR #64).
+5. Every scenario ends with the network audit (#70). Each request with a bearer token went only to
+   `https://localhost:7225` under `/api/agent`, and no OIDC token was persisted in browser storage.
+6. `afterAll`: `restore-delivery` runs, also after a failure. It ends every fixture order and frees the agent.
+
+Artifacts go to `playwright-report/delivery/` and `test-results/delivery/` (both git-ignored). Failures attach a
+sanitized network summary in which `code`, `state` and `session_state` are redacted.
+
+## CI timing/failure convention (`.github/workflows/frontend-ci.yml`)
+
+- Fast PR validation runs one named step per stage. The stages are `Stage openapi-tools`, `Stage generated-client verify` (both clients), one per library, `Stage customer tests`, `Stage production build and bundle audit`, `Stage build-tools tests` (which includes the workflow test `tools/frontend-ci.test.mjs`), `Stage delivery E2E support tests`, `Stage delivery tests` and `Stage delivery production build and bundle audit`. No aggregate `verify` wrapper exists.
 - Every step reports name, wall-clock duration (GitHub Actions step timing), exit code, warnings, and its own stdout/stderr. A step timeout (`timeout-minutes`) identifies the failed stage directly.
-- The gated live-E2E job is separate, uses a shared-environment concurrency group to serialize the synthetic account, installs Chromium only, and never uploads credentials/tokens/storage state (failure artifacts are the sanitized report/trace only).
+- The gated live-E2E job runs only on `workflow_dispatch`. It runs the Customer suite, then the Delivery suite (with `E2E_AGENT_PASSWORD` from secrets). It is separate, uses a shared-environment concurrency group to serialize the synthetic account, installs Chromium only, and never uploads credentials/tokens/storage state (failure artifacts are the sanitized report/trace only).
 - Local recording: run each command below independently and append exit code/duration/evidence to the stage tables.
 
 ## Performance evidence (US5, T025/T026)

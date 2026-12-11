@@ -3,6 +3,7 @@ import { ActivatedRouteSnapshot, provideRouter, RouterStateSnapshot } from '@ang
 
 import { authGuard } from './auth.guard';
 
+import { AUTH_APP_OPTIONS } from './auth-app-options';
 import { OidcSession } from './auth.models';
 import { OIDC_ADAPTER, OidcAdapter, OidcLifecycleHandlers } from './oidc-adapter';
 import { AuthStore } from './auth.store';
@@ -37,7 +38,12 @@ describe('AuthStore', () => {
   beforeEach(() => {
     adapter = new FakeOidcAdapter();
     TestBed.configureTestingModule({
-      providers: [AuthStore, { provide: OIDC_ADAPTER, useValue: adapter }, provideRouter([])],
+      providers: [
+        AuthStore,
+        { provide: OIDC_ADAPTER, useValue: adapter },
+        { provide: AUTH_APP_OPTIONS, useValue: { protectedPathPrefix: '/api/me', fallbackUrl: '/restaurants' } },
+        provideRouter([]),
+      ],
     });
     store = TestBed.inject(AuthStore);
   });

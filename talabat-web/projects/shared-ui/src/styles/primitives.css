@@ -1,0 +1,296 @@
+/*
+ * Styles for the shared-ui primitives (design D5, ADR-0002). Owned by shared-ui so every app renders the
+ * primitives the same way. This sheet reads only semantic --tal-* variables; each app sets their values in its
+ * own stylesheet from its design tokens (talabat-web/DESIGN.md). Logical properties only.
+ *
+ * Semantic variables an app must set:
+ *   --tal-touch-target, --tal-touch-target-lg (the large button: an app's primary action)
+ *   --tal-color-text, --tal-color-text-muted, --tal-color-canvas, --tal-color-surface, --tal-color-subtle
+ *   --tal-color-border, --tal-color-border-strong, --tal-color-danger, --tal-color-backdrop
+ *   --tal-color-action, --tal-color-action-hover, --tal-color-action-tint, --tal-color-action-line, --tal-color-on-action
+ *   --tal-color-destructive, --tal-color-destructive-hover, --tal-color-on-destructive
+ *   --tal-chip-{success,warning,error,info,neutral}-bg, --tal-chip-{success,warning,error,info,neutral}-text
+ *   --tal-radius-md, --tal-radius-lg, --tal-shadow-sm, --tal-shadow-md, --tal-shadow-lg, --tal-font-display
+ */
+
+.tal-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+tal-card,
+tal-empty-state,
+tal-error-state {
+  display: block;
+}
+
+tal-button,
+tal-status-chip,
+tal-spinner {
+  display: inline-block;
+}
+
+@layer components {
+  .tal-button {
+    display: inline-flex;
+    min-height: var(--tal-touch-target);
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border: 1.5px solid transparent;
+    border-radius: 9999px;
+    padding-inline: 1.25rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition:
+      background-color 160ms ease,
+      box-shadow 160ms ease,
+      color 160ms ease,
+      transform 160ms ease;
+  }
+
+  .tal-button:active:not(:disabled) {
+    transform: translateY(1px);
+    box-shadow: var(--tal-shadow-md);
+  }
+
+  .tal-button:disabled {
+    cursor: not-allowed;
+    opacity: 0.4;
+  }
+
+  .tal-button--primary {
+    background: var(--tal-color-action);
+    color: var(--tal-color-on-action);
+  }
+
+  .tal-button--primary:hover:not(:disabled) {
+    background: var(--tal-color-action-hover);
+  }
+
+  .tal-button--secondary {
+    border-color: var(--tal-color-action);
+    background: transparent;
+    color: var(--tal-color-action);
+  }
+
+  .tal-button--secondary:hover:not(:disabled) {
+    background: var(--tal-color-action-tint);
+  }
+
+  .tal-button--ghost {
+    background: transparent;
+    color: var(--tal-color-text-muted);
+  }
+
+  .tal-button--ghost:hover:not(:disabled) {
+    background: var(--tal-color-subtle);
+  }
+
+  .tal-button--destructive {
+    background: var(--tal-color-destructive);
+    color: var(--tal-color-on-destructive);
+  }
+
+  .tal-button--destructive:hover:not(:disabled) {
+    background: var(--tal-color-destructive-hover);
+  }
+
+  .tal-button--size-lg {
+    min-height: var(--tal-touch-target-lg);
+    padding-inline: 1.75rem;
+    font-size: 1rem;
+  }
+
+  .tal-button--fluid {
+    display: inline-block;
+    width: 100%;
+  }
+
+  .tal-button--fluid > .tal-button {
+    width: 100%;
+  }
+
+  .tal-button__spinner {
+    width: 1rem;
+    height: 1rem;
+    border: 2px solid currentcolor;
+    border-inline-end-color: transparent;
+    border-radius: 9999px;
+    animation: tal-spin 750ms linear infinite;
+  }
+
+  .tal-card {
+    overflow: hidden;
+    border-radius: var(--tal-radius-md);
+    background: var(--tal-color-surface);
+    box-shadow: var(--tal-shadow-sm);
+  }
+
+  .tal-card--elevated {
+    box-shadow: var(--tal-shadow-md);
+  }
+
+  .tal-card__content {
+    padding: 1.125rem;
+  }
+
+  .tal-input-field {
+    display: grid;
+    gap: 0.25rem;
+    color: var(--tal-color-text);
+  }
+
+  .tal-input-field__label {
+    font-size: 0.75rem;
+    line-height: 1.125rem;
+  }
+
+  .tal-input {
+    min-height: var(--tal-touch-target);
+    border: 1px solid var(--tal-color-border);
+    border-radius: var(--tal-radius-md);
+    background: var(--tal-color-surface);
+    padding-inline: 0.875rem;
+    box-shadow: var(--tal-shadow-sm);
+  }
+
+  .tal-input:hover:not(:disabled) {
+    border-color: var(--tal-color-border-strong);
+  }
+
+  .tal-input:focus {
+    border-color: var(--tal-color-action);
+  }
+
+  .tal-input[aria-invalid='true'] {
+    border-color: var(--tal-color-danger);
+    background: var(--tal-color-action-tint);
+    box-shadow: none;
+  }
+
+  .tal-input:disabled {
+    cursor: not-allowed;
+    background: var(--tal-color-canvas);
+    box-shadow: none;
+  }
+
+  .tal-input-field__hint {
+    color: var(--tal-color-text-muted);
+    font-size: 0.75rem;
+  }
+
+  .tal-input-field__error {
+    color: var(--tal-color-danger);
+    font-size: 0.75rem;
+  }
+
+  .tal-status-chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 1.75rem;
+    border-radius: 9999px;
+    padding-inline: 0.75rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+
+  .tal-status-chip--success {
+    background: var(--tal-chip-success-bg);
+    color: var(--tal-chip-success-text);
+  }
+  .tal-status-chip--warning {
+    background: var(--tal-chip-warning-bg);
+    color: var(--tal-chip-warning-text);
+  }
+  .tal-status-chip--error {
+    background: var(--tal-chip-error-bg);
+    color: var(--tal-chip-error-text);
+  }
+  .tal-status-chip--info {
+    background: var(--tal-chip-info-bg);
+    color: var(--tal-chip-info-text);
+  }
+  .tal-status-chip--neutral {
+    background: var(--tal-chip-neutral-bg);
+    color: var(--tal-chip-neutral-text);
+  }
+
+  .tal-spinner {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .tal-spinner__indicator {
+    width: 2rem;
+    height: 2rem;
+    border: 3px solid var(--tal-color-subtle);
+    border-block-start-color: var(--tal-color-action);
+    border-radius: 9999px;
+    animation: tal-spin 750ms linear infinite;
+  }
+
+  .tal-state {
+    display: grid;
+    justify-items: center;
+    gap: 0.75rem;
+    border-radius: var(--tal-radius-md);
+    padding: 2rem 1.5rem;
+    text-align: center;
+  }
+
+  .tal-state h2 {
+    margin: 0;
+    font-family: var(--tal-font-display);
+    font-size: 1.125rem;
+    line-height: 1.5rem;
+  }
+  .tal-state p {
+    max-width: 36rem;
+    margin: 0;
+    color: var(--tal-color-text-muted);
+  }
+  .tal-state--empty {
+    background: var(--tal-color-surface);
+    box-shadow: var(--tal-shadow-sm);
+  }
+  .tal-state--error {
+    border: 1px solid var(--tal-color-action-line);
+    background: var(--tal-color-action-tint);
+  }
+}
+
+.tal-dialog-backdrop {
+  background: var(--tal-color-backdrop);
+}
+
+.tal-dialog-panel,
+.tal-sheet-panel {
+  max-height: min(90dvh, 48rem);
+  overflow: auto;
+  border-radius: var(--tal-radius-lg);
+  background: var(--tal-color-surface);
+  box-shadow: var(--tal-shadow-lg);
+}
+
+.tal-sheet-panel {
+  align-self: end;
+  width: min(100%, 42rem);
+  max-height: 85dvh;
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+
+@keyframes tal-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

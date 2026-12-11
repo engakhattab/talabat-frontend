@@ -1,11 +1,12 @@
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { CreateProfileRequest, CustomerApiService } from '@talabat/api-customer';
-import { AppError, AppErrorCode } from '@talabat/core-http';
 import { SpinnerComponent } from '@talabat/shared-ui';
 import { safeReturnUrl } from '@talabat/core-auth';
 import { ProfileStore } from '../../../core/profile/profile.store';
 import { OnboardingFormComponent } from '../components/onboarding-form.component';
+import { CUSTOMER_AUTH_OPTIONS } from '../../../core/auth/customer-auth-options';
+import { AppError, AppErrorCode } from '../../../core/errors/app-error';
 
 @Component({
   selector: 'tal-onboarding-page',
@@ -44,7 +45,7 @@ export class OnboardingPage implements OnInit {
 
   private readonly returnUrl = computed(() => {
     const fromQuery = this.route.snapshot.queryParams['returnUrl'];
-    return safeReturnUrl(fromQuery);
+    return safeReturnUrl(fromQuery, CUSTOMER_AUTH_OPTIONS.fallbackUrl);
   });
 
   protected readonly loading = computed(() => this.profileStore.state() === 'loading');

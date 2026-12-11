@@ -2,10 +2,15 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 // Gate finding G1: DESIGN.md §2.1 text contrast rule — small text needs WCAG AA 4.5:1.
-const css = readFileSync(join(process.cwd(), 'projects/customer/src/styles.css'), 'utf8');
+// The Customer ships its own stylesheet plus the shared-ui primitives sheet it imports (design D5).
+const css = ['projects/customer/src/styles.css', 'projects/shared-ui/src/styles/primitives.css']
+  .map((path) => readFileSync(join(process.cwd(), path), 'utf8'))
+  .join('\n');
 
+/** Resolves a custom property to its hex value, following `var(--other)` references. */
 function token(name: string): string {
-  const match = new RegExp(`${name}:\\s*(#[0-9a-fA-F]{6})`, 'u').exec(css);
+  const match = new RegExp(`${name}:\\s*(#[0-9a-fA-F]{6}|var\\((--[\\w-]+)\\))`, 'u').exec(css);
+  if (match?.[2]) return token(match[2]);
   if (!match?.[1]) throw new Error(`token ${name} not found in styles.css`);
   return match[1];
 }
