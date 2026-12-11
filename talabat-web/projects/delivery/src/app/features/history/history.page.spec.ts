@@ -163,5 +163,50 @@ describe('History screen', () => {
       expect(records().map((record) => record.getAttribute('data-delivery-id'))).toEqual(['32', '31', '30']);
     });
   });
+
+  describe('#63 record content', () => {
+    function part(record: HTMLElement, testId: string): HTMLElement | null {
+      return record.querySelector<HTMLElement>(`[data-testid="${testId}"]`);
+    }
+
+    it('shows the status in words, the drop-off address and both times in local time', async () => {
+      await open(historyReads([delivered]));
+      const [record] = records();
+      if (!record) throw new Error('no record rendered');
+
+      expect(part(record, 'record-status')?.textContent?.trim()).toBe('Delivered');
+      expect(record.textContent).toContain('Maarouf Street, Building 16, Floor 3, Cairo');
+
+      const assigned = part(record, 'assigned-at')?.querySelector('time');
+      const deliveredAt = part(record, 'delivered-at')?.querySelector('time');
+      // The machine-readable value is the API's UTC instant; the visible text is a local date and time
+      // (Dec 10 in every time zone from UTC−8 to UTC+14 for these instants), never the raw ISO string.
+      expect(assigned?.getAttribute('datetime')).toBe('2026-12-10T08:30:00Z');
+      expect(deliveredAt?.getAttribute('datetime')).toBe('2026-12-10T09:05:00Z');
+      for (const time of [assigned, deliveredAt]) {
+        expect(time?.textContent).toMatch(/Dec 1[01], 2026/);
+        expect(time?.textContent).toMatch(/\d{1,2}:\d{2}\s?[AP]M/);
+        expect(time?.textContent).not.toContain('T0');
+      }
+    });
+
+    it('shows "—" for a time the API returns as null, and leaves out a missing floor', async () => {
+      const underway: DeliveryHistoryResponse = {
+        ...delivered,
+        status: 'OutForDelivery',
+        floor: null,
+        deliveredAt: null,
+      };
+      await open(historyReads([underway]));
+      const [record] = records();
+      if (!record) throw new Error('no record rendered');
+
+      expect(part(record, 'delivered-at')?.textContent).toContain('—');
+      expect(part(record, 'delivered-at')?.querySelector('time')).toBeNull();
+      expect(part(record, 'assigned-at')?.querySelector('time')).not.toBeNull();
+      expect(record.textContent).toContain('Maarouf Street, Building 16, Cairo');
+      expect(part(record, 'record-status')?.textContent?.trim()).toBe('On the way to the customer');
+    });
+  });
 });
 
