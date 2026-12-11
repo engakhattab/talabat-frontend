@@ -136,7 +136,8 @@ Here is how one live scenario runs (`e2e-delivery/delivery-lifecycle.spec.ts`):
 | `0df1150` | red (live) | The live suite: the preflight passes, and #67 fails at sign-in on the missing role claim. |
 | `7b11d92` | docs | The runbook section. |
 | `115a638` | test | The failed-reason check is enabled after Talabat_API#63 merged. |
-| later | green (live) | The full live run after backend B3. Recorded in the PR. |
+| `accef3a` | docs | This walkthrough. |
+| `4b6bdb4` | green (live) | After backend B3 (role in the ID token), the run reached the queue notices, which the suite had copied in short form. With the exact copy: 5 passed, 0 failed, 0 skipped. A deliberate break ("Picked up" always enabled) failed #67, and the suite passed again after the revert. |
 
 ## 6. Self-check questions
 
