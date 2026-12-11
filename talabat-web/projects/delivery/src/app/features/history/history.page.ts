@@ -1,7 +1,16 @@
 import { Component, inject, signal } from '@angular/core';
 import { DeliveriesApiService, DeliveryHistoryResponse } from '@talabat/api-delivery';
-import { EmptyStateComponent, ErrorStateComponent, SpinnerComponent } from '@talabat/shared-ui';
+import {
+  EmptyStateComponent,
+  ErrorStateComponent,
+  SpinnerComponent,
+  StatusChipComponent,
+} from '@talabat/shared-ui';
+import { formatDateTime } from '@talabat/shared-util';
 import { firstValueFrom } from 'rxjs';
+
+import { addressLine } from '../../ui/address-line';
+import { DELIVERY_STATUS_COPY } from '../../ui/delivery-status-copy';
 
 /** Where the read of the history stands. */
 type HistoryLoadState = 'loading' | 'failed' | 'loaded';
@@ -9,11 +18,12 @@ type HistoryLoadState = 'loading' | 'failed' | 'loaded';
 /**
  * "Your deliveries" (design D19, user stories 51–56): every delivery the agent was assigned, from
  * `GET /api/agent/deliveries/history`, in the order the API returns it (newest first), active ones included. There
- * is no pagination and no client filter: the backend decides what belongs here.
+ * is no pagination and no client filter: the backend decides what belongs here. Status is written in words; a time
+ * the API returns as null shows "—", never a guessed value.
  */
 @Component({
   selector: 'tal-history-page',
-  imports: [EmptyStateComponent, ErrorStateComponent, SpinnerComponent],
+  imports: [EmptyStateComponent, ErrorStateComponent, SpinnerComponent, StatusChipComponent],
   template: `
     <h1 class="tal-ops-page-title">Your deliveries</h1>
     <section data-testid="history">
@@ -26,7 +36,35 @@ type HistoryLoadState = 'loading' | 'failed' | 'loaded';
         } @else {
           <ul class="flex flex-col gap-3">
             @for (delivery of deliveries(); track delivery.id) {
-              <li data-testid="history-record" [attr.data-delivery-id]="delivery.id"></li>
+              <li data-testid="history-record" [attr.data-delivery-id]="delivery.id">
+                <article class="tal-card p-4">
+                  <p class="mb-2 font-semibold" data-testid="record-status">
+                    <tal-status-chip [label]="statusCopy[delivery.status]" tone="neutral" />
+                  </p>
+                  <h2 class="text-sm font-semibold text-muted-ink">Deliver to</h2>
+                  <p class="mt-1">
+                    {{ address(delivery) }}
+                  </p>
+                  <dl class="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+                    <dt class="text-muted-ink">Assigned</dt>
+                    <dd class="m-0" data-testid="assigned-at">
+                      @if (delivery.assignedAt; as at) {
+                        <time [attr.datetime]="at">{{ localTime(at) }}</time>
+                      } @else {
+                        —
+                      }
+                    </dd>
+                    <dt class="text-muted-ink">Delivered</dt>
+                    <dd class="m-0" data-testid="delivered-at">
+                      @if (delivery.deliveredAt; as at) {
+                        <time [attr.datetime]="at">{{ localTime(at) }}</time>
+                      } @else {
+                        —
+                      }
+                    </dd>
+                  </dl>
+                </article>
+              </li>
             }
           </ul>
         }
@@ -47,6 +85,12 @@ export class HistoryPage {
 
   protected readonly loadState = signal<HistoryLoadState>('loading');
   protected readonly deliveries = signal<readonly DeliveryHistoryResponse[]>([]);
+  protected readonly statusCopy = DELIVERY_STATUS_COPY;
+
+  /** The API sends UTC instants; the agent reads them in the device's local time. */
+  protected readonly localTime = (instant: string): string => formatDateTime(instant);
+  protected readonly address = (delivery: DeliveryHistoryResponse): string =>
+    addressLine(delivery.street, delivery.buildingNumber, delivery.floor, delivery.city);
 
   constructor() {
     void this.load();
