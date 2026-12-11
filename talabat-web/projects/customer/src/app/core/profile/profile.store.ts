@@ -1,4 +1,4 @@
-import { computed, effect, Injectable, inject, signal } from '@angular/core';
+import { computed, effect, Injectable, inject, signal, untracked } from '@angular/core';
 import {
   AddAddressRequest,
   AddressResponse,
@@ -29,6 +29,9 @@ export class ProfileStore {
   private readonly errorState = signal<AppError | null>(null);
   private readonly subjectState = signal<string | null>(null);
 
+  // The signed-in subject; a computed so a new user object for the same subject does not re-probe.
+  private readonly authSubject = computed(() => this.auth.user()?.subject ?? null);
+
   private inFlight: Promise<ProfileProbeResult> | undefined;
   private generation = 0;
 
@@ -41,12 +44,19 @@ export class ProfileStore {
   readonly canRetry = computed(() => this.state() === 'error');
 
   constructor() {
+    // Track only the auth state (signed in, and which subject). ensureLoaded()/reset() read and write
+    // the store's own signals; run them untracked so a state change (loading → error) cannot
+    // re-trigger this effect (#56).
     effect(() => {
-      if (this.auth.isAuthenticated()) {
-        void this.ensureLoaded();
-      } else {
-        this.reset();
-      }
+      const isAuthenticated = this.auth.isAuthenticated();
+      this.authSubject();
+      untracked(() => {
+        if (isAuthenticated) {
+          void this.ensureLoaded();
+        } else {
+          this.reset();
+        }
+      });
     });
   }
 
