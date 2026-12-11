@@ -143,6 +143,44 @@ describe('CartStore', () => {
     expect(store.cart()).toBeNull();
   });
 
+  describe('sign-in load effect (#56)', () => {
+    const forbidden: AppError = {
+      status: 403,
+      code: AppErrorCode.Unknown,
+      title: 'Forbidden',
+      isNetworkError: false,
+    };
+
+    // Runs pending effects and lets the load's promise chain settle, several times over, so a
+    // feedback loop between the effect and the store's own state shows up as extra requests.
+    const settleEffects = async (rounds = 5): Promise<void> => {
+      for (let round = 0; round < rounds; round += 1) {
+        TestBed.flushEffects();
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      }
+    };
+
+    it('requests the cart once when it keeps failing with 403 (no request loop)', async () => {
+      api.getCart.mockImplementation(() => throwError(() => forbidden));
+
+      await settleEffects();
+
+      expect(api.getCart).toHaveBeenCalledTimes(1);
+      expect(store.status()).toBe('error');
+      expect(store.error()).toEqual(forbidden);
+    });
+
+    it('loads the cart once on sign-in with no redundant reload', async () => {
+      api.getCart.mockImplementation(() => of(populatedCart));
+
+      await settleEffects();
+
+      expect(api.getCart).toHaveBeenCalledTimes(1);
+      expect(store.status()).toBe('loaded');
+      expect(store.cart()).toEqual(populatedCart);
+    });
+  });
+
   it('adds an item and applies the authoritative server cart', async () => {
     api.getCart.mockReturnValue(of(populatedCart));
     await store.loadCart();

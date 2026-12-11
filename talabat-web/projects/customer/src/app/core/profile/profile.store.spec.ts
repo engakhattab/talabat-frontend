@@ -159,6 +159,37 @@ describe('ProfileStore', () => {
     expect(store.canRetry()).toBe(true);
   });
 
+  describe('sign-in load effect (#56)', () => {
+    // Runs pending effects and lets the probe's promise chain settle, several times over, so a
+    // feedback loop between the effect and the store's own state shows up as extra requests.
+    const settleEffects = async (rounds = 5): Promise<void> => {
+      for (let round = 0; round < rounds; round += 1) {
+        TestBed.flushEffects();
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      }
+    };
+
+    it('probes the profile once when it keeps failing with 403 (no request loop)', async () => {
+      const forbidden: AppError = { status: 403, code: AppErrorCode.Unknown, title: 'Forbidden', isNetworkError: false };
+      api.getProfile.mockImplementation(() => throwError(() => forbidden));
+
+      await settleEffects();
+
+      expect(api.getProfile).toHaveBeenCalledTimes(1);
+      expect(store.state()).toBe('error');
+      expect(store.error()).toEqual(forbidden);
+    });
+
+    it('probes the profile once on sign-in when it loads', async () => {
+      api.getProfile.mockImplementation(() => of(profile));
+
+      await settleEffects();
+
+      expect(api.getProfile).toHaveBeenCalledTimes(1);
+      expect(store.state()).toBe('loaded');
+    });
+  });
+
   // Gate finding G2: authGuard and profileGuard run concurrently, so on a full reload ensureLoaded()
   // can be called while auth.initialize() is still restoring the session.
   it('waits for auth initialization before probing (reload while signed in)', async () => {
