@@ -1,17 +1,19 @@
-name: Customer CI
+name: Frontend CI
 
+# Design D21 (Phase 5 T8): one workflow for both SPAs. Every push builds and tests the Customer and the Delivery
+# Agent apps, all libraries and the contract tooling. The live E2E job runs only on manual dispatch.
 on:
   push:
     branches: ['**']
   pull_request:
     branches: ['master', 'feature/**']
-  # Manual trigger for the gated live-e2e job below (it runs only on workflow_dispatch/schedule).
+  # Manual trigger for the gated live-e2e job below (it runs only on workflow_dispatch).
   # NOTE: that job only probes already-running services on localhost; it does not start the
-  # backend or the SPA, so it needs a runner where those services are running.
+  # backend or the SPAs, so it needs a runner where those services are running.
   workflow_dispatch:
 
 concurrency:
-  group: customer-ci-${{ github.ref }}
+  group: frontend-ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -69,10 +71,12 @@ jobs:
         run: npm run build:customer:production
         timeout-minutes: 2
 
-      # Phase 5: the Delivery Agent app builds and tests beside the Customer one (design D21; T8 renames this
-      # workflow to frontend-ci.yml).
       - name: Stage build-tools tests
         run: npm run test:build-tools
+        timeout-minutes: 2
+
+      - name: Stage delivery E2E support tests
+        run: npm run test:e2e-delivery-support
         timeout-minutes: 2
 
       - name: Stage delivery tests
@@ -87,9 +91,9 @@ jobs:
     name: Live E2E (gated)
     runs-on: ubuntu-latest
     needs: frontend-validation
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+    if: github.event_name == 'workflow_dispatch'
     concurrency:
-      group: customer-e2e-shared-environment
+      group: frontend-e2e-shared-environment
       cancel-in-progress: false
     defaults:
       run:
@@ -123,6 +127,12 @@ jobs:
           echo "::group::SPA config readiness"
           curl -fsS --retry 30 --retry-delay 2 http://localhost:4200/assets/config.json
           echo "::endgroup::"
+          echo "::group::Delivery API readiness"
+          curl -fsS --retry 30 --retry-delay 2 https://localhost:7225/health
+          echo "::endgroup::"
+          echo "::group::Delivery SPA config readiness"
+          curl -fsS --retry 30 --retry-delay 2 http://localhost:4300/assets/config.json
+          echo "::endgroup::"
         env:
           NODE_TLS_REJECT_UNAUTHORIZED: '0'
 
@@ -140,11 +150,29 @@ jobs:
           E2E_CUSTOMER_EMAIL: ${{ secrets.E2E_CUSTOMER_EMAIL }}
           E2E_CUSTOMER_PASSWORD: ${{ secrets.E2E_CUSTOMER_PASSWORD }}
 
+      # Delivery Agent suite (design D20): runs after the Customer suite; its scenarios run one after another and it
+      # ends with restore-delivery.
+      - name: Delivery E2E preflight
+        run: npm run e2e:delivery:preflight
+        timeout-minutes: 3
+        env:
+          E2E_CUSTOMER_EMAIL: ${{ secrets.E2E_CUSTOMER_EMAIL }}
+          E2E_CUSTOMER_PASSWORD: ${{ secrets.E2E_CUSTOMER_PASSWORD }}
+          E2E_AGENT_PASSWORD: ${{ secrets.E2E_AGENT_PASSWORD }}
+
+      - name: Delivery E2E execution
+        run: npm run e2e:delivery
+        timeout-minutes: 10
+        env:
+          E2E_CUSTOMER_EMAIL: ${{ secrets.E2E_CUSTOMER_EMAIL }}
+          E2E_CUSTOMER_PASSWORD: ${{ secrets.E2E_CUSTOMER_PASSWORD }}
+          E2E_AGENT_PASSWORD: ${{ secrets.E2E_AGENT_PASSWORD }}
+
       - name: Upload sanitized failure artifacts
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: customer-e2e-failure
+          name: frontend-e2e-failure
           path: |
             talabat-web/playwright-report/
             talabat-web/test-results/

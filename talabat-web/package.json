@@ -21,7 +21,9 @@
     "test:build-tools": "node --test tools/verify-app-bundle.test.mjs tools/frontend-ci.test.mjs",
     "e2e:preflight": "playwright test --config playwright.config.ts e2e/preflight.spec.ts",
     "e2e": "playwright test --config playwright.config.ts",
-    "test:e2e-delivery-support": "playwright test --config playwright.delivery.config.ts --project support"
+    "test:e2e-delivery-support": "playwright test --config playwright.delivery.config.ts --project support",
+    "e2e:delivery:preflight": "playwright test --config playwright.delivery.config.ts --project chromium e2e-delivery/preflight.spec.ts",
+    "e2e:delivery": "playwright test --config playwright.delivery.config.ts --project chromium"
   },
   "private": true,
   "packageManager": "npm@11.16.0",
