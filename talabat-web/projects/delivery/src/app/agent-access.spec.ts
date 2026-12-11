@@ -55,7 +55,7 @@ describe('Delivery agent access', () => {
           provide: AgentStatusApiService,
           useValue: { getCurrentDeliveryAgentStatus: () => of({ status: 'Available' }), goOnline: vi.fn(), goOffline: vi.fn() },
         },
-        { provide: DeliveriesApiService, useValue: { getPendingDeliveries: () => of([]), getActiveDelivery: () => NEVER, assignDelivery: vi.fn() } },
+        { provide: DeliveriesApiService, useValue: { getPendingDeliveries: () => of([]), getActiveDelivery: () => NEVER, getDeliveryHistory: () => of([]), assignDelivery: vi.fn() } },
       ],
     });
     router = TestBed.inject(Router);
