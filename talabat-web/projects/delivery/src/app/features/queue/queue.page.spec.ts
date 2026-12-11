@@ -226,6 +226,14 @@ describe('Queue screen', () => {
       expect(cards()).toHaveLength(1);
     });
 
+    it('marks each card with its delivery id, so a tester can pick one delivery among same-restaurant cards', async () => {
+      await open(statusReads('Available'), () =>
+        of([pendingDelivery({ id: 7 }), pendingDelivery({ id: 3 })]),
+      );
+
+      expect(cards().map((card) => card.getAttribute('data-delivery-id'))).toEqual(['7', '3']);
+    });
+
     it('shows an empty state when no delivery is waiting', async () => {
       await open(statusReads('Available'), () => of([]));
 
