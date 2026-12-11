@@ -25,8 +25,9 @@ import {
   FailureReportDialogData,
   FailureReportOutcome,
 } from '../../ui/failure-report-dialog.component';
+import { addressLine } from '../../ui/address-line';
+import { DELIVERY_STATUS_COPY } from '../../ui/delivery-status-copy';
 import { KITCHEN_STATUS_COPY } from '../../ui/kitchen-status-copy';
-import { DELIVERY_STATUS_COPY } from './delivery-status-copy';
 import { ReleaseDialogComponent } from './release-dialog.component';
 
 /** Where the last read of the active delivery stands; `none` is the 404 "no active delivery" answer. */
@@ -417,11 +418,4 @@ function failureKeepMessage(error: DeliveryError | null): string | null {
     default:
       return 'We could not send this report. Your text is kept; try again.';
   }
-}
-
-/** "16 Maarouf Street, Building 4, Floor 1, Cairo"; a missing floor is left out. */
-function addressLine(street: string, building: string, floor: string | null, city: string): string {
-  return [street, `Building ${building}`, floor ? `Floor ${floor}` : null, city]
-    .filter((part): part is string => part !== null)
-    .join(', ');
 }
