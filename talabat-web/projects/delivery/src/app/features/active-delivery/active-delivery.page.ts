@@ -18,6 +18,7 @@ import { Observable, firstValueFrom } from 'rxjs';
 import { AvailabilityStore } from '../../core/availability/availability.store';
 import { DELIVERY_POLL_INTERVALS } from '../../core/config/delivery-poll-intervals';
 import { DeliveryError, DeliveryErrorCode, isDeliveryError } from '../../core/errors/delivery-error';
+import { isAccessDenied } from '../../core/errors/is-access-denied';
 import { QueueNoticeStore } from '../../core/notices/queue-notice.store';
 import { createPollScheduler } from '../../core/polling/poll-scheduler';
 import {
@@ -25,13 +26,14 @@ import {
   FailureReportDialogData,
   FailureReportOutcome,
 } from '../../ui/failure-report-dialog.component';
+import { AccessUnavailableComponent } from '../../ui/access-unavailable.component';
 import { addressLine } from '../../ui/address-line';
 import { DELIVERY_STATUS_COPY } from '../../ui/delivery-status-copy';
 import { KITCHEN_STATUS_COPY } from '../../ui/kitchen-status-copy';
 import { ReleaseDialogComponent } from './release-dialog.component';
 
 /** Where the last read of the active delivery stands; `none` is the 404 "no active delivery" answer. */
-type ActiveLoadState = 'loading' | 'failed' | 'none' | 'loaded';
+type ActiveLoadState = 'loading' | 'failed' | 'denied' | 'none' | 'loaded';
 
 type LifecycleAction = 'arrive' | 'pickUp' | 'outForDelivery' | 'deliver';
 type SecondaryAction = 'release' | 'fail';
@@ -53,99 +55,103 @@ interface LifecycleStep {
  */
 @Component({
   selector: 'tal-active-delivery-page',
-  imports: [ButtonComponent, ErrorStateComponent, RouterLink, SpinnerComponent, StatusChipComponent],
+  imports: [AccessUnavailableComponent, ButtonComponent, ErrorStateComponent, RouterLink, SpinnerComponent, StatusChipComponent],
   template: `
-    <h1 class="tal-ops-page-title">Active delivery</h1>
-    <p class="mb-2 font-semibold text-clay-ink" data-testid="active-notice" role="status" aria-live="polite">
-      {{ notice() }}
-    </p>
-    <section data-testid="active-delivery">
-      @if (delivery(); as current) {
-        <h2 #stepHeading class="mb-2 text-lg font-semibold" data-testid="step-heading" tabindex="-1">
-          <tal-status-chip [label]="statusText()" tone="neutral" />
-        </h2>
-        @if (refreshFailed()) {
-          <p class="mb-2 text-clay-ink">We couldn't refresh this delivery. This is the last state we read.</p>
-        }
-        @if (step(); as next) {
-          <div class="mb-4" data-testid="primary-action">
-            <tal-button
-              class="w-full"
-              size="lg"
-              [disabled]="!next.enabled || pending() !== null"
-              [busy]="pending() === next.action"
-              (pressed)="advance(next.action)"
-            >
-              {{ next.label }}
-            </tal-button>
-            @if (!next.enabled) {
-              <p class="mt-2 font-semibold text-clay-ink" data-testid="kitchen-status">
-                Not ready yet: {{ kitchenStatus() }}. "Picked up" turns on when the kitchen marks the order ready.
-              </p>
-            }
-          </div>
-        } @else {
-          <div class="mb-4" data-testid="read-only">
-            <p class="mb-2 text-muted-ink">There is nothing to do on this delivery from here.</p>
-            <tal-button variant="secondary" (pressed)="load()">Reload</tal-button>
-          </div>
-        }
-        <article class="tal-card mb-3 p-4" aria-labelledby="pickup-heading">
-          <h3 id="pickup-heading" class="text-sm font-semibold text-muted-ink">Pick up from</h3>
-          <p class="font-display text-xl font-medium">{{ current.restaurantName }}</p>
-          <p class="mt-1">{{ pickupAddress() }}</p>
-        </article>
-        <article class="tal-card mb-3 p-4" aria-labelledby="dropoff-heading">
-          <h3 id="dropoff-heading" class="text-sm font-semibold text-muted-ink">Deliver to</h3>
-          <p class="mt-1">{{ dropOffAddress() }}</p>
-          @if (current.customerPhoneNumber) {
-            <a
-              class="mt-2 inline-flex min-h-(--tal-touch-target) items-center font-semibold text-action underline"
-              [attr.href]="'tel:' + current.customerPhoneNumber"
-            >
-              Call the customer: {{ current.customerPhoneNumber }}
-            </a>
-          } @else {
-            <p class="mt-2 text-muted-ink">No phone number for this customer.</p>
+    @if (accessDenied()) {
+      <tal-access-unavailable />
+    } @else {
+      <h1 class="tal-ops-page-title">Active delivery</h1>
+      <p class="mb-2 font-semibold text-clay-ink" data-testid="active-notice" role="status" aria-live="polite">
+        {{ notice() }}
+      </p>
+      <section data-testid="active-delivery">
+        @if (delivery(); as current) {
+          <h2 #stepHeading class="mb-2 text-lg font-semibold" data-testid="step-heading" tabindex="-1">
+            <tal-status-chip [label]="statusText()" tone="neutral" />
+          </h2>
+          @if (refreshFailed()) {
+            <p class="mb-2 text-clay-ink">We couldn't refresh this delivery. This is the last state we read.</p>
           }
-        </article>
-        @if (secondary(); as other) {
-          <section class="mt-6 border-t border-line pt-4" data-testid="secondary-action" aria-labelledby="problem-heading">
-            <h3 id="problem-heading" class="mb-2 text-sm font-semibold text-muted-ink">
-              {{ other === 'release' ? 'Cannot pick this up?' : 'Cannot hand this over?' }}
-            </h3>
-            <tal-button
-              class="w-full"
-              variant="secondary"
-              [disabled]="pending() !== null"
-              [busy]="pending() === other"
-              (pressed)="other === 'release' ? confirmRelease() : reportFailure()"
+          @if (step(); as next) {
+            <div class="mb-4" data-testid="primary-action">
+              <tal-button
+                class="w-full"
+                size="lg"
+                [disabled]="!next.enabled || pending() !== null"
+                [busy]="pending() === next.action"
+                (pressed)="advance(next.action)"
+              >
+                {{ next.label }}
+              </tal-button>
+              @if (!next.enabled) {
+                <p class="mt-2 font-semibold text-clay-ink" data-testid="kitchen-status">
+                  Not ready yet: {{ kitchenStatus() }}. "Picked up" turns on when the kitchen marks the order ready.
+                </p>
+              }
+            </div>
+          } @else {
+            <div class="mb-4" data-testid="read-only">
+              <p class="mb-2 text-muted-ink">There is nothing to do on this delivery from here.</p>
+              <tal-button variant="secondary" (pressed)="load()">Reload</tal-button>
+            </div>
+          }
+          <article class="tal-card mb-3 p-4" aria-labelledby="pickup-heading">
+            <h3 id="pickup-heading" class="text-sm font-semibold text-muted-ink">Pick up from</h3>
+            <p class="font-display text-xl font-medium">{{ current.restaurantName }}</p>
+            <p class="mt-1">{{ pickupAddress() }}</p>
+          </article>
+          <article class="tal-card mb-3 p-4" aria-labelledby="dropoff-heading">
+            <h3 id="dropoff-heading" class="text-sm font-semibold text-muted-ink">Deliver to</h3>
+            <p class="mt-1">{{ dropOffAddress() }}</p>
+            @if (current.customerPhoneNumber) {
+              <a
+                class="mt-2 inline-flex min-h-(--tal-touch-target) items-center font-semibold text-action underline"
+                [attr.href]="'tel:' + current.customerPhoneNumber"
+              >
+                Call the customer: {{ current.customerPhoneNumber }}
+              </a>
+            } @else {
+              <p class="mt-2 text-muted-ink">No phone number for this customer.</p>
+            }
+          </article>
+          @if (secondary(); as other) {
+            <section class="mt-6 border-t border-line pt-4" data-testid="secondary-action" aria-labelledby="problem-heading">
+              <h3 id="problem-heading" class="mb-2 text-sm font-semibold text-muted-ink">
+                {{ other === 'release' ? 'Cannot pick this up?' : 'Cannot hand this over?' }}
+              </h3>
+              <tal-button
+                class="w-full"
+                variant="secondary"
+                [disabled]="pending() !== null"
+                [busy]="pending() === other"
+                (pressed)="other === 'release' ? confirmRelease() : reportFailure()"
+              >
+                {{ other === 'release' ? 'Release this delivery' : 'Report a failure' }}
+              </tal-button>
+            </section>
+          }
+        } @else if (loadState() === 'none') {
+          <div class="tal-state tal-state--empty">
+            <h2>No active delivery</h2>
+            <p>Claim a delivery from the queue to start one.</p>
+            <a
+              class="tal-button tal-button--primary mt-3 inline-flex min-h-(--tal-touch-target) items-center"
+              routerLink="/queue"
             >
-              {{ other === 'release' ? 'Release this delivery' : 'Report a failure' }}
-            </tal-button>
-          </section>
+              Go to the queue
+            </a>
+          </div>
+        } @else if (loadState() === 'failed') {
+          <tal-error-state
+            title="We could not load your delivery"
+            description="Check your connection and try again."
+            (retry)="load()"
+          />
+        } @else {
+          <tal-spinner label="Loading your delivery" />
         }
-      } @else if (loadState() === 'none') {
-        <div class="tal-state tal-state--empty">
-          <h2>No active delivery</h2>
-          <p>Claim a delivery from the queue to start one.</p>
-          <a
-            class="tal-button tal-button--primary mt-3 inline-flex min-h-(--tal-touch-target) items-center"
-            routerLink="/queue"
-          >
-            Go to the queue
-          </a>
-        </div>
-      } @else if (loadState() === 'failed') {
-        <tal-error-state
-          title="We could not load your delivery"
-          description="Check your connection and try again."
-          (retry)="load()"
-        />
-      } @else {
-        <tal-spinner label="Loading your delivery" />
-      }
-    </section>
+      </section>
+    }
   `,
 })
 export class ActiveDeliveryPage {
@@ -168,6 +174,8 @@ export class ActiveDeliveryPage {
   protected readonly pending = signal<LifecycleAction | SecondaryAction | null>(null);
   protected readonly delivery = signal<ActiveDeliveryResponse | null>(null);
   protected readonly loadState = signal<ActiveLoadState>('loading');
+  /** The server refused this account (403): the access-unavailable view, with no retry (catalogue #32). */
+  protected readonly accessDenied = computed(() => this.loadState() === 'denied');
   /** A re-read failed while an older state is shown. */
   protected readonly refreshFailed = signal(false);
 
@@ -350,6 +358,12 @@ export class ActiveDeliveryPage {
       if (isDeliveryError(error) && error.code === DeliveryErrorCode.DeliveryNotFound) {
         this.delivery.set(null);
         this.loadState.set('none');
+      } else if (isAccessDenied(error)) {
+        // The server refused this account (403): Sign out only; asking again gets the same answer, so stop polling.
+        this.delivery.set(null);
+        this.loadState.set('denied');
+        this.poller.settled(false, false);
+        return;
       } else {
         ok = false;
         this.loadState.set('failed');

@@ -3,6 +3,7 @@ import { AgentStatusApiService, DeliveryAgentStatus } from '@talabat/api-deliver
 import { Observable, firstValueFrom } from 'rxjs';
 
 import { DeliveryErrorCode, isDeliveryError } from '../errors/delivery-error';
+import { isAccessDenied } from '../errors/is-access-denied';
 
 /** Where the last read of the Availability stands. */
 export type AvailabilityLoadState = 'idle' | 'loading' | 'loaded' | 'failed';
@@ -23,12 +24,15 @@ export class AvailabilityStore {
   private readonly statusState = signal<DeliveryAgentStatus | null>(null);
   private readonly loadState = signal<AvailabilityLoadState>('idle');
   private readonly commandState = signal(false);
+  private readonly accessDeniedState = signal(false);
 
   /** The last status the server returned, or `null` before the first successful read. */
   readonly status = this.statusState.asReadonly();
   readonly state = this.loadState.asReadonly();
   /** True while a Go online / Go offline command and its re-read run. */
   readonly commandPending = this.commandState.asReadonly();
+  /** True when the last read was refused with 403 `AccessDenied`: this account cannot use the agent app. */
+  readonly accessDenied = this.accessDeniedState.asReadonly();
 
   /** Re-reads the Availability from the server. Never rejects: a failure is kept in `state`. */
   async refresh(): Promise<void> {
@@ -36,8 +40,10 @@ export class AvailabilityStore {
     try {
       const response = await firstValueFrom(this.api.getCurrentDeliveryAgentStatus());
       this.statusState.set(response.status);
+      this.accessDeniedState.set(false);
       this.loadState.set('loaded');
-    } catch {
+    } catch (error) {
+      this.accessDeniedState.set(isAccessDenied(error));
       this.loadState.set('failed');
     }
   }
