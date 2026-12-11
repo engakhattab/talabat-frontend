@@ -208,5 +208,38 @@ describe('History screen', () => {
       expect(part(record, 'record-status')?.textContent?.trim()).toBe('On the way to the customer');
     });
   });
+
+  describe('#64 reason', () => {
+    function reason(record: HTMLElement | undefined): string | undefined {
+      return record?.querySelector('[data-testid="record-reason"]')?.textContent?.trim();
+    }
+
+    it('shows the reason of a failed delivery in words', async () => {
+      const failed: DeliveryHistoryResponse = {
+        ...delivered,
+        status: 'Failed',
+        deliveredAt: null,
+        reasonCode: 'CustomerUnreachable',
+      };
+      await open(historyReads([failed]));
+
+      expect(reason(records()[0])).toBe('Reason: Customer unreachable');
+    });
+
+    it('shows whatever reason the API returns, for a cancelled delivery too, and none when it is null', async () => {
+      const cancelled: DeliveryHistoryResponse = {
+        ...delivered,
+        id: 40,
+        status: 'Cancelled',
+        deliveredAt: null,
+        reasonCode: 'SuspectedFraud',
+      };
+      await open(historyReads([cancelled, delivered]));
+      const [first, second] = records();
+
+      expect(reason(first)).toBe('Reason: Suspected fraud');
+      expect(reason(second)).toBeUndefined();
+    });
+  });
 });
 
