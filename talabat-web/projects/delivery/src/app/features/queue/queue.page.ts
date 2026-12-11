@@ -63,7 +63,7 @@ type QueueLoadState = 'loading' | 'failed' | 'loaded';
           }
           <ul class="flex flex-col gap-3">
             @for (delivery of list; track delivery.id) {
-              <li>
+              <li [attr.data-delivery-id]="delivery.id">
                 <tal-queue-card [delivery]="delivery" [now]="readAt()">
                   @if (availability.status() !== 'Suspended') {
                     <tal-button
