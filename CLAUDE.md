@@ -14,7 +14,7 @@ Angular 22 SPAs for a Talabat-style food-delivery platform. Two apps exist: **Cu
 | Project | Path alias | Purpose |
 |---|---|---|
 | `customer` (app, port 4200) | — | Customer SPA: catalog, menu, onboarding, profile/addresses, cart, checkout, orders |
-| `delivery` (app, port 4300) | — | Delivery Agent SPA: shell + bottom nav (Queue / Active / History), operations skin (`DESIGN.md` §8.1) |
+| `delivery` (app, port 4300) | — | Delivery Agent SPA: sign-in + `/application` states, Availability, queue + claim, active delivery lifecycle, history; operations skin (`DESIGN.md` §8.1) |
 | `api-customer` | `@talabat/api-customer` | **Generated** client for the Customer API — never hand-edit |
 | `api-delivery` | `@talabat/api-delivery` | **Generated** client for the Delivery API — never hand-edit |
 | `core-config` | `@talabat/core-config` | App-neutral runtime config (`APP_CONFIG`) from each app's `public/assets/config.json`; each app owns its poll keys |
@@ -24,7 +24,8 @@ Angular 22 SPAs for a Talabat-style food-delivery platform. Two apps exist: **Cu
 | `shared-util` | `@talabat/shared-util` | Money pipe, date formatting |
 
 App layout: `projects/<app>/src/app/{core,layout,ui,features/<feature>}`, with lazy feature routes. The Customer's
-`AppError` / `AppErrorCode` live in `projects/customer/src/app/core/errors`.
+`AppError` / `AppErrorCode` live in `projects/customer/src/app/core/errors`; the Delivery app's `DeliveryError` /
+`DeliveryErrorCode` live in `projects/delivery/src/app/core/errors`.
 
 ## Non-negotiable rules (summary of the constitution)
 
@@ -39,10 +40,12 @@ App layout: `projects/<app>/src/app/{core,layout,ui,features/<feature>}`, with l
 - **Auth**: PKCE via `Talabat.Identity` (https://localhost:7237); no app-owned login/register UI; tokens in memory
   only; bearer token attached only for an exact origin + path-boundary match on the app's protected prefix
   (Customer `/api/me`, Delivery `/api/agent`).
-- **Errors**: features branch on typed `AppErrorCode` (from the ProblemDetails root `errorCode`), never on raw
+- **Errors**: features branch on their app's typed code (`AppErrorCode` / `DeliveryErrorCode`, from the ProblemDetails
+  root `errorCode`), never on raw
   status or message text. Every server-driven view renders loading, error, empty/not-found, and data states.
-- **Routing**: lazy routes; `authGuard` before `profileGuard`; guards return `UrlTree`. `GET /api/me/profile` 404 is
-  the single "no profile" signal.
+- **Routing**: lazy routes; guards return `UrlTree`. Customer: `authGuard` before `profileGuard`; `GET /api/me/profile`
+  404 is the single "no profile" signal. Delivery: `authGuard` before `deliveryAccessGuard`, which sends a person
+  without the `DeliveryAgent` role (read from the ID token) to `/application`.
 - **UI**: Tailwind v4 `@theme` tokens + Angular CDK only; logical CSS properties only (`ps/pe/ms/me`); responsive at
   320/768/1280px and 200% zoom; touch targets ≥ 42px (customer) / 56px (delivery). Design source:
   `talabat-web/DESIGN.md` only (direction A, "Cairo evening market"; written by ticket T3; see `docs/adr/0001-replace-fooddash-with-direction-a.md`).
@@ -70,6 +73,8 @@ npm run build:delivery:production
 npm run api:gen
 npm run api:verify
 npm run e2e:preflight
+npm run e2e:delivery:preflight
+npm run e2e:delivery
 ```
 
 - Library test targets: `core-config`, `core-auth`, `core-http`, `shared-ui`, `shared-util` (Vitest via
@@ -84,11 +89,15 @@ npm run e2e:preflight
   main bundle; budgets: initial 1MB error). `verify-customer-bundle.mjs` only delegates to it.
 - Playwright E2E (`e2e/`) needs the backend running and credentials in `E2E_CUSTOMER_EMAIL` / `E2E_CUSTOMER_PASSWORD`
   (never commit them); endpoints are overridable with `E2E_IDENTITY_ORIGIN`, `E2E_CUSTOMER_API_ORIGIN`, `E2E_SPA_URL`.
-  The runbook is `talabat-web/docs/customer-release-runbook.md`.
-- CI: `.github/workflows/customer-ci.yml` (staged unit tests for every library and both apps, tooling tests, client
-  verify, Customer and Delivery prod builds). Its `live-e2e` job runs
+  The Delivery suite (`e2e-delivery/`, `playwright.delivery.config.ts`) also needs `E2E_AGENT_PASSWORD`; its browserless
+  helper tests run with `npm run test:e2e-delivery-support`. The runbook for both is
+  `talabat-web/docs/customer-release-runbook.md`.
+- CI: `.github/workflows/frontend-ci.yml` (staged unit tests for every library and both apps, tooling tests, Delivery
+  E2E support tests, client verify, Customer and Delivery prod builds). Its `live-e2e` job runs
   only on manual dispatch and merely probes already-running services — it does not start the backend or SPA.
 - GitHub: use `gh` (logged in as `engakhattab`); if Bash cannot find it, use `"/c/Program Files/GitHub CLI/gh.exe"`.
+  If its GraphQL calls (`gh pr create`, `gh pr checks`, `gh issue view`) time out from this machine, use the REST API
+  through `gh api` instead (for example `gh api repos/<owner>/<repo>/commits/<sha>/check-runs`).
 
 ## Local environment gotchas
 
