@@ -105,7 +105,7 @@ test('#67 happy path on the notReady fixture: pickup waits for the kitchen', asy
     await step(page, 'Out for delivery', 'On the way to the customer');
     await primary(page, 'Delivered').click();
     await page.waitForURL((url) => url.pathname === '/queue');
-    await expect(page.getByTestId('queue-notice')).toHaveText('Delivered.');
+    await expect(page.getByTestId('queue-notice')).toHaveText('Delivered. You can claim your next delivery.');
     await expect(page.getByTestId('availability')).toContainText('You are online');
 
     await openTab(page, 'History', '/history');
@@ -127,7 +127,7 @@ test('#68 release on the readyForPickup fixture puts the delivery back in the qu
     await dialog.getByRole('button', { name: 'Release', exact: true }).click();
 
     await page.waitForURL((url) => url.pathname === '/queue');
-    await expect(page.getByTestId('queue-notice')).toHaveText('Released.');
+    await expect(page.getByTestId('queue-notice')).toHaveText('Released. The delivery is back in the queue for another agent.');
     await expect(queueCard(page, deliveryId)).toBeVisible();
     await expect(queueCard(page, deliveryId).getByRole('button', { name: 'Claim', exact: true })).toBeEnabled();
   });
@@ -150,7 +150,7 @@ test('#69 failure after pickup with a reason code, on healed fixtures', async ({
     await dialog.getByRole('button', { name: 'Report the failure', exact: true }).click();
 
     await page.waitForURL((url) => url.pathname === '/queue');
-    await expect(page.getByTestId('queue-notice')).toHaveText('Failure reported.');
+    await expect(page.getByTestId('queue-notice')).toHaveText('Failure reported. Operations will follow up on this order.');
 
     await openTab(page, 'History', '/history');
     await expect(historyRecord(page, deliveryId).getByTestId('record-status')).toHaveText('Delivery failed');
