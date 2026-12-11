@@ -1,4 +1,4 @@
-import { computed, effect, inject, Injectable, signal } from '@angular/core';
+import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import {
   AddCartItemRequest,
@@ -78,12 +78,17 @@ export class CartStore {
   readonly restaurantId = computed(() => this.cartState()?.restaurantId ?? null);
 
   constructor() {
+    // Track only the auth state. loadCart()/reset() read and write the store's own signals; run them
+    // untracked so a status change (loading → error/loaded) cannot re-trigger this effect (#56).
     effect(() => {
-      if (this.auth.isAuthenticated()) {
-        void this.loadCart();
-      } else {
-        this.reset();
-      }
+      const isAuthenticated = this.auth.isAuthenticated();
+      untracked(() => {
+        if (isAuthenticated) {
+          void this.loadCart();
+        } else {
+          this.reset();
+        }
+      });
     });
   }
 
