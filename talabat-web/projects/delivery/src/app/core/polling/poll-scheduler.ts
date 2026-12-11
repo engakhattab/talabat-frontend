@@ -11,15 +11,19 @@ interface PollSchedulerOptions {
 }
 
 interface PollScheduler {
-  /** Reports that a load finished and schedules the next poll: a success resets the interval, a failure doubles it. */
-  settled(ok: boolean): void;
+  /**
+   * Reports that a load finished and schedules the next poll: a success resets the interval, a failure doubles it.
+   * `keepPolling: false` stops polling (for example at a terminal status) until a later `settled` call resumes it.
+   */
+  settled(ok: boolean, keepPolling?: boolean): void;
 }
 
 /**
  * Timer-driven polling for the Delivery screens (design D15), the same mechanism as the Customer's Phase 3 order
  * polling (a Customer feature, which this app cannot import). Must be created in an injection context: it pauses
  * while the tab is hidden, polls at once when the tab is visible again, and stops for good when the owning
- * component is destroyed (the agent left the screen), so no timer outlives the screen.
+ * component is destroyed (the agent left the screen), so no timer outlives the screen. The owner can also stop it
+ * when there is nothing left to watch (`settled(ok, false)`).
  */
 export function createPollScheduler(options: PollSchedulerOptions): PollScheduler {
   const document = inject(DOCUMENT);
@@ -65,10 +69,11 @@ export function createPollScheduler(options: PollSchedulerOptions): PollSchedule
   });
 
   return {
-    settled(ok) {
+    settled(ok, keepPolling = true) {
       failures = ok ? 0 : failures + 1;
-      active = true;
-      schedule();
+      active = keepPolling;
+      if (active) schedule();
+      else clear();
     },
   };
 }

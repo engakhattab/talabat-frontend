@@ -4,7 +4,7 @@ import { Route, Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { AgentStatusApiService, DeliveriesApiService } from '@talabat/api-delivery';
 import { AUTH_APP_OPTIONS, AuthStore } from '@talabat/core-auth';
-import { of } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 
 import { routes } from './app.routes';
 import { DELIVERY_AUTH_OPTIONS } from './core/auth/delivery-auth-options';
@@ -41,7 +41,7 @@ describe('Delivery routes and shell', () => {
           provide: AgentStatusApiService,
           useValue: { getCurrentDeliveryAgentStatus: () => of({ status: 'Available' }), goOnline: vi.fn(), goOffline: vi.fn() },
         },
-        { provide: DeliveriesApiService, useValue: { getPendingDeliveries: () => of([]), assignDelivery: vi.fn() } },
+        { provide: DeliveriesApiService, useValue: { getPendingDeliveries: () => of([]), getActiveDelivery: () => NEVER, assignDelivery: vi.fn() } },
       ],
     });
     router = TestBed.inject(Router);

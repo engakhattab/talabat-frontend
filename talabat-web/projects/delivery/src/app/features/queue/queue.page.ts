@@ -6,6 +6,7 @@ import { firstValueFrom } from 'rxjs';
 
 import { AvailabilityCommandOutcome, AvailabilityStore } from '../../core/availability/availability.store';
 import { DELIVERY_POLL_INTERVALS } from '../../core/config/delivery-poll-intervals';
+import { QueueNoticeStore } from '../../core/notices/queue-notice.store';
 import { DeliveryErrorCode, isDeliveryError } from '../../core/errors/delivery-error';
 import { createPollScheduler } from '../../core/polling/poll-scheduler';
 import { AvailabilityControlComponent } from './availability-control.component';
@@ -101,7 +102,8 @@ export class QueuePage {
   });
   private loading = false;
 
-  protected readonly notice = signal('');
+  /** Starts with the message the active delivery screen left (Delivered, Released, Failure reported), if any. */
+  protected readonly notice = signal(inject(QueueNoticeStore).take());
   protected readonly deliveries = signal<readonly PendingDeliveryResponse[] | null>(null);
   protected readonly queueState = signal<QueueLoadState>('loading');
   /** The delivery whose claim is in flight; while set, no other claim can start. */
