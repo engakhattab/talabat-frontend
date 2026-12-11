@@ -241,5 +241,23 @@ describe('History screen', () => {
       expect(reason(second)).toBeUndefined();
     });
   });
+
+  describe('#65 active records and title', () => {
+    it('is titled "Your deliveries"', async () => {
+      await open(historyReads([delivered]));
+
+      expect(root().querySelector('h1')?.textContent?.trim()).toBe('Your deliveries');
+    });
+
+    it.each(['Assigned', 'ArrivedAtRestaurant', 'PickedUp', 'OutForDelivery'] as const)(
+      'never labels an active %s record as delivered or completed',
+      async (status) => {
+        await open(historyReads([{ ...delivered, status, deliveredAt: null }]));
+        const [record] = records();
+
+        expect(record?.textContent).not.toMatch(/delivered|completed/i);
+      },
+    );
+  });
 });
 
