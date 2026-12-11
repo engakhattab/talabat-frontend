@@ -2,6 +2,7 @@ import { User, UserManager } from 'oidc-client-ts';
 
 import { AuthUser, OidcSession } from './auth.models';
 import { OidcAdapter, OidcLifecycleHandlers } from './oidc-adapter';
+import { SIGNIN_CALLBACK_PATH } from './oidc-config';
 import { safeReturnUrl } from './return-url';
 
 export class OidcClientAdapter implements OidcAdapter {
@@ -22,6 +23,8 @@ export class OidcClientAdapter implements OidcAdapter {
     await this.manager.clearStaleState();
     const user = await this.manager.getUser();
     if (user && user.expired !== true) return this.toSession(user);
+    // On the redirect callback the page itself completes sign-in; a parallel silent sign-in would race it (#54).
+    if (window.location.pathname === SIGNIN_CALLBACK_PATH) return null;
     return this.restoreSilently();
   }
 

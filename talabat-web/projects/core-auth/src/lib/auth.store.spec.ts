@@ -216,4 +216,24 @@ describe('AuthStore', () => {
     expect(adapter.initialize).toHaveBeenCalledTimes(1);
     expect(adapter.startSignIn).not.toHaveBeenCalled();
   });
+
+  it('keeps a completed sign-in callback session when a late initialization finds no session (#54)', async () => {
+    let resolveInitialization: (session: OidcSession | null) => void = () => undefined;
+    adapter.initialize.mockReturnValue(new Promise((resolve) => (resolveInitialization = resolve)));
+
+    const startup = store.initialize();
+    await expect(store.completeSignInCallback('http://app/signin-callback?code=one')).resolves.toBe(
+      '/restaurants/12',
+    );
+    const guardResult = TestBed.runInInjectionContext(() =>
+      authGuard({} as ActivatedRouteSnapshot, { url: '/restaurants/12' } as RouterStateSnapshot),
+    );
+    resolveInitialization(null);
+    await startup;
+
+    expect(store.isAuthenticated()).toBe(true);
+    expect(store.getAccessToken()).toBe('test-access-token');
+    expect(await guardResult).toBe(true);
+    expect(adapter.startSignIn).not.toHaveBeenCalled();
+  });
 });
