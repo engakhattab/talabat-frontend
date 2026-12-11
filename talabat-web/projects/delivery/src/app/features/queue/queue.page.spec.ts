@@ -464,6 +464,31 @@ describe('Queue screen', () => {
       expect(root().querySelector('[data-testid="queue"]')?.textContent).not.toMatch(/couldn't refresh/i);
     });
   });
+
+  describe('#32 access unavailable', () => {
+    function mainButtons(): string[] {
+      return Array.from(root().querySelectorAll('main button')).map((element) => element.textContent?.trim() ?? '');
+    }
+
+    it('shows the access-unavailable view with Sign out only when the queue read is refused (403)', async () => {
+      await open(statusReads('Available'), () => throwError(() => failure(DeliveryErrorCode.AccessDenied, 403)));
+      const auth = TestBed.inject(AuthStore);
+
+      expect(root().querySelector('main h1')?.textContent?.trim()).toBe('Access unavailable');
+      expect(availability()).toBeNull();
+      expect(mainButtons()).toEqual(['Sign out']);
+      button('Sign out', root().querySelector('main') ?? root())?.click();
+      expect(auth.signOut).toHaveBeenCalledOnce();
+      expect(auth.signIn).not.toHaveBeenCalled();
+    });
+
+    it('shows the access-unavailable view when the Availability read is refused (403)', async () => {
+      await open(statusReads(failure(DeliveryErrorCode.AccessDenied, 403)));
+
+      expect(root().querySelector('main h1')?.textContent?.trim()).toBe('Access unavailable');
+      expect(mainButtons()).toEqual(['Sign out']);
+    });
+  });
 });
 
 function pendingDelivery(overrides: Partial<PendingDeliveryResponse> = {}): PendingDeliveryResponse {

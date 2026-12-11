@@ -112,6 +112,28 @@ describe('Delivery agent access', () => {
     expect(auth.signOut).toHaveBeenCalledOnce();
   });
 
+  it('lets a person sign out from /application whatever state the page is in (user story 3)', async () => {
+    await setUp(applicant);
+    await harness.navigateByUrl('/application');
+
+    // The application read never answers here, so the page is still loading: Sign out lives in the shell's bar.
+    const signOut = Array.from(root().querySelectorAll('header button')).find(
+      (element) => element.textContent?.trim() === 'Sign out',
+    );
+    expect(signOut).toBeDefined();
+    (signOut as HTMLButtonElement | undefined)?.click();
+    expect(auth.signOut).toHaveBeenCalledOnce();
+  });
+
+  it('offers no Sign out on the sign-in callback, which has no session to end yet', async () => {
+    await setUp(null);
+    auth.completeSignInCallback.mockReturnValue(new Promise<string>(() => undefined));
+
+    await harness.navigateByUrl('/signin-callback?code=abc&state=xyz');
+
+    expect(root().querySelector('header button')).toBeNull();
+  });
+
   it('completes the sign-in callback without a guard and returns to the requested screen', async () => {
     await setUp(null);
     auth.completeSignInCallback.mockImplementation(async () => {

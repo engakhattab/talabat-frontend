@@ -276,5 +276,21 @@ describe('History screen', () => {
       expect(records()[0]?.querySelector('[data-testid="record-status"]')?.textContent?.trim()).toBe('Delivered');
     });
   });
+
+  describe('#32 access unavailable', () => {
+    it('shows the access-unavailable view with Sign out only when the history read is refused (403)', async () => {
+      const denied: DeliveryError = { status: 403, code: DeliveryErrorCode.AccessDenied, title: 'Forbidden', isNetworkError: false };
+      await open(historyReads(denied));
+      const main = root().querySelector('main');
+      const auth = TestBed.inject(AuthStore);
+
+      expect(main?.querySelector('h1')?.textContent?.trim()).toBe('Access unavailable');
+      expect(main?.textContent).not.toContain('Check your connection');
+      expect(Array.from(main?.querySelectorAll('button') ?? []).map((b) => b.textContent?.trim())).toEqual(['Sign out']);
+      Array.from(main?.querySelectorAll('button') ?? [])[0]?.click();
+      expect(auth.signOut).toHaveBeenCalledOnce();
+      expect(auth.signIn).not.toHaveBeenCalled();
+    });
+  });
 });
 
