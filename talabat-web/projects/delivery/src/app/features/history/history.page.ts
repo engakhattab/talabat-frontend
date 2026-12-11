@@ -11,6 +11,7 @@ import { firstValueFrom } from 'rxjs';
 
 import { addressLine } from '../../ui/address-line';
 import { DELIVERY_STATUS_COPY } from '../../ui/delivery-status-copy';
+import { FULFILLMENT_REASON_COPY } from '../../ui/fulfillment-reason-copy';
 
 /** Where the read of the history stands. */
 type HistoryLoadState = 'loading' | 'failed' | 'loaded';
@@ -19,7 +20,7 @@ type HistoryLoadState = 'loading' | 'failed' | 'loaded';
  * "Your deliveries" (design D19, user stories 51–56): every delivery the agent was assigned, from
  * `GET /api/agent/deliveries/history`, in the order the API returns it (newest first), active ones included. There
  * is no pagination and no client filter: the backend decides what belongs here. Status is written in words; a time
- * the API returns as null shows "—", never a guessed value.
+ * the API returns as null shows "—", never a guessed value; a reason is shown whenever the API returns one.
  */
 @Component({
   selector: 'tal-history-page',
@@ -63,6 +64,11 @@ type HistoryLoadState = 'loading' | 'failed' | 'loaded';
                       }
                     </dd>
                   </dl>
+                  @if (delivery.reasonCode; as code) {
+                    <p class="mt-2 font-semibold text-clay-ink" data-testid="record-reason">
+                      Reason: {{ reasonCopy[code] }}
+                    </p>
+                  }
                 </article>
               </li>
             }
@@ -86,6 +92,7 @@ export class HistoryPage {
   protected readonly loadState = signal<HistoryLoadState>('loading');
   protected readonly deliveries = signal<readonly DeliveryHistoryResponse[]>([]);
   protected readonly statusCopy = DELIVERY_STATUS_COPY;
+  protected readonly reasonCopy = FULFILLMENT_REASON_COPY;
 
   /** The API sends UTC instants; the agent reads them in the device's local time. */
   protected readonly localTime = (instant: string): string => formatDateTime(instant);
