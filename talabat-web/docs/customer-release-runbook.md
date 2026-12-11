@@ -185,8 +185,8 @@ What the suite does, in order (serial: the agent holds one active delivery at a 
    reload. The scenario continues: out for delivery, then delivered. History shows the delivery as Delivered.
 3. #68 runs on `readyForPickup`: claim, then release. The delivery is back in the queue.
 4. #69: `prepare-delivery` heals the fixtures (`healed: true`), then the agent claims, arrives and picks up, and
-   reports a failure with the reason CustomerUnreachable. History shows "Delivery failed". The history *reason* check
-   is `test.fixme` until backend Talabat_API#63 maps `reasonCode` for Failed deliveries.
+   reports a failure with the reason CustomerUnreachable. History shows "Delivery failed" and then "Reason: Customer
+   unreachable". The reason needs backend Talabat_API#63 (merged in PR #64).
 5. Every scenario ends with the network audit (#70). Each request with a bearer token went only to
    `https://localhost:7225` under `/api/agent`, and no OIDC token was persisted in browser storage.
 6. `afterAll`: `restore-delivery` runs, also after a failure. It ends every fixture order and frees the agent.

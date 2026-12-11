@@ -26,7 +26,7 @@ test.describe.configure({ mode: 'serial' });
 
 let credentials: DeliveryCredentials;
 let fixtures: DeliveryFixtures;
-/** The delivery scenario #69 failed, for the history reason check that waits on Talabat_API#63. */
+/** The delivery scenario #69 failed, for the history reason check (needs backend Talabat_API#63). */
 let failedDeliveryId: number | undefined;
 
 test.beforeAll(async () => {
@@ -159,10 +159,7 @@ test('#69 failure after pickup with a reason code, on healed fixtures', async ({
 });
 
 test('#69 the failed delivery shows its reason in history', async ({ page }, testInfo) => {
-  test.fixme(
-    true,
-    'Blocked on backend engakhattab/Talabat_API#63: GET /api/agent/deliveries/history returns no reasonCode for Failed deliveries yet.',
-  );
+  // Backend Talabat_API#63 (merged) maps the delivery's FailureReasonCode into the history record.
   expect(failedDeliveryId, 'the failure scenario did not run').toBeDefined();
   await audited(page, testInfo, async () => {
     await openTab(page, 'History', '/history');
