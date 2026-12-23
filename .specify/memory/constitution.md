@@ -1,9 +1,27 @@
 <!--
 Sync Impact Report:
-- Version change: v2.0.0 -> v2.1.0 (MINOR: the Scope Guard brings the `delivery` application into scope and a glossary
-  standard is added; no principle is redefined, relaxed or removed)
+- Version change: v2.1.0 -> v3.0.0 (MAJOR: Principle VIII allowed one design document and now names two, and the action
+  colour is no longer the same in every app)
 - Ratification: 2026-08-01
-- Last Amended: 2026-12-10
+- Last Amended: 2026-12-23
+- Decision record: docs/adr/0003-adopt-otlob.md
+- Modified principles:
+  * Principle VIII: the UI's source of truth is the Otlob design report (what a screen looks like) together with
+    talabat-web/DESIGN.md (the values and rules for code). Accessibility, responsiveness, touch-target and
+    logical-property rules are unchanged.
+- Modified sections:
+  * Decided Standards / Design System: Otlob replaces direction A. The action colour is hibiscus in Customer and plum in
+    the work apps.
+  * Scope Guard: a design board never brings a feature into scope.
+- Added sections:
+  * Decided Standards / Product Name: users see "Otlob"; code keeps "Talabat".
+- Removed: nothing
+- Follow-ups: the code still holds direction A until Phase 6b (tickets T2 to T7); talabat-web/DESIGN.md section 11 covers
+  the time in between. The Scope Guard itself is unchanged: Phase 7 still needs its own amendment for the Owner app.
+
+Previous amendment, v2.0.0 -> v2.1.0 (MINOR: the Scope Guard brings the `delivery` application into scope and a glossary
+  standard is added; no principle is redefined, relaxed or removed)
+- Amended: 2026-12-10
 - Decision records: docs/adr/0002-delivery-app-foundations.md; specs/007-delivery-agent-app/design.md D2, D5, D6, D10
   and D11
 - Modified principles: none
@@ -70,7 +88,7 @@ Authentication MUST use Authorization Code Flow with PKCE via `Talabat.Identity`
 Feature code MUST NEVER inject `HttpClient` directly; all data access MUST pass through generated `api-*` services. The core HTTP pipeline (`correlationIdInterceptor`, `authInterceptor`, `problemDetailsInterceptor`) MUST remain intact. All backend errors (RFC 9457 `ProblemDetails`) are mapped by `problemDetailsInterceptor` using root `errorCode` into typed application errors (`AppError`, `AppErrorCode`). Features MUST react to typed `AppErrorCode` values rather than raw status codes or backend message strings. Every server-driven view MUST explicitly implement loading, error, empty/not-found, and populated presentation states.
 
 ### VIII. Design System, Accessibility & UI Boundaries
-`talabat-web/DESIGN.md` is the single design reference: it defines colors, type, spacing, radius, elevation, components, and do/don't rules, expressed as Tailwind CSS v4 CSS-first tokens (`@theme` in `styles.css`). Those tokens are the sole visual source of truth in code, and no other design document may be followed. Tokens and fonts are deliberately not listed in this constitution: changing them is a change to `DESIGN.md`, not an amendment. Angular CDK (`@angular/cdk/dialog`, `@angular/cdk/overlay`) supplies behavioral primitives; Angular Material is strictly prohibited due to Material 3 design token conflicts. All UI components MUST enforce:
+The source of truth for the UI has two parts. The **Otlob design report** (`docs/design/otlob-design-report-2026-12.md`, with its boards) defines what each screen looks like and what each state means. **`talabat-web/DESIGN.md`** defines the values and rules for code: colors, type, spacing, radius, elevation, components, and do/don't rules, expressed as Tailwind CSS v4 CSS-first tokens (`@theme` in `styles.css`). Where they differ, `DESIGN.md` wins on values and accessibility, the board wins on layout and content, and the same PR MUST fix the other one. No other design document may be followed. A board MUST NOT be read as a feature list: the Scope Guard, `ROADMAP.md` and the API contract decide what may be built, and a part without an API is left out, never faked. Tokens and fonts are deliberately not listed in this constitution: changing them is a change to `DESIGN.md`, not an amendment. Angular CDK (`@angular/cdk/dialog`, `@angular/cdk/overlay`) supplies behavioral primitives; Angular Material is strictly prohibited due to Material 3 design token conflicts. All UI components MUST enforce:
 - **Semantic Structure**: Semantic HTML tags (`<main>`, `<header>`, `<section>`, `<label>`, `<button>`).
 - **Accessibility**: Visible focus indicators (`:focus-visible` using `--tal-focus-ring`), keyboard navigation, screen reader support (`.tal-visually-hidden`), reduced-motion support (`prefers-reduced-motion`), and accessible form error linking (`aria-invalid`, `aria-describedby`).
 - **Responsive Layouts**: Customer UI MUST remain fully responsive at 320px, 768px, and 1280px viewports and fully usable at 200% browser zoom without layout breaking or text truncation.
@@ -88,7 +106,8 @@ Developers and AI agents MUST implement only the single active phase. Starting s
 - **Workspace Structure**: Single Angular CLI workspace. (Nx transition is deferred until 3+ applications or 3+ core developers).
 - **Applications**: `customer` application on port 4200 (responsive web) and `delivery` application on port 4300 (mobile-first layout, no desktop breakpoints).
 - **Styling Framework**: Tailwind CSS v4 with CSS-first `@theme`, alongside Angular CDK for behavioral primitives (`Overlay`, `Dialog`, `A11yModule`, `BidiModule`). **Angular Material MUST NOT be installed**.
-- **Design System**: `talabat-web/DESIGN.md` (direction A, "Cairo evening market"; see `docs/adr/0001-replace-fooddash-with-direction-a.md`) governs every application; app-specific skins live inside it, not in separate files. The Delivery operations skin is `DESIGN.md` section 8.1: the same direction A tokens, hibiscus as the only action colour, 56px minimum touch targets and a 64px primary lifecycle action (see `docs/adr/0002-delivery-app-foundations.md`). Amendment 2.0.0 removes `fooddash-DESIGN.md`; it and `genesis-DESIGN.md` are deleted from the repository and MUST NOT be revived without a formal amendment.
+- **Design System**: Otlob (see `docs/adr/0003-adopt-otlob.md`) governs every application and the `Talabat.Identity` pages, through the design report and `talabat-web/DESIGN.md` (Principle VIII). The palette, fonts and order ring are the same in every application; app-specific skins live inside `DESIGN.md` section 8, not in separate files. The action colour is hibiscus in `customer` and plum in the work applications (Delivery, Restaurant Owner, Admin), where hibiscus only means late, stuck, an error or a destructive action. The Delivery skin (section 8.1) keeps 56px minimum touch targets and a 64px primary lifecycle action. FoodDash, Genesis and direction A are retired and MUST NOT be revived without a formal amendment.
+- **Product Name**: Users see "Otlob". Repositories, namespaces, packages and Identity client ids keep "Talabat".
 - **Domain Glossary**: The backend's `CONTEXT.md` (`D:\link-dev\talabat\CONTEXT.md`; [on GitHub](https://github.com/engakhattab/Talabat_API/blob/main/CONTEXT.md)) is the single glossary for both repositories. This repository keeps no glossary file of its own; new domain terms are added to `CONTEXT.md`.
 - **State Management**: Signals and services. Higher-level state management libraries (NgRx, SignalStore, Akita) MUST NOT be introduced without a formal constitution amendment.
 - **Error Handling Contract**: All API errors conform to RFC 9457 `ProblemDetails` with `errorCode` at the root. A single interceptor maps them to typed application errors; features branch on typed codes.
@@ -101,6 +120,7 @@ Developers and AI agents MUST implement only the single active phase. Starting s
 - **Out of Scope**: Payments, notifications, coupons, reviews, admin dashboards, restaurant-owner workflows, real-time tracking / SignalR, maps and live geolocation, search and recommendations, internationalization / translation, server-side rendering (SSR), PWA / offline support, dark mode, and native mobile applications.
 - **In Scope**: The `customer` application and, from amendment 2.1.0, the `delivery` application (the Delivery Agent app, Phase 5). The `delivery` application was deferred until two conditions held, and both now do: the `customer` application is complete (Phase 3 closed milestone M1), and the backend approves Delivery Agent Applications through the Admin API (approve, reject, suspend, reactivate).
 - **Still Out of Scope**: The Admin and Restaurant Owner applications (admin dashboards and restaurant-owner workflows, listed above). Starting either one requires a further amendment.
+- **Design Boards**: The Otlob boards also show later features (for example search, maps and payments). A board MUST NOT bring a feature into scope; the "Design coverage" table in `ROADMAP.md` names the phase that builds each part, and that phase amends this section first.
 
 ## Quality Gates
 
@@ -126,4 +146,4 @@ Developers and AI agents MUST implement only the single active phase. Starting s
 
 ---
 
-**Version**: 2.1.0 | **Ratified**: 2026-08-01 | **Last Amended**: 2026-12-10
+**Version**: 3.0.0 | **Ratified**: 2026-08-01 | **Last Amended**: 2026-12-23

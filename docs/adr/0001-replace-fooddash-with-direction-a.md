@@ -1,6 +1,8 @@
 # ADR-0001: Replace FoodDash with direction A (`talabat-web/DESIGN.md`)
 
-- **Status**: Accepted (2026-12-03)
+- **Status**: Accepted (2026-12-03). **Partly superseded by [ADR-0003](0003-adopt-otlob.md)** (2026-12-23): Otlob replaces
+  direction A, and the design report joins `DESIGN.md` as a reference. Still in force: FoodDash stays removed, tokens stay
+  out of the constitution, and skins stay inside `DESIGN.md`.
 - **Log**: this is the **frontend** ADR log (`engakhattab/talabat-frontend`, `docs/adr/`). The backend repository has its
   own ADR log; its ADR-0001 is an unrelated decision.
 - **Constitution**: amendment v1.1.0 → **v2.0.0** (`.specify/memory/constitution.md`)

@@ -4,7 +4,7 @@ How the engineering skills should consume this repo's domain documentation when 
 
 ## Before exploring, read these
 
-- **The glossary: the backend's `CONTEXT.md`**, the single glossary for both repositories (constitution v2.1.0,
+- **The glossary: the backend's `CONTEXT.md`**, the single glossary for both repositories (constitution,
   Decided Standards). Locally it is `D:\link-dev\talabat\CONTEXT.md`; on GitHub it is
   [`Talabat_API/CONTEXT.md`](https://github.com/engakhattab/Talabat_API/blob/main/CONTEXT.md). This repository has
   no glossary file of its own and must not get one.
@@ -20,7 +20,8 @@ the backend `CONTEXT.md` instead.
 talabat-frontend/                      (this repository)
 ├── docs/adr/                          ← frontend decisions
 │   ├── 0001-replace-fooddash-with-direction-a.md
-│   └── 0002-delivery-app-foundations.md
+│   ├── 0002-delivery-app-foundations.md
+│   └── 0003-adopt-otlob.md
 └── talabat-web/
 
 talabat/                               (backend repository, D:\link-dev\talabat)

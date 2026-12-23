@@ -1,6 +1,8 @@
 # ADR-0002: Delivery app foundations: string enums, app-neutral `core-*`, the operations skin
 
-- **Status**: Accepted (2026-12-10)
+- **Status**: Accepted (2026-12-10). **Decision 3 is partly superseded by [ADR-0003](0003-adopt-otlob.md)** (2026-12-23):
+  the Delivery app's action colour is now plum, on the Otlob palette. Its touch targets, 16px body text and handset-width
+  column stay. Decisions 1 and 2 are unchanged.
 - **Log**: this is the **frontend** ADR log (`engakhattab/talabat-frontend`, `docs/adr/`). The backend repository has its
   own ADR log; its ADR-0002 is an unrelated decision.
 - **Constitution**: amendment v2.0.0 → **v2.1.0** (`.specify/memory/constitution.md`)

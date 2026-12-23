@@ -1,7 +1,7 @@
 # Agent Context
 
 Full project context (workspace map, rules, commands, gotchas, current status) lives in `CLAUDE.md`. Read it first.
-The binding rules are in `.specify/memory/constitution.md` (v2.1.0); when anything conflicts, the constitution wins.
+The binding rules are in `.specify/memory/constitution.md` (v3.0.0); when anything conflicts, the constitution wins.
 
 ## Git attribution (strict, permanent)
 
@@ -14,7 +14,9 @@ Current position: see [`ROADMAP.md`](https://github.com/engakhattab/Talabat_API/
 - Branching: `ROADMAP.md` working rule 5. Each ticket branches off the phase integration branch
   (`feature/phase-<n>-<slug>`) and opens its PR into it; one final PR into `master` after the gate. Merge commits on
   every PR, never squash.
-- Design reference: `talabat-web/DESIGN.md` only (ADR-0001).
+- Design source of truth: `docs/design/otlob-design-report-2026-12.md` (what a screen looks like) and
+  `talabat-web/DESIGN.md` (values and rules for code), and nothing else (ADR-0003). A board isn't a feature list:
+  `ROADMAP.md`, Design coverage, says which phase builds each part.
 - Learning walkthroughs: every change ships a learning walkthrough; the rule, file name and format are in
   `docs/learning/README.md` (constitution Quality Gate 6).
 

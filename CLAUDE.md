@@ -6,7 +6,7 @@ Angular 22 SPAs for a Talabat-style food-delivery platform. Two apps exist: **Cu
   The Angular CLI workspace lives in `talabat-web/` (run npm/ng commands there).
 - Backend (system of record for every rule and contract): `D:\link-dev\talabat` →
   `github.com/engakhattab/Talabat_API` (`main`). Its `CLAUDE.md` and `PROJECT_STATUS_REPORT.md` describe the APIs.
-- Governing rules: `.specify/memory/constitution.md` (v2.1.0). It wins over tutorials or general Angular habits;
+- Governing rules: `.specify/memory/constitution.md` (v3.0.0). It wins over tutorials or general Angular habits;
   report conflicts to the user instead of working around them.
 
 ## Workspace (`talabat-web/angular.json`)
@@ -14,7 +14,7 @@ Angular 22 SPAs for a Talabat-style food-delivery platform. Two apps exist: **Cu
 | Project | Path alias | Purpose |
 |---|---|---|
 | `customer` (app, port 4200) | — | Customer SPA: catalog, menu, onboarding, profile/addresses, cart, checkout, orders |
-| `delivery` (app, port 4300) | — | Delivery Agent SPA: sign-in + `/application` states, Availability, queue + claim, active delivery lifecycle, history; operations skin (`DESIGN.md` §8.1) |
+| `delivery` (app, port 4300) | — | Delivery Agent SPA: sign-in + `/application` states, Availability, queue + claim, active delivery lifecycle, history; Delivery skin (`DESIGN.md` §8.1) |
 | `api-customer` | `@talabat/api-customer` | **Generated** client for the Customer API — never hand-edit |
 | `api-delivery` | `@talabat/api-delivery` | **Generated** client for the Delivery API — never hand-edit |
 | `core-config` | `@talabat/core-config` | App-neutral runtime config (`APP_CONFIG`) from each app's `public/assets/config.json`; each app owns its poll keys |
@@ -47,8 +47,15 @@ App layout: `projects/<app>/src/app/{core,layout,ui,features/<feature>}`, with l
   404 is the single "no profile" signal. Delivery: `authGuard` before `deliveryAccessGuard`, which sends a person
   without the `DeliveryAgent` role (read from the ID token) to `/application`.
 - **UI**: Tailwind v4 `@theme` tokens + Angular CDK only; logical CSS properties only (`ps/pe/ms/me`); responsive at
-  320/768/1280px and 200% zoom; touch targets ≥ 42px (customer) / 56px (delivery). Design source:
-  `talabat-web/DESIGN.md` only (direction A, "Cairo evening market"; written by ticket T3; see `docs/adr/0001-replace-fooddash-with-direction-a.md`).
+  320/768/1280px and 200% zoom; touch targets ≥ 42px (customer) / 56px (delivery).
+- **Design source of truth (Otlob, `docs/adr/0003-adopt-otlob.md`)**, two parts and nothing else:
+  - `docs/design/otlob-design-report-2026-12.md` and its boards: what a screen looks like and what a state means. Look at
+    the board before you build or change a screen.
+  - `talabat-web/DESIGN.md`: the tokens, sizes, components and rules for code.
+  - A board isn't a feature list. `ROADMAP.md`, Design coverage, says which phase builds each part; leave out anything the
+    API can't send.
+  - Until Phase 6b ships, `styles.css` still holds the old look (direction A): see `DESIGN.md` §11 before a UI fix.
+  - Users see "Otlob"; code, packages and client ids stay "Talabat".
 - **Naming**: `*.page.ts`, `*.component.ts`, `*.store.ts`, `*.guard.ts`, `*.interceptor.ts`, `*.pipe.ts`; one public
   symbol per file; barrels only at library roots. Strict TS — no `any`, no non-null assertions on API data.
 - **Git**: follows `ROADMAP.md` working rule 5: integration branch `feature/phase-<n>-<slug>` off `master`, one branch
