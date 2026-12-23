@@ -1,0 +1,83 @@
+/* Otlob design system: tokens and components used by every mock-up */
+:root{
+--hib:#B5123E;--hib-d:#7E0A2B;--hib-t:#FFE4EA;
+--saffron:#FFC233;--saffron-deep:#8A5A00;--saffron-tint:#FFF1CC;
+--aub:#6A3F8F;--aub-t:#EEE7F5;
+--sky:#1B6FD0;--sky-d:#0F4C96;--sky-t:#DFECFC;
+--leaf:#23813F;--leaf-d:#1E6B38;--leaf-t:#DDF3E1;
+--ink:#2A0F22;--ink2:#6B5263;--night:#210A1B;--night2:#371730;--night3:#53294A;
+--saffron-chart:#D99200;/* charts on white: always with a label and a fixed position */
+--r-rim:#2A0F22;--r-line:#9A8693;--r-plate:#fff;--r-gap:#fff;--r-mute:#8E7687;--r-done:#A794A0;--r1:#6A3F8F;--r2:#FFC233;--r3:#1B6FD0;--r4:#23813F;--r-stuck:#B5123E;
+--bg:#fff;--soft:#F8F2F5;--line:#EADFE6;--card:#fff;
+--disp:'Baloo Bhaijaan 2','Readex Pro',sans-serif;--ui:'Readex Pro',Tahoma,sans-serif}
+*{box-sizing:border-box;margin:0;min-width:0}
+body{font:400 15px/1.4 var(--ui);color:var(--ink);background:#fff;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;border:0;background:none;padding:0}
+img{display:block;object-fit:cover}
+svg{display:block;flex:none}
+.d{font-family:var(--disp);font-weight:800;line-height:1.04;letter-spacing:0;translate:0 .06em}/* Baloo sits high in its line box */
+[dir=rtl] .d{line-height:1.25}
+.b{font-weight:600}.bb{font-weight:700}.m{color:var(--ink2)}.s{font-size:13px}.xs{font-size:12px}.l{font-size:17px}
+.r{display:flex;align-items:center;gap:10px}.c{display:flex;flex-direction:column}.sb{justify-content:space-between}.f1{flex:1}.top{align-items:flex-start}.wrap{flex-wrap:wrap}
+.g4{gap:4px}.g6{gap:6px}.g8{gap:8px}.g12{gap:12px}.g16{gap:16px}.g20{gap:20px}
+.p{padding:0 20px}.ctr{text-align:center}.nw{white-space:nowrap}
+/* board */
+.board{display:inline-flex;flex-direction:column;gap:34px;padding:56px 60px 64px;background:var(--bb,#F3E7EE)}
+.board>.bt{max-width:1100px}
+.board .bt h1{font:800 50px/1.05 var(--disp)}.board .bt p{font-size:20px;color:var(--ink2);margin-top:10px;line-height:1.45}
+.board.dk{--bb:#210A1B;color:#fff}.board.dk .bt p,.board.dk .cap span{color:#D9C3D1}
+.rowx{display:flex;gap:44px;align-items:flex-start}
+.fig{display:flex;flex-direction:column;gap:18px}
+.cap b{display:block;font-size:20px;font-weight:600}.cap span{font-size:15.5px;color:var(--ink2);display:block;line-height:1.4;margin-top:3px;min-height:44px}
+/* devices */
+.ph{width:390px;height:844px;border-radius:50px;overflow:hidden;position:relative;background:var(--bg);color:var(--ink);box-shadow:0 0 0 9px #16060F,0 30px 60px -18px rgba(42,15,34,.45);margin:9px;display:flex;flex-direction:column}
+.ph.night{--aub:#E2B0EC;--aub-t:#46285C;--strip:#371730;--bg:#210A1B;--hib-l:#F0567A;--card:#371730;--soft:#2D1226;--ink:#FFF6FA;--ink2:#CDB2C3;--line:#4B2843;--hib-t:#5A1531;--saffron-tint:#4C3413;--sky-t:#1B345C;--leaf-t:#1C4430;--saffron-deep:#FFD47A;--sky-d:#A9CDFB;--leaf-d:#A4E3B6}
+.tab{border-radius:26px;overflow:hidden;position:relative;background:var(--bg);box-shadow:0 0 0 12px #16060F,0 30px 60px -18px rgba(42,15,34,.45);margin:12px;display:flex;color:var(--ink)}
+.web{border-radius:14px;overflow:hidden;position:relative;background:var(--bg);box-shadow:0 30px 70px -20px rgba(42,15,34,.5);display:flex;color:var(--ink)}
+.sbr{height:50px;flex:none;display:flex;justify-content:space-between;align-items:center;padding:8px 28px 0;font-weight:600;font-size:15px;position:relative;z-index:5}
+.scr{flex:1;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.abs{position:absolute}.rel{position:relative}
+/* parts */
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;height:54px;border-radius:16px;font-weight:600;font-size:17px;padding:0 20px;background:var(--act,var(--hib));color:#fff;width:100%}
+.btn.o{background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.btn.k{background:var(--ink);color:var(--bg)}.btn.w{background:#fff;color:#2A0F22}.btn.sf{background:var(--saffron);color:#2A0F22}
+.btn.hot{background:var(--hib)}
+.btn.sm{height:42px;font-size:15px;border-radius:13px;width:auto;padding:0 16px}
+.btn.big{height:66px;font-size:20px;border-radius:20px}
+.chip{display:inline-flex;flex:none;align-items:center;gap:6px;height:36px;padding:0 13px;border-radius:12px;background:var(--soft);font-weight:500;font-size:14px;white-space:nowrap}
+.chip.on{background:var(--ink);color:var(--bg)}
+.tag{display:inline-flex;flex:none;align-items:center;gap:6px;height:27px;padding:0 10px;border-radius:9px;font-weight:600;font-size:13px;white-space:nowrap}
+.t1{background:var(--hib-t);color:var(--hib)}.night .t1{color:#FFC0CF}.t5{background:var(--aub-t);color:var(--aub)}.t2{background:var(--saffron-tint);color:var(--saffron-deep)}.t3{background:var(--sky-t);color:var(--sky-d)}.t4{background:var(--leaf-t);color:var(--leaf-d)}.t0{background:var(--soft);color:var(--ink2)}
+.card{background:var(--card);border-radius:20px;box-shadow:0 1px 0 var(--line),0 6px 18px -10px rgba(42,15,34,.25)}
+.ln{height:1px;background:var(--line);flex:none}
+.tabs{flex:none;position:relative;z-index:5;height:82px;padding:10px 12px 24px;display:flex;background:var(--card);border-top:1px solid var(--line)}
+.tabs>div{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;font-weight:500;color:var(--ink2)}
+.tabs>div.on{color:var(--ink);font-weight:700}
+.step{display:inline-flex;align-items:center;height:40px;border-radius:13px;background:var(--card);box-shadow:0 0 0 1.5px var(--line);font-weight:700}
+.step>*{width:38px;display:grid;place-items:center}.step>b{width:22px}
+.add{width:40px;height:40px;border-radius:13px;background:var(--hib);color:#fff;display:grid;place-items:center}
+.sheet{background:var(--card);border-radius:28px 28px 0 0;position:relative;z-index:3}
+.grab{width:42px;height:5px;border-radius:9px;background:var(--line);margin:10px auto 0}
+.inp{height:54px;border-radius:16px;background:var(--card);box-shadow:inset 0 0 0 1.5px var(--line);display:flex;align-items:center;gap:10px;padding:0 16px;font-size:16px}
+.inp.fo{box-shadow:inset 0 0 0 2.5px var(--hib-l,var(--hib))}
+/* ticket: the paper that travels between all four roles */
+.tk{background:var(--card);border-radius:18px;position:relative;filter:drop-shadow(0 8px 14px rgba(42,15,34,.13))}
+.tear{height:0;border-top:2.5px dotted var(--line);margin:0;position:relative}
+.tear:before,.tear:after{content:"";position:absolute;width:20px;height:20px;border-radius:50%;background:var(--hole,var(--soft));top:-11px}
+.tear:before{inset-inline-start:-26px}.tear:after{inset-inline-end:-26px}
+.slide{height:72px;border-radius:24px;background:var(--hib);display:flex;align-items:center;padding:7px;color:#fff;font-weight:600;font-size:19px;position:relative}
+.slide i{width:78px;height:58px;border-radius:18px;background:#fff;color:var(--hib);display:grid;place-items:center;flex:none}
+.slide span{flex:1;text-align:center}
+.sw{width:52px;height:31px;border-radius:20px;background:#CFC0CA;position:relative;flex:none}.sw:after{content:"";position:absolute;width:25px;height:25px;border-radius:50%;background:#fff;top:3px;inset-inline-start:3px}
+.sw.on{background:var(--leaf)}.sw.on:after{inset-inline-start:24px}
+.av{border-radius:50%;display:grid;place-items:center;padding-top:.1em;line-height:1;font-family:var(--disp);font-weight:800;flex:none}
+/* the ring on dark and on coloured surfaces. It turns clockwise in both languages */
+.night,.nt{--r-rim:#F3DCE8;--r-line:#8A6A80;--r-plate:#371730;--r-gap:#210A1B;--r-mute:#A98F9F;--r-done:#8A6F80;--r1:#E2B0EC;--r3:#5B9BE8;--r4:#4FBF73;--r-stuck:#F0567A}
+.dy{--r-rim:#2A0F22;--r-line:#9A8693;--r-plate:#fff;--r-gap:#fff;--r-mute:#8E7687;--r-done:#A794A0;--r1:#6A3F8F;--r3:#1B6FD0;--r4:#23813F;--r-stuck:#B5123E}
+/* work apps (agent, owner, admin): the main button is plum, so hibiscus only ever means late, stuck or destructive */
+.ops{--act:var(--ink)}.ops .inp.fo{box-shadow:inset 0 0 0 2.5px var(--ink)}
+/* numbers: .d only for one large number that stays still; everything else is .n */
+.n{font-family:var(--ui);font-weight:700;line-height:1.15;white-space:nowrap}.n .dr{display:inline-block}.n .dr i{display:inline-block;width:.67em;text-align:center;font-style:normal}
+.wm{position:relative;display:inline-block;flex:none;white-space:nowrap;font-family:var(--disp);font-weight:800}
+[dir=rtl] .flip{transform:scaleX(-1)}
+
