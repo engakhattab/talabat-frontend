@@ -13,6 +13,8 @@ source of truth, in two parts (constitution Principle VIII, [ADR-0003](../docs/a
   other one in the same PR.
 - **A board isn't a feature list.** Boards show the finished product, so some parts have no API yet. Leave those out.
   Never fake them with invented data.
+- **For Phase 6b, look at boards 60 to 68.** They show only what the APIs can send in the first version. The decisions
+  behind them are in [`specs/008-otlob-first-version/design.md`](../specs/008-otlob-first-version/design.md).
 - No other design document may be followed.
 
 > **The code hasn't moved yet.** Until Phase 6b ships, `styles.css` in both apps still holds the previous design,
@@ -149,7 +151,9 @@ Filled buttons keep their day hibiscus and mint.
   each digit its own `0.67em` cell, centred, and put `dir="ltr"` on the whole number. Without it the cells swap places
   inside Arabic text.
 - Split digits read badly aloud. Hide the cells from screen readers and give the number as one hidden text.
-- Money is written "EGP 485". The amount always comes from the API.
+- Money is written "EGP 95". Decimals appear only when there are piastres: "EGP 95.50". The amount always comes from the
+  API.
+- Opening hours and past orders carry AM or PM: "Opens at 10:00 AM". The stage times of an active order don't: "8:14".
 
 ## 4. Space, radius, elevation
 
@@ -198,7 +202,9 @@ Rules:
 3. **A filled segment has a heavy `ink` edge; an empty one is hollow with a thin `edge` line.** The ring must also read
    without colour.
 4. **Only the server moves it.** A tap never fills a segment before the API confirms.
-5. **A word always stands beside it.** Beside a visible word the ring is `aria-hidden`; alone, it is an image whose name
+5. **An ended order keeps the segments it reached.** Where the API doesn't say how far it got, as in a list, the ring is
+   empty with a cross.
+6. **A word always stands beside it.** Beside a visible word the ring is `aria-hidden`; alone, it is an image whose name
    is the state.
 
 Drawing, on a 120 × 120 view box, starting at the top:
@@ -219,8 +225,9 @@ the API sends it.
 
 A kitchen is a **whole** plate, never a cut ring, so it can't be read as an order.
 
-- **Open:** `ink` rim with a `saffron` dish, and "Open till 1:00".
-- **Closed or paused:** an empty `plate-off` ring with a short bar, and "Opens at 12:00" or "Paused".
+- **Open:** `ink` rim with a `saffron` dish, and "Open till 1:00 AM".
+- **Closed or paused:** an empty `plate-off` ring with a short bar, and "Opens at 12:00 PM".
+- **A paused kitchen** says "Closed for now" to customers, with no time. Only the Owner app says "Paused".
 - The words are required. If the API sends no hours, write only "Open" or "Closed".
 
 ### 5.3 Parts
@@ -235,7 +242,8 @@ A kitchen is a **whole** plate, never a cut ring, so it can't be read as an orde
 | **Chip** (a filter) | 42px or taller to press, `soft`. Chosen: `ink` with white text, and `aria-pressed` |
 | **Tag** (a state) | 27px, 13px / 600, a tint with its text shade: new = aubergine, cooking = saffron, on the way = nile, done = mint, late or error = hibiscus, neutral = `soft` |
 | **Switch** | 52 × 31px inside a full-size target. On: `mint`. Off: `switch-off` with a 1.5px `edge` border. The word On or Off stays beside it |
-| **Stepper** | Minus, number, plus. Each button is a full touch target |
+| **Stepper** | Minus, number, plus. At 1, a bin replaces the minus. Each button is a full touch target |
+| **Dish that ran out** | Grey photo, `muted-ink` text and the words "Ran out". It stays on the menu, without a button |
 | **Card** | White, radius 20, `shadow-tal-sm` |
 | **Ticket** | A card with a dotted tear line and two round notches in the colour of the page behind it. Above the line: the food. Below: people, place, money |
 | **Sheet and dialog** | Angular CDK through `DialogService`. Sheet on a phone, dialog on a wide screen, `night` backdrop at 45% |
@@ -245,11 +253,17 @@ A kitchen is a **whole** plate, never a cut ring, so it can't be read as an orde
 
 ### 5.4 Customer layout
 
-- **Phone, under 768px:** the address on top, content, then bottom tabs. Tabs show only places that exist, so Search
-  waits for Phase 16 and Lamma for Phase 19. An active order rides above the tabs as a strip.
-- **Wide, 768px and up:** one header row with the logo, address and links. From 1280px the tray is a column beside the
-  market.
-- **The way to the tray** is a full-width `action` bar at the bottom of the kitchen page, with the number of dishes and
+Boards [60](../docs/design/otlob-2026-12/60-first-market-and-kitchen.webp) to
+[65](../docs/design/otlob-2026-12/65-first-wide-screen.webp).
+
+- **Phone, under 768px:** the address and the tray button on top, content, then three tabs: Market, Orders, You. Search
+  waits for Phase 16 and Lamma for Phase 19.
+- **A guest** sees the logo and "Sign in" on top instead of the address and the tray.
+- **An active order** rides above the tabs as a strip. With several, it shows the newest and "+1 more".
+- **Wide, 768px and up:** one header row with the logo, address and links.
+- **From 1280px the tray is a column:** always on a kitchen page, and in the market only when it holds a dish.
+- **The way to the tray:** a button at the top with the number of dishes on it. A kitchen page also has a full-width
+  `action` bar at the bottom, with the number of dishes and
   the total from the API. Fixed bars reserve their own height, so they never cover the last item or another button.
 - Cart and checkout are one page, "Your tray".
 
@@ -285,8 +299,9 @@ The palette, fonts, ring and parts are the same everywhere. A skin changes only 
 
 ### 8.1 Delivery
 
-For a phone in one hand, in sun or a dark stairwell. Boards [20](../docs/design/otlob-2026-12/20-agent-evening.webp) and
-[21](../docs/design/otlob-2026-12/21-agent-hard-moments.webp).
+For a phone in one hand, in sun or a dark stairwell. Boards [66](../docs/design/otlob-2026-12/66-first-agent-work.webp)
+and [67](../docs/design/otlob-2026-12/67-first-agent-hard-moments.webp) are the first version. Boards 20 and 21 come
+later.
 
 - **One question per screen,** answered in the largest type on it.
 - **Touch:** `--tal-touch-target` is 56px (`3.5rem`), and `--tal-touch-target-lg` is 64px (`4rem`) for the one step that
@@ -294,7 +309,10 @@ For a phone in one hand, in sun or a dark stairwell. Boards [20](../docs/design/
 - **Layout:** made for 320 to 430px. A wider screen shows the same column, `max-inline-size: 30rem`, centred.
 - **Header:** `night`, with the ring in its night colours, the place and the order number. It can't be mistaken for the
   Customer app.
-- **Tabs:** 56px or taller. The current one has a `saffron` pill behind its icon, bold text and `aria-current="page"`.
+- **Slides, not buttons,** for the two steps that can't be undone: "I have the bag" and "Cash in, food out".
+- **The queue never moves by itself.** New orders wait behind a button, and a taken one turns grey in place.
+- **Tabs:** Work, Delivery and History, 56px or taller. The current one has a `saffron` pill behind its icon,
+  bold text and `aria-current="page"`.
 - **Safe areas:** the header pads `env(safe-area-inset-top)` and the tabs pad `env(safe-area-inset-bottom)`.
 
 ### 8.2 Restaurant Owner (Phase 7)
@@ -314,7 +332,9 @@ that states the finding, direct labels, and `saffron-chart` in place of `saffron
 ### 8.4 Identity pages
 
 Sign-in, register, logout and error pages live in the backend repository (`Talabat.Identity`) and use the Customer skin.
-No build step shares the tokens, so copy the values from §2 and update them together.
+No build step shares the tokens, so copy the values from §2 and update them together. Board
+[68](../docs/design/otlob-2026-12/68-first-sign-in.webp): the logo on hibiscus floor tiles, then a white sheet. On a wide
+screen the sheet is `30rem` at most, in the middle.
 
 ## 9. Motion
 
@@ -343,7 +363,9 @@ The screens use everyday words. Code, APIs and docs keep the glossary terms (bac
 | Glossary | On screen |
 |---|---|
 | Cart | Tray |
-| Restaurant | Kitchen, or its name |
+| Restaurant | Kitchen, or its name. The list of them is the Market |
+| Queue, Claim | Work, "Take it" |
+| Release | "Give this order back" |
 | Delivery Agent | Their first name, or "your agent" |
 | Reason Code | A sentence, never the code |
 

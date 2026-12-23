@@ -19,6 +19,10 @@ This is the complete visual design for all four apps: customer, delivery agent, 
 **A board isn't a feature list.** The design was made with a free hand, so some parts need features the backend doesn't
 have. Build only what the roadmap gives to the current phase, and leave out what the API can't send.
 
+**Building Phase 6b? Use boards 60 to 68.** They show only what the APIs can send in the first version. The reasons are in
+its [design document](../../specs/008-otlob-first-version/design.md). The other Customer and Delivery boards show the
+finished product. Restaurant owner boards 30 to 34 do the same job for Phase 7.
+
 - The identity works all year. Nothing in it depends on a season.
 - "Otlob" (أطلب) was a real Egyptian food-ordering brand. Read [What you should know](#what-you-should-know) before any
   public launch.
@@ -28,7 +32,7 @@ have. Build only what the roadmap gives to the current phase, and leave out what
   flows are the same.
 
 **Contents:** [The idea](#the-idea) · [Customer](#customer) · [Delivery agent](#delivery-agent) ·
-[Restaurant owner](#restaurant-owner) · [Admin](#admin) · [Design system](#design-system) ·
+[Signing in](#signing-in) · [Restaurant owner](#restaurant-owner) · [Admin](#admin) · [Design system](#design-system) ·
 [What it needs from the backend](#what-it-needs-from-the-backend) · [Build order](#build-order) ·
 [Known UX edge cases](#known-ux-edge-cases-deferred-to-later-phases) · [What you should know](#what-you-should-know)
 
@@ -81,37 +85,91 @@ screens](otlob-2026-12/01-one-order-four-hands.webp)
 
 ## Customer
 
-### Arriving
+### Phase 6b: the first version
+
+Everything here works with today's Customer API plus one small backend ticket (B1).
+
+#### The market and a kitchen
+
+![A guest, a signed-in customer, an open kitchen, back from sign-in, and a closed
+kitchen](otlob-2026-12/60-first-market-and-kitchen.webp)
+
+- There is no welcome screen. A guest sees food first, with the promise and the sign-in button above it.
+- Open kitchens come first. A closed one can still be read.
+- A guest's dish is on the tray when they come back from sign-in.
+
+#### The tray
+
+![Ready to send, first address, another address, a dish that ran out, a closed kitchen, and two
+kitchens](otlob-2026-12/61-first-tray.webp)
+
+- Cart and checkout are one page. It reads the menu when it opens, so a problem shows before sending.
+- The first address is asked for here. Changing the address affects this order only.
+
+#### Following an order
+
+![Sent, cancelling, accepted, cooking, ready and on the way](otlob-2026-12/62-first-following-an-order.webp)
+
+- Cancelling works only while the order is Sent.
+- Each stage shows the time it really happened. There is no arrival time, so the screen promises none.
+
+#### After dinner
+
+![Delivered, receipt, order again, orders, two orders at once, and
+You](otlob-2026-12/63-first-after-dinner.webp)
+
+- "Order again" fills the tray from today's menu and says what is missing. It never sends by itself.
+- The green screen stays for two hours, then the order becomes a receipt.
+
+#### When it goes wrong
+
+![Four endings, loading, errors and empty states](otlob-2026-12/64-first-problems-and-states.webp)
+
+- "You haven't paid anything" appears only where it is certain. A failed delivery shows only the reason.
+
+#### On a wide screen
+
+![Market, kitchen and tracking on a wide screen](otlob-2026-12/65-first-wide-screen.webp)
+
+- From 1280px the tray is a column: always in a kitchen, and in the market only when it holds something.
+
+### Later: the finished product
+
+These boards need features the backend doesn't have yet. `ROADMAP.md` says which phase brings each one.
+
+#### Arriving
 
 ![Welcome, address and sign-in](otlob-2026-12/10-customer-arriving.webp)
 
 - The address asks for a **landmark** and a **voice note**, because that is how people in Cairo explain a door.
 - Sign-in keeps the chosen dish on screen, so the question has a visible reason.
 
-### Choosing
+#### Choosing
 
 ![Market, search, kitchen and dish](otlob-2026-12/11-customer-choosing.webp)
 
 - Search answers a craving and a budget ("something hot under 100") with dishes, not shops.
 - A closed kitchen always shows the time it opens again.
 
-### Ordering and waiting
+#### Ordering and waiting
 
 ![Tray, Lamma, cooking and on the way](otlob-2026-12/12-customer-ordering-and-waiting.webp)
 
 - Cart and checkout become one page.
 - **"Which note will you use?"** The agent then arrives with the exact change.
 - **Lamma** (لمّة) is one tray for several people. The app works out who owes what.
+- The board says you can cancel until the food leaves the kitchen. Nobody has decided who pays for that food, so today's
+  rule stays: only while the order is Sent.
 
 ![One dinner in five pictures](otlob-2026-12/18-customer-one-dinner-five-pictures.webp)
 
-### After dinner, and when it goes wrong
+#### After dinner, with another kitchen on offer
 
 ![Delivered, orders, kitchen said no, and account](otlob-2026-12/13-customer-after-dinner.webp)
 
 - When a kitchen says no, the screen says nothing was paid and offers the same dinner from another kitchen.
 
-### Morning, rush hour, evening and night
+#### Morning, rush hour, evening and night
 
 ![Morning, rush hour, evening, night mode and cooking at night](otlob-2026-12/14-customer-moods-and-night.webp)
 
@@ -123,13 +181,13 @@ screens](otlob-2026-12/01-one-order-four-hands.webp)
 > and arrival times before it during Ramadan. It would be switched on for those weeks only. It isn't part of the brand,
 > and no board shows it.
 
-### Arabic
+#### Arabic
 
 ![Four customer screens in Arabic](otlob-2026-12/15-customer-arabic.webp)
 
 - The layout and the straight bars mirror. The ring still fills clockwise.
 
-### Desktop
+#### Desktop
 
 ![Market and tray on a wide screen](otlob-2026-12/16-customer-desktop-market.webp)
 ![Tracking on a wide screen](otlob-2026-12/17-customer-desktop-tracking.webp)
@@ -139,6 +197,25 @@ screens](otlob-2026-12/01-one-order-four-hands.webp)
 ## Delivery agent
 
 Every screen answers one question, in type you can read at arm's length.
+
+### Phase 6b: the first version of the agent app
+
+Everything here works with today's Delivery API plus one small backend ticket (B2).
+
+![Six questions: where is the work, where do I collect it, is it ready, is this my bag, where does it go, what do I
+take](otlob-2026-12/66-first-agent-work.webp)
+
+- Ready food comes first. The list never moves by itself, so a thumb never lands on the wrong order.
+- The two steps that can't be undone are slides: "I have the bag" and "Cash in, food out".
+- The customer's name, address and phone appear only after taking the order.
+
+![Failed delivery, half a pickup, a cancelled order, history, and ten smaller
+states](otlob-2026-12/67-first-agent-hard-moments.webp)
+
+- Waiting for the kitchen isn't an error. The button says "Wait for the bag" and changes by itself.
+- A person who isn't an agent is told how to apply.
+
+### Later: the finished agent app
 
 ![Finding work, navigating, collecting the bag and taking the cash](otlob-2026-12/20-agent-evening.webp)
 
@@ -150,6 +227,19 @@ Every screen answers one question, in type you can read at arm's length.
 
 - When nobody answers, the app guides the agent through the steps and says when they may leave.
 - At the end of a shift, cash is split into three piles: hand in, change float, tips.
+
+---
+
+## Signing in
+
+These pages belong to `Talabat.Identity`, so all four apps share them. Ticket B3 gives them this look and changes no
+behaviour.
+
+![Sign in, a mistake, a new customer, a new agent, signing out, an error, and a wide
+screen](otlob-2026-12/68-first-sign-in.webp)
+
+- They belong to another site, so they can't show the dish a guest chose. The app remembers it instead.
+- An error is one sentence next to its field, with no field names from the code.
 
 ---
 
@@ -359,15 +449,15 @@ finished that day, so several owner rows are now in place.
 
 | Design | In place today | Still needed |
 |---|---|---|
-| The ring on every order | All order states | The time of each stage, an arrival range |
-| Open and closed plates | `isActive`, which means "open now" | Opening and closing times in the Customer API |
+| The ring on every order | All order states | The time of each stage (6b, B1), an arrival range |
+| Open and closed plates | `isActive`, which means "open now" | Opening and closing times, and "closed for now" (6b, B1) |
 | Landmark, voice note, flat, map pin | Street, city, building, floor | Everything else on the address |
 | "Which note will you use?" | Nothing; there is no payment model | The note, the change, and a delivery fee |
 | Cancel until the food leaves | Customers can cancel only while `Placed` | A decision about who pays for cooked food |
 | Search, dish options, ratings | A list of restaurants and their dishes | All of it |
-| Order again | Past orders with dish names and prices | Product ids on past order lines |
-| Watching the scooter | Agents already send their location | A way for the customer to read it, and the agent's name |
-| Agent pay, cash and change | Claim, arrive, pick up, deliver, release, fail | Pay, distance, order total, dish count, tips, shift totals |
+| Order again | Past orders with dish names and prices | Product ids on past order lines (6b, B1) |
+| Watching the scooter | Agents already send their location | The agent's name (6b, B1), and a way for the customer to read the location |
+| Agent pay, cash and change | Claim, arrive, pick up, deliver, release, fail | Order total and dish count (6b, B2). Pay, distance, tips, shift totals |
 | Owner app, day one | Owner API: all of it | Nothing |
 | Owner board, later | Active orders with an answer-by time and the agent's first name | A cooking time when accepting, notes per dish, the time of each stage, how far away the agent is, dish categories |
 | Rush dial | Owner API: pause and resume | A pause that ends by itself, and "busy, +10 minutes" |
@@ -447,9 +537,8 @@ settled in the phase that builds its screen, listed under Design coverage in `RO
 
 - Boards: [`otlob-2026-12/`](otlob-2026-12/)
 - Editable source: [`otlob-2026-12/source/`](otlob-2026-12/source/). Open `page.html?b=c1` in a browser; `c1` to `c9`
-  are customer boards, `a1`–`a2` agent, `o1`–`o5` owner on day one, `o6`–`o8` owner
-  later, `d1`–`d5` admin, `b0`–`b8` brand. It needs an internet
-  connection for the fonts and some photos.
+  are customer boards, `a1`–`a2` agent, `f1`–`f9` the first version (60 to 68), `o1`–`o5` owner on day one, `o6`–`o8`
+  owner later, `d1`–`d5` admin, `b0`–`b8` brand. It needs an internet connection for the fonts and some photos.
 - Illustrations, maps, skylines and banknotes were drawn in code for this report. The banknotes are simplified.
 
 All photos are CC0 or public domain, from Wikimedia Commons:
