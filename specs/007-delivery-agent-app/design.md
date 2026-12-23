@@ -1,5 +1,8 @@
 # Phase 5 — Delivery Agent App Design Document
 
+> **The look described here (D6, direction A) is replaced by Otlob** ([ADR-0003](../../docs/adr/0003-adopt-otlob.md),
+> [`DESIGN.md`](../../talabat-web/DESIGN.md)). The behaviour, routes and business rules still stand.
+
 | | |
 |---|---|
 | **Status** | **Accepted — 2026-12-10** (owner grilling Q1–Q26, same day) |

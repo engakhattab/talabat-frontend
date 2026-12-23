@@ -1,5 +1,8 @@
 # Talabat Frontend — Angular Architecture & Implementation Plan (v2)
 
+> **History, not a reference.** Any design rules in this file are retired. The UI follows the
+> [Otlob design report](docs/design/otlob-design-report-2026-12.md) and [`DESIGN.md`](talabat-web/DESIGN.md).
+
 **Version:** 2.0 · **Date:** 2026-08-01 · **Supersedes:** v1.0
 **Backend:** `Talabat_API` @ `feature/user-aggregate-refactor`
 **Execution model:** Human architect + AI coding agent. This document is the agent's contract.

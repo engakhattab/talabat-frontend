@@ -1,5 +1,8 @@
 # Phase 5: FoodDash Design Foundation & Shared Primitives — Educational Guide
 
+> **History, not a reference.** Any design rules in this file are retired. The UI follows the
+> [Otlob design report](../docs/design/otlob-design-report-2026-12.md) and [`DESIGN.md`](../talabat-web/DESIGN.md).
+
 > **Target Audience:** Developers, Angular architects, and team members seeking to understand how the Talabat Angular frontend established its design token system, Tailwind CSS v4 integration, Angular CDK primitives, and restyled catalog vertical slice without touching business logic or introducing unnecessary third-party dependencies.
 
 ---

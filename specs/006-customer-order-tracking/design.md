@@ -1,5 +1,8 @@
 # Phase 3 — Customer Order Tracking Design Document
 
+> **The look described here (D5, direction A) is replaced by Otlob** ([ADR-0003](../../docs/adr/0003-adopt-otlob.md),
+> [`DESIGN.md`](../../talabat-web/DESIGN.md)). The behaviour and business rules still stand.
+
 | | |
 |---|---|
 | **Status** | **Accepted — 2026-12-03** |

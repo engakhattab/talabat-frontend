@@ -1,5 +1,8 @@
 # FoodDash UI Alignment Prompt — Phase 9
 
+> **History, not a reference.** Any design rules in this file are retired. The UI follows the
+> [Otlob design report](docs/design/otlob-design-report-2026-12.md) and [`DESIGN.md`](talabat-web/DESIGN.md).
+
 You are a senior Angular 22 frontend engineer correcting the visual implementation of Talabat Customer Phase 9.
 
 The Phase 9 checkout functionality is already implemented.
