@@ -21,7 +21,7 @@ export async function signInViaIdentity(
 
   await page.locator('#Input_Email').fill(credentials.email);
   await page.locator('#Input_Password').fill(credentials.password);
-  await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 
   await page.waitForURL(
     (url) => url.origin === E2E_SPA_URL && url.pathname === expectedPath,

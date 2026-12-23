@@ -15,7 +15,7 @@ export async function signInAsAgent(page: Page, email: string, password: string)
 
   await page.locator('#Input_Email').fill(email);
   await page.locator('#Input_Password').fill(password);
-  await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 
   await page.waitForURL((url) => url.origin === DELIVERY_SPA_URL && url.pathname === '/queue');
   const url = new URL(page.url());
