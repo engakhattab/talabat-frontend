@@ -31,7 +31,7 @@ describe('RestaurantCardComponent', () => {
     expect(host.querySelector('h2')?.textContent?.trim()).toBe(restaurant.name);
   });
 
-  it('restaurant card renders the sand placeholder without an icon when imageUrl is null', () => {
+  it('restaurant card renders the soft placeholder without an icon when imageUrl is null', () => {
     const fixture = TestBed.createComponent(RestaurantCardComponent);
     fixture.componentRef.setInput('restaurant', restaurant);
     fixture.detectChanges();
@@ -40,7 +40,7 @@ describe('RestaurantCardComponent', () => {
     const placeholder = host.querySelector('[data-image-placeholder]');
     expect(host.querySelector('img')).toBeNull();
     expect(placeholder).toBeTruthy();
-    expect(placeholder?.classList.contains('bg-sand')).toBe(true);
+    expect(placeholder?.classList.contains('bg-soft')).toBe(true);
     expect(host.querySelector('svg')).toBeNull();
   });
 

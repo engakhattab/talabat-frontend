@@ -69,17 +69,17 @@ describe('Delivery routes and shell', () => {
     expect(router.url).toBe('/queue');
   });
 
-  it('shows the bottom navigation with Queue, Active and History in that order', async () => {
+  it('shows the bottom navigation with Work, Delivery and History in that order', async () => {
     await harness.navigateByUrl('/queue');
 
     const links = bottomNavLinks();
-    expect(links.map((link) => link.textContent?.trim())).toEqual(['Queue', 'Active', 'History']);
+    expect(links.map((link) => link.textContent?.trim())).toEqual(['Work', 'Delivery', 'History']);
     expect(links.map((link) => link.getAttribute('href'))).toEqual(['/queue', '/active', '/history']);
   });
 
   it.each([
-    ['/queue', 'Queue', 'Queue'],
-    ['/active', 'Active', 'Active delivery'],
+    ['/queue', 'Work', 'Queue'],
+    ['/active', 'Delivery', 'Active delivery'],
     ['/history', 'History', 'Your deliveries'],
   ])('renders %s inside the shell with the %s tab marked as current', async (url, tab, heading) => {
     await harness.navigateByUrl(url);

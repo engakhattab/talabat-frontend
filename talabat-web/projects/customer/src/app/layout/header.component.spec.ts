@@ -1,7 +1,7 @@
 import { BreakpointObserver, BreakpointState } from '@angular/cdk/layout';
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import { provideRouter } from '@angular/router';
 import { BehaviorSubject, of } from 'rxjs';
 import { AddressesApiService, CustomerApiService } from '@talabat/api-customer';
 import { AuthStore } from '@talabat/core-auth';
@@ -76,8 +76,14 @@ describe('HeaderComponent', () => {
     fixture.detectChanges();
   });
 
+  const signedIn = (): void => {
+    userSignal.set({ subject: 'auth0|123', displayName: 'Jane Doe', roles: [] as string[] });
+    isAuthenticatedSignal.set(true);
+  };
+  const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+
   it('renders brand and sign-in when anonymous', () => {
-    expect(fixture.nativeElement.textContent).toContain('Talabat');
+    expect(fixture.nativeElement.textContent).toContain('Otlob');
     expect(fixture.nativeElement.textContent).toContain('Sign in');
     expect(fixture.nativeElement.textContent).not.toContain('Sign out');
   });
@@ -90,17 +96,22 @@ describe('HeaderComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Sign out');
   });
 
-  it('links to Restaurants, Profile, and Orders when authenticated', () => {
-    userSignal.set({ subject: 'auth0|123', displayName: 'Jane Doe', roles: [] as string[] });
-    isAuthenticatedSignal.set(true);
-    fixture.detectChanges();
+  it('links to Market, Orders and You in that order, for a guest and for a customer', () => {
+    const links = (): (string | null)[][] =>
+      Array.from(host().querySelectorAll('nav[aria-label="Main navigation"] a')).map((link) => [
+        link.textContent.trim(),
+        link.getAttribute('href'),
+      ]);
+    const expected = [
+      ['Market', '/restaurants'],
+      ['Orders', '/orders'],
+      ['You', '/profile'],
+    ];
+    expect(links()).toEqual(expected);
 
-    const links = Array.from(
-      fixture.nativeElement.querySelectorAll('a') as NodeListOf<HTMLAnchorElement>,
-    ).map((a) => a.getAttribute('href'));
-    expect(links).toContain('/restaurants');
-    expect(links).toContain('/profile');
-    expect(links).toContain('/orders');
+    signedIn();
+    fixture.detectChanges();
+    expect(links()).toEqual(expected);
   });
 
   it('greeting reactively updates to the authenticated profile name', async () => {
@@ -128,76 +139,18 @@ describe('HeaderComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Jane Roe');
     expect(fixture.nativeElement.textContent).not.toContain('Jane Doe');
   });
-  describe('responsive navigation', () => {
-    const signedIn = (): void => {
-      userSignal.set({ subject: 'auth0|123', displayName: 'Jane Doe', roles: [] as string[] });
-      isAuthenticatedSignal.set(true);
-    };
-    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
-    const menuButton = (): HTMLButtonElement | null =>
-      host().querySelector<HTMLButtonElement>('button[aria-controls="tal-mobile-menu"]');
-    const mobileMenu = (): HTMLElement | null => host().querySelector<HTMLElement>('#tal-mobile-menu');
-    const hrefs = (root: ParentNode): (string | null)[] =>
-      Array.from(root.querySelectorAll('a')).map((a) => a.getAttribute('href'));
 
-    it('header shows a menu button below 768px and the full navigation at 768px and above', () => {
-      signedIn();
-      breakpointState.next(breakpoint(false));
-      fixture.detectChanges();
+  it('leaves the links to the tabs on a phone, and keeps the logo and the way in or out', () => {
+    breakpointState.next(breakpoint(false));
+    fixture.detectChanges();
 
-      const button = menuButton();
-      expect(button).not.toBeNull();
-      expect(button?.getAttribute('aria-expanded')).toBe('false');
-      expect(button?.textContent).toContain('Menu');
-      expect(mobileMenu()).toBeNull();
-      expect(hrefs(host())).not.toContain('/orders');
-      expect(host().textContent).not.toContain('Sign out');
+    expect(host().querySelector('nav')).toBeNull();
+    expect(host().textContent).toContain('Otlob');
+    expect(host().textContent).toContain('Sign in');
 
-      breakpointState.next(breakpoint(true));
-      fixture.detectChanges();
-
-      expect(menuButton()).toBeNull();
-      const nav = host().querySelector('nav[aria-label="Main navigation"]');
-      expect(nav).not.toBeNull();
-      expect(hrefs(nav as Element)).toEqual(['/restaurants', '/profile', '/orders']);
-      expect(host().textContent).toContain('Sign out');
-    });
-
-    it('mobile menu opens, traps focus, and closes on Escape and on navigation', async () => {
-      signedIn();
-      breakpointState.next(breakpoint(false));
-      fixture.detectChanges();
-
-      // Opens: the panel holds every navigation entry and the session action.
-      menuButton()?.click();
-      fixture.detectChanges();
-      await fixture.whenStable();
-
-      const panel = mobileMenu();
-      expect(panel).not.toBeNull();
-      expect(menuButton()?.getAttribute('aria-expanded')).toBe('true');
-      expect(hrefs(panel as HTMLElement)).toEqual(['/restaurants', '/profile', '/orders']);
-      expect(panel?.textContent).toContain('Sign out');
-
-      // Traps focus: focus moves into the panel, which CDK wraps in focus-trap anchors.
-      expect(panel?.contains(document.activeElement)).toBe(true);
-      expect(panel?.previousElementSibling?.classList.contains('cdk-focus-trap-anchor')).toBe(true);
-      expect(panel?.nextElementSibling?.classList.contains('cdk-focus-trap-anchor')).toBe(true);
-
-      // Closes on Escape and returns focus to the menu button.
-      panel?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-      fixture.detectChanges();
-      expect(mobileMenu()).toBeNull();
-      expect(menuButton()?.getAttribute('aria-expanded')).toBe('false');
-      expect(document.activeElement).toBe(menuButton());
-
-      // Closes on navigation.
-      menuButton()?.click();
-      fixture.detectChanges();
-      expect(mobileMenu()).not.toBeNull();
-      await TestBed.inject(Router).navigateByUrl('/orders');
-      fixture.detectChanges();
-      expect(mobileMenu()).toBeNull();
-    });
+    signedIn();
+    fixture.detectChanges();
+    expect(host().querySelector('nav')).toBeNull();
+    expect(host().textContent).toContain('Sign out');
   });
 });
