@@ -1,4 +1,4 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { MenuProductDto, MenuResponse } from '@talabat/api-customer';
 import { AuthStore } from '@talabat/core-auth';
@@ -40,7 +40,12 @@ export class KitchenTrayStore {
   /** The same for a screen reader, when the counter on the dish already shows it to everybody else. */
   readonly spoken = this.spokenState.asReadonly();
 
+  private left = false;
   private lastStep: Promise<unknown> = Promise.resolve();
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => (this.left = true));
+  }
 
   quantityOf(productId: number): number {
     return this.cart.items().find((item) => item.productId === productId)?.quantity ?? 0;
@@ -57,6 +62,8 @@ export class KitchenTrayStore {
 
       const request = { restaurantId: menu.restaurantId, productId: dish.id, quantity: 1 };
       if (this.auth.isAuthenticated() && (await this.needsProfile())) {
+        // Whoever left the kitchen while we were asking isn't pulled away from where they are now.
+        if (this.left) return 'done';
         this.remembered.remember(request);
         await this.openOnboarding();
         return 'done';
@@ -72,7 +79,9 @@ export class KitchenTrayStore {
 
   /** One less of a dish. A closed kitchen allows it too. */
   takeOff(dish: MenuProductDto): Promise<TrayChange> {
-    return this.inTurn(() => {
+    return this.inTurn(async () => {
+      // The tap before this one took the last.
+      if (this.quantityOf(dish.id) === 0) return 'done';
       this.clear();
       return this.changeQuantity(dish, this.quantityOf(dish.id) - 1);
     });
@@ -83,8 +92,10 @@ export class KitchenTrayStore {
     return this.inTurn(async () => {
       if (this.remembered.peek()?.restaurantId !== menu.restaurantId) return 'done';
       if (await this.needsProfile()) {
-        // It stays remembered: onboarding sends the customer back here. Unless they left while we were asking.
-        if (this.remembered.peek()) await this.openOnboarding();
+        // It stays remembered: onboarding sends the customer back here. Unless they left while we were asking, or came
+        // here with the Back button of that very form: sending them there again would be a trap.
+        if (this.cameWithBack()) this.remembered.forget();
+        else if (this.remembered.peek()) await this.openOnboarding();
         return 'done';
       }
 
@@ -125,6 +136,10 @@ export class KitchenTrayStore {
 
   private async needsProfile(): Promise<boolean> {
     return (await this.profile.ensureLoaded()).kind === 'missing';
+  }
+
+  private cameWithBack(): boolean {
+    return this.router.lastSuccessfulNavigation()?.trigger === 'popstate';
   }
 
   private async openOnboarding(): Promise<void> {

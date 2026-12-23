@@ -52,7 +52,7 @@ import { isClosed, openStateWords } from '../copy/open-state-copy';
       <div [class]="closed() ? 'min-w-0 flex-1' : 'px-3.5 pt-1.5 pb-3'">
         <h3 class="tal-display break-words" [class]="closed() ? 'text-[1.1875rem]' : 'text-[1.4375rem]'">{{ kitchen.name }}</h3>
         @if (closed()) {
-          <tal-plate class="mt-1 text-muted-ink" [open]="false" [size]="18" [label]="words() ?? 'Closed now'" />
+          <tal-plate class="mt-1 text-muted-ink" [open]="false" [size]="18" [label]="words() ?? 'Closed'" />
         } @else {
           <p class="mt-1 line-clamp-2 text-[0.8125rem] text-muted-ink">{{ kitchen.description }}</p>
         }

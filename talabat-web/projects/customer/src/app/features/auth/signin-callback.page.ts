@@ -3,6 +3,8 @@ import { Router } from '@angular/router';
 import { AuthStore } from '@talabat/core-auth';
 import { ButtonComponent, SpinnerComponent } from '@talabat/shared-ui';
 
+import { RememberedDishStore } from '../../core/cart-entry/remembered-dish.store';
+
 @Component({
   selector: 'tal-signin-callback-page',
   imports: [ButtonComponent, SpinnerComponent],
@@ -26,14 +28,17 @@ import { ButtonComponent, SpinnerComponent } from '@talabat/shared-ui';
 export class SigninCallbackPage implements OnInit {
   private readonly auth = inject(AuthStore);
   private readonly router = inject(Router);
+  private readonly remembered = inject(RememberedDishStore);
   protected readonly failed = () => this.auth.error()?.code === 'callback_failed';
 
   ngOnInit(): void {
     void this.processCallback();
   }
 
+  /** A guest who came for a dish still gets back to its kitchen (specs/008, D7). */
   protected retry(): void {
-    void this.auth.signIn('/restaurants').catch(() => undefined);
+    const dish = this.remembered.peek();
+    void this.auth.signIn(dish ? `/restaurants/${dish.restaurantId}` : '/restaurants').catch(() => undefined);
   }
 
   private async processCallback(): Promise<void> {

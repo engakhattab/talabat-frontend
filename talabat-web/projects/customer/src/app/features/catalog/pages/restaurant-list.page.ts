@@ -4,13 +4,12 @@ import { AuthStore } from '@talabat/core-auth';
 import { EmptyStateComponent, ErrorStateComponent, PlateComponent } from '@talabat/shared-ui';
 import { firstValueFrom } from 'rxjs';
 
-import { AppError, AppErrorCode, isAppError } from '../../../core/errors/app-error';
 import { firstNameOf } from '../../../core/profile/first-name';
 import { ProfileStore } from '../../../core/profile/profile.store';
 import { NightSkyComponent } from '../components/night-sky.component';
 import { RestaurantCardComponent } from '../components/restaurant-card.component';
 import { isClosed } from '../copy/open-state-copy';
-import { loadErrorAdvice, toResourceError } from '../resource-error';
+import { fromResourceError, loadErrorAdvice, toResourceError } from '../resource-error';
 
 /** The most the API gives at once. Every kitchen has to be here, because the page itself puts the open ones first. */
 const PAGE_SIZE = 50;
@@ -36,7 +35,7 @@ const EAGER_PHOTOS = 6;
     </div>
 
     <div class="relative -mt-6 flex-1 rounded-t-tal-xl bg-canvas md:mt-0 md:rounded-none">
-      <div class="mx-auto w-full max-w-6xl px-4 pt-5 pb-8 md:px-5 md:pt-7 md:pb-12">
+      <div class="mx-auto w-full max-w-6xl px-5 pt-5 pb-8 md:pt-7 md:pb-12">
         @if (restaurants.isLoading()) {
           <div role="status">
             <span class="tal-visually-hidden">Loading the kitchens</span>
@@ -100,14 +99,7 @@ export class RestaurantListPage {
     loader: () => this.loadRestaurants(),
   });
 
-  readonly restaurantError = computed<AppError | undefined>(() => {
-    const error = this.restaurants.error();
-    if (!error) return undefined;
-
-    return isAppError(error)
-      ? error
-      : { status: 0, code: AppErrorCode.Unknown, title: 'Something went wrong', isNetworkError: false };
-  });
+  readonly restaurantError = computed(() => fromResourceError(this.restaurants.error()));
   protected readonly restaurantErrorDescription = computed(() => loadErrorAdvice(this.restaurantError()));
 
   private readonly kitchens = computed(() => (this.restaurants.hasValue() ? this.restaurants.value().items : []));

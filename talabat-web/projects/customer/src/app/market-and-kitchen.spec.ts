@@ -1,4 +1,5 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
+import { Location } from '@angular/common';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
@@ -18,7 +19,7 @@ import {
   UpdateCartItemRequest,
 } from '@talabat/api-customer';
 import { AUTH_APP_OPTIONS, AuthStore } from '@talabat/core-auth';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 
 import { routes } from './app.routes';
 import { CUSTOMER_AUTH_OPTIONS } from './core/auth/customer-auth-options';
@@ -456,6 +457,8 @@ describe('a kitchen', () => {
 
     expect(app.text(app.dish('Shish Tawook & Rice'))).toContain('Ran out');
     expect(app.dish('Shish Tawook & Rice').querySelector('button')).toBeNull();
+    // The tray still holds it, and the bar counts it, so the menu says so too.
+    expect(app.text(app.dish('Shish Tawook & Rice'))).toContain('1 on your tray');
   });
 
   it('shows how many of a dish are on the tray, and changes them in place', async () => {
@@ -496,6 +499,25 @@ describe('a kitchen', () => {
     app.button('Take Mixed Grill Plate off your tray')?.focus();
     await app.press('Take Mixed Grill Plate off your tray');
     expect(document.activeElement && app.nameOf(document.activeElement)).toBe(ADD_PLATE);
+  });
+
+  it('keeps the keyboard on the dish when a closed kitchen lets the last one go', async () => {
+    const tray = new TrayServer().holds(7, 101, 1);
+    const app = await openApp('/restaurants/7', { signedIn: true, tray, menu: of(closedMenu) });
+
+    app.button('Take Mixed Grill Plate off your tray')?.focus();
+    await app.press('Take Mixed Grill Plate off your tray');
+    expect(app.dish('Mixed Grill Plate').contains(document.activeElement)).toBe(true);
+  });
+
+  it('takes the last one off once, however fast the taps are', async () => {
+    const app = await openApp('/restaurants/7', { signedIn: true, tray: new TrayServer().holds(7, 101, 1) });
+
+    const bin = app.button('Take Mixed Grill Plate off your tray');
+    bin?.click();
+    bin?.click();
+    await app.settle();
+    expect(app.tray.api.removeCartItem).toHaveBeenCalledOnce();
   });
 
   it('has a bar with the dishes and the total of the API, which takes its own room at the end of the page', async () => {
@@ -682,6 +704,33 @@ describe('the dish a guest chose', () => {
     expect(sessionStorage).toHaveLength(1);
 
     await guest.press('Sign in');
+    expect(sessionStorage).toHaveLength(0);
+  });
+
+  it('is forgotten when a new customer goes back from the profile form, so Back is no trap', async () => {
+    const missing = throwError(() => failure(404, AppErrorCode.ProfileNotCreated));
+    const app = await openApp('/restaurants/7', { signedIn: true, profile: missing });
+    await app.press(ADD_PLATE);
+    await vi.waitFor(() => expect(app.url()).toContain('/onboarding'));
+
+    TestBed.inject(Router).setUpLocationChangeListener();
+    TestBed.inject(Location).back();
+    await vi.waitFor(() => expect(app.url()).toBe('/restaurants/7'));
+    await app.settle();
+    await app.settle();
+    expect(app.url()).toBe('/restaurants/7');
+    expect(sessionStorage).toHaveLength(0);
+  });
+
+  it('does not pull a customer to the profile form who has already left the kitchen', async () => {
+    const profile = new Subject<ProfileResponse>();
+    const app = await openApp('/restaurants/7', { signedIn: true, profile });
+    await app.press(ADD_PLATE);
+    await app.harness.navigateByUrl('/restaurants');
+
+    profile.error(failure(404, AppErrorCode.ProfileNotCreated));
+    await app.settle();
+    expect(app.url()).toBe('/restaurants');
     expect(sessionStorage).toHaveLength(0);
   });
 

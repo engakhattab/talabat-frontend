@@ -1,15 +1,16 @@
-import { Component, ElementRef, booleanAttribute, effect, input, output, untracked, viewChild } from '@angular/core';
+import { Component, ElementRef, booleanAttribute, effect, inject, input, output, untracked, viewChild } from '@angular/core';
 
 /**
  * How many of a dish are on the tray (DESIGN.md §5.3): one "+" while there are none, then a counter around the number.
  * At one, the minus is a bin, because the next tap takes the dish off.
  *
  * The "+" is the same button all the time, so the keyboard stays on it when the counter appears. When the counter goes
- * away under the finger, the focus moves to the "+", not to the top of the page.
+ * away under the finger, the focus moves to the "+", or to the group around it while nothing can be added. It never falls
+ * back to the top of the page.
  */
 @Component({
   selector: 'tal-quantity-stepper',
-  host: { class: 'inline-flex' },
+  host: { class: 'inline-flex rounded-tal-sm', role: 'group', tabindex: '-1', '[attr.aria-label]': 'name()' },
   template: `
     <div
       class="inline-flex items-center rounded-tal-sm font-bold text-ink"
@@ -77,6 +78,7 @@ export class QuantityStepperComponent {
   readonly add = output<void>();
   readonly remove = output<void>();
 
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly minus = viewChild<ElementRef<HTMLButtonElement>>('minus');
   private readonly plus = viewChild.required<ElementRef<HTMLButtonElement>>('plus');
 
@@ -85,7 +87,8 @@ export class QuantityStepperComponent {
       if (this.quantity() > 0) return;
       // The minus is about to leave the page. Only take its focus over, never somebody else's.
       const minus = untracked(this.minus)?.nativeElement;
-      if (minus && minus === document.activeElement) untracked(this.plus).nativeElement.focus();
+      if (!minus || minus !== document.activeElement) return;
+      (untracked(this.canAdd) ? untracked(this.plus) : this.host).nativeElement.focus();
     });
   }
 }

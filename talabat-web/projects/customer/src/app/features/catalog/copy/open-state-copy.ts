@@ -18,11 +18,11 @@ export function openStateWords({ openState, opensAt, closesAt }: OpenHours): str
   switch (openState) {
     case RestaurantOpenState.Open: {
       const till = formatClockTime(closesAt);
-      return till ? `Open till ${till}` : 'Open now';
+      return till ? `Open till ${till}` : 'Open';
     }
     case RestaurantOpenState.OutsideOpeningHours: {
       const from = formatClockTime(opensAt);
-      return from ? `Opens at ${from}` : 'Closed now';
+      return from ? `Opens at ${from}` : 'Closed';
     }
     case RestaurantOpenState.ClosedForNow:
       // Its hours say nothing about when the owner starts again, so there is no time to show.

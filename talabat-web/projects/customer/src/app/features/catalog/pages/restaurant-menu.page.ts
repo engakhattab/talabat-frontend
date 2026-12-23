@@ -7,11 +7,11 @@ import { MoneyPipe } from '@talabat/shared-util';
 import { firstValueFrom } from 'rxjs';
 
 import { CartStore } from '../../../core/cart/cart.store';
-import { AppError, AppErrorCode, isAppError } from '../../../core/errors/app-error';
+import { AppErrorCode } from '../../../core/errors/app-error';
 import { MenuProductCardComponent } from '../components/menu-product-card.component';
 import { isClosed, openStateWords } from '../copy/open-state-copy';
 import { KitchenTrayStore, TrayChange } from '../kitchen-tray.store';
-import { loadErrorAdvice, toResourceError } from '../resource-error';
+import { fromResourceError, loadErrorAdvice, toResourceError } from '../resource-error';
 
 /** The dishes on the first screen: the browser fetches their photos at once. */
 const EAGER_PHOTOS = 4;
@@ -155,7 +155,7 @@ const EAGER_PHOTOS = 4;
         </div>
         @if (dishesFromHere() || closed()) {
           <div class="border-t border-line bg-canvas pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
-            <div class="mx-auto w-full max-w-6xl px-4 md:px-5">
+            <div class="mx-auto w-full max-w-6xl px-5">
               @if (dishesFromHere(); as count) {
                 <a
                   class="flex min-h-15 items-center gap-3 rounded-tal-md bg-action px-4 py-2 text-[1.0625rem] font-semibold text-canvas no-underline hover:bg-action-hover"
@@ -207,7 +207,7 @@ const EAGER_PHOTOS = 4;
                     <div class="mt-2.5 h-3.5 w-4/5 rounded-tal-xs bg-line"></div>
                     <div class="mt-2.5 h-3.5 w-1/4 rounded-tal-xs bg-line"></div>
                   </div>
-                  <div class="h-21 w-28 flex-none rounded-[1.125rem] bg-line"></div>
+                  <div class="h-21 w-28 flex-none rounded-tal-lg bg-line"></div>
                 </div>
               }
             </div>
@@ -250,20 +250,9 @@ export class RestaurantMenuPage {
     computation: ({ id, fresh }, previous) => fresh ?? (previous?.source.id === id ? previous?.value : undefined),
   });
 
-  protected readonly error = computed<AppError | undefined>(() => {
-    const error = this.menuResource.error();
-    if (!error) return undefined;
-
-    return isAppError(error)
-      ? error
-      : { status: 0, code: AppErrorCode.Unknown, title: 'Something went wrong', isNetworkError: false };
-  });
+  protected readonly error = computed(() => fromResourceError(this.menuResource.error()));
   protected readonly errorAdvice = computed(() => loadErrorAdvice(this.error()));
-  protected readonly notFound = computed(
-    () =>
-      this.parsedId() === undefined ||
-      this.error()?.code === AppErrorCode.RestaurantNotFound ||
-      this.error()?.status === 404,
+  protected readonly notFound = computed(() => this.parsedId() === undefined || this.error()?.code === AppErrorCode.RestaurantNotFound,
   );
 
   protected readonly closed = computed(() => {

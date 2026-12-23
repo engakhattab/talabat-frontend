@@ -100,6 +100,8 @@ describe('MenuProductCardComponent', () => {
     expect(action.classList.contains('size-(--tal-touch-target)')).toBe(true);
     const css = readFileSync(join(process.cwd(), 'projects/customer/src/styles.css'), 'utf8');
     expect(css).toContain('--tal-touch-target: 42px;');
+    // The main button's size is the app's too (DESIGN.md §5.3): 54px.
+    expect(css).toContain('--tal-touch-target-lg: 3.375rem;');
 
     for (const element of Array.from(host.querySelectorAll<HTMLElement>('*'))) {
       expect(element.classList.contains('fixed')).toBe(false);

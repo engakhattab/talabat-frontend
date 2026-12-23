@@ -22,9 +22,12 @@ import { QuantityStepperComponent } from '../../../ui/quantity-stepper.component
         <h3 class="text-[1.0625rem] font-semibold">{{ dish.name }}</h3>
         <p class="mt-1 mb-2 line-clamp-3 text-[0.8125rem] text-muted-ink">{{ dish.description }}</p>
         <p class="font-bold">{{ dish.price | talMoney }}</p>
+        @if (!dish.isAvailable && quantity() > 0) {
+          <p class="mt-1 text-[0.8125rem] font-semibold">{{ quantity() }} on your tray</p>
+        }
       </div>
       <div class="relative h-26 w-28 flex-none">
-        <div class="h-21 overflow-hidden rounded-[1.125rem]">
+        <div class="h-21 overflow-hidden rounded-tal-lg">
           @if (imageUrl(); as url) {
             <img
               alt=""
