@@ -41,8 +41,17 @@ describe('order placement (T8)', () => {
     reasonCode: null,
     placedAt: '2026-08-06T14:30:00Z',
     deliveryAddress: { street: '10 Talaat Harb', buildingNumber: '12', floor: '3', city: 'Cairo' },
-    items: [{ productName: 'Fries', unitPrice: money(50), quantity: 1, lineTotal: money(50) }],
+    items: [{ productName: 'Fries', unitPrice: money(50), quantity: 1, lineTotal: money(50), productId: 102 }],
     total: money(50),
+    timeline: {
+      acceptedAt: null,
+      preparingAt: null,
+      readyAt: null,
+      onTheWayAt: null,
+      deliveredAt: null,
+      endedAt: null,
+    },
+    deliveryAgentFirstName: null,
   };
 
   const ordersApi = { getOrderDetails: vi.fn(), cancelOrder: vi.fn() };

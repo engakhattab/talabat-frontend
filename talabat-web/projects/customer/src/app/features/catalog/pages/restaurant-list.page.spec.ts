@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import {
   CatalogApiService,
   RestaurantListResponse,
+  RestaurantOpenState,
   RestaurantSummaryDto,
 } from '@talabat/api-customer';
 import { of, Subject, throwError } from 'rxjs';
@@ -107,6 +108,9 @@ describe('RestaurantListPage', () => {
       description: 'Test Description',
       imageUrl: null,
       isActive: true,
+      opensAt: '10:00:00',
+      closesAt: '23:00:00',
+      openState: RestaurantOpenState.Open,
     };
     api.getRestaurants.mockReturnValue(
       of({ ...emptyResponse, items: [restaurant], totalCount: 1 }),

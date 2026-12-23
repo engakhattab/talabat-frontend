@@ -841,6 +841,9 @@ function activeDelivery(overrides: Partial<ActiveDeliveryResponse> = {}): Active
     customerPhoneNumber: '+201001234567',
     assignedAt: '2026-12-10T12:05:00Z',
     fulfillmentStatus: 'Preparing',
+    orderTotal: 285,
+    dishCount: 3,
+    customerFirstName: 'Mona',
     ...overrides,
   };
 }

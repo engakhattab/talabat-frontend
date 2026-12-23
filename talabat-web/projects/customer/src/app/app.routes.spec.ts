@@ -5,7 +5,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { signal } from '@angular/core';
 import { AUTH_APP_OPTIONS, AuthStore } from '@talabat/core-auth';
 import { APP_CONFIG } from '@talabat/core-config';
-import { CatalogApiService } from '@talabat/api-customer';
+import { CatalogApiService, RestaurantOpenState } from '@talabat/api-customer';
 import { of } from 'rxjs';
 
 import { routes } from './app.routes';
@@ -23,7 +23,19 @@ describe('Routing and Navigation Architecture', () => {
 
   const mockCatalogApi = {
     getRestaurants: vi.fn().mockReturnValue(of({ items: [], page: 1, pageSize: 20, totalCount: 0 })),
-    getRestaurantMenu: vi.fn().mockReturnValue(of({ restaurantId: 1, restaurantName: 'Test', products: [] })),
+    getRestaurantMenu: vi.fn().mockReturnValue(
+      of({
+        restaurantId: 1,
+        restaurantName: 'Test',
+        products: [],
+        description: 'Test description',
+        imageUrl: null,
+        isOpen: true,
+        opensAt: '10:00:00',
+        closesAt: '23:00:00',
+        openState: RestaurantOpenState.Open,
+      }),
+    ),
   };
 
   const mockProfileStore = {
@@ -154,6 +166,9 @@ describe('Routing and Navigation Architecture', () => {
       description: 'Test',
       imageUrl: null,
       isActive: true,
+      opensAt: '10:00:00',
+      closesAt: '23:00:00',
+      openState: RestaurantOpenState.Open,
     });
     fixture.detectChanges();
 

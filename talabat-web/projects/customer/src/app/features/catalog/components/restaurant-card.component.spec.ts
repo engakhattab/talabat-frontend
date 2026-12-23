@@ -1,7 +1,7 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { RestaurantSummaryDto } from '@talabat/api-customer';
+import { RestaurantOpenState, RestaurantSummaryDto } from '@talabat/api-customer';
 
 import { RestaurantCardComponent } from './restaurant-card.component';
 
@@ -104,4 +104,7 @@ const restaurant: RestaurantSummaryDto = {
   description: 'Test description',
   imageUrl: null,
   isActive: true,
+  opensAt: '10:00:00',
+  closesAt: '23:00:00',
+  openState: RestaurantOpenState.Open,
 };

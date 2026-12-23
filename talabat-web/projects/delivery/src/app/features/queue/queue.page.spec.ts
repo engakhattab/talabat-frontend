@@ -503,6 +503,8 @@ function pendingDelivery(overrides: Partial<PendingDeliveryResponse> = {}): Pend
     pickupCity: 'Cairo',
     createdAt: '2026-12-10T12:00:00Z',
     fulfillmentStatus: 'Preparing',
+    orderTotal: 285,
+    dishCount: 3,
     ...overrides,
   };
 }

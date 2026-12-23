@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
-import { CatalogApiService, MenuResponse } from '@talabat/api-customer';
+import { CatalogApiService, MenuResponse, RestaurantOpenState } from '@talabat/api-customer';
 import { AuthStore } from '@talabat/core-auth';
 
 import { RestaurantMenuPage } from './restaurant-menu.page';
@@ -44,6 +44,12 @@ describe('RestaurantMenuPage', () => {
         imageUrl: null,
       },
     ],
+    description: 'Test description',
+    imageUrl: null,
+    isOpen: true,
+    opensAt: '10:00:00',
+    closesAt: '23:00:00',
+    openState: RestaurantOpenState.Open,
   };
 
   beforeEach(() => {
@@ -128,7 +134,7 @@ describe('RestaurantMenuPage', () => {
   });
 
   it('shows empty state when no products', async () => {
-    api.getRestaurantMenu.mockReturnValue(of({ restaurantId: 1, restaurantName: 'Empty', products: [] }));
+    api.getRestaurantMenu.mockReturnValue(of({ ...menuResponse, restaurantName: 'Empty', products: [] }));
 
     createPage('1');
     await fixture.whenStable();
