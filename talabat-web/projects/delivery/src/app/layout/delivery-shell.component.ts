@@ -17,7 +17,7 @@ import { BottomNavComponent } from './bottom-nav.component';
     <div class="tal-ops-shell">
       <a
         href="#main-content"
-        class="sr-only focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:rounded-tal-sm focus:bg-action focus:px-3 focus:py-2 focus:text-white"
+        class="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:start-2 focus:top-2 focus:rounded-tal-sm focus:bg-action focus:px-3 focus:py-2 focus:text-white"
       >
         Skip to main content
       </a>

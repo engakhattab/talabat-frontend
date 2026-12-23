@@ -227,6 +227,11 @@ a:focus-visible {
     line-height: 1.04;
   }
 
+  /* Without a box of its own the element can't hold the sticky bar inside its own height, at the end of the page. */
+  tal-bottom-nav {
+    display: contents;
+  }
+
   /* Stays in thumb reach at the bottom of the column; the home indicator area is padded, not covered. */
   .tal-ops-bottom-nav {
     position: sticky;
@@ -244,7 +249,9 @@ a:focus-visible {
     justify-content: center;
     gap: 0.25rem;
     min-block-size: var(--tal-touch-target);
-    padding-block: 0.5rem;
+    /* Room for the focus ring: it is 5px wide and the bar is at the edge of the screen. */
+    margin: 0.375rem;
+    border-radius: var(--radius-tal-sm);
     color: var(--color-muted-ink);
     font-size: 0.8125rem;
     font-weight: 500;

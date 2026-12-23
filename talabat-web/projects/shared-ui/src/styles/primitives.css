@@ -484,7 +484,7 @@ tal-plate {
     color: var(--tal-color-success);
   }
 
-  .tal-slide__thumb :dir(rtl) {
+  .tal-slide__thumb > svg:dir(rtl) {
     transform: scaleX(-1);
   }
 

@@ -13,7 +13,7 @@ import { MAIN_LINKS } from './main-links';
         @for (link of links; track link.path) {
           <li>
             <a
-              class="flex min-h-(--tal-tab-bar-size) flex-col items-center justify-center gap-0.5 text-xs no-underline"
+              class="m-1.5 flex min-h-[calc(var(--tal-tab-bar-size)-0.75rem)] flex-col items-center justify-center gap-0.5 rounded-tal-sm text-xs no-underline"
               [routerLink]="link.path"
               routerLinkActive
               #active="routerLinkActive"

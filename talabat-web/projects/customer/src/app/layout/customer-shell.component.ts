@@ -17,7 +17,7 @@ import { injectWideLayout } from './wide-layout';
   imports: [CartEntryBarComponent, HeaderComponent, RouterOutlet, TabBarComponent],
   template: `
     <div class="flex min-h-dvh flex-col">
-      <a href="#main-content" class="sr-only focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:rounded-tal-sm focus:bg-action focus:px-3 focus:py-2 focus:text-white">
+      <a href="#main-content" class="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:start-2 focus:top-2 focus:rounded-tal-sm focus:bg-action focus:px-3 focus:py-2 focus:text-white">
         Skip to main content
       </a>
       <tal-header />
