@@ -1,7 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { AgentStatusApiService, ApplicantProfileApiService, DeliveriesApiService } from '@talabat/api-delivery';
+import {
+  AgentStatusApiService,
+  ApplicantProfileApiService,
+  DeliveriesApiService,
+  DeliveryAgentStatus,
+} from '@talabat/api-delivery';
 import { AUTH_APP_OPTIONS, OIDC_ADAPTER, OidcAdapter, OidcSession } from '@talabat/core-auth';
 import { NEVER, of } from 'rxjs';
 
@@ -16,9 +21,11 @@ import { DELIVERY_POLL_INTERVALS } from '../config/delivery-poll-intervals';
  */
 describe('Delivery access while the session is being restored', () => {
   const agent = session('agent-1', ['DeliveryAgent']);
+  const applicant = session('applicant-1', []);
 
   let finishRestore: (restored: OidcSession | null) => void;
   let oidc: { [K in keyof OidcAdapter]: ReturnType<typeof vi.fn> };
+  let getStatus: ReturnType<typeof vi.fn>;
   let router: Router;
   let harness: RouterTestingHarness;
 
@@ -31,7 +38,7 @@ describe('Delivery access while the session is being restored', () => {
     };
   }
 
-  async function setUp(): Promise<void> {
+  async function setUp(status: DeliveryAgentStatus = 'Available'): Promise<void> {
     const restore = new Promise<OidcSession | null>((resolve) => {
       finishRestore = resolve;
     });
@@ -44,6 +51,7 @@ describe('Delivery access while the session is being restored', () => {
       clearSession: vi.fn().mockResolvedValue(undefined),
       setLifecycleHandlers: vi.fn(),
     };
+    getStatus = vi.fn(() => of({ status }));
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes),
@@ -53,11 +61,7 @@ describe('Delivery access while the session is being restored', () => {
         { provide: ApplicantProfileApiService, useValue: { getDeliveryApplicantApplication: () => NEVER } },
         {
           provide: AgentStatusApiService,
-          useValue: {
-            getCurrentDeliveryAgentStatus: () => of({ status: 'Available' }),
-            goOnline: vi.fn(),
-            goOffline: vi.fn(),
-          },
+          useValue: { getCurrentDeliveryAgentStatus: getStatus, goOnline: vi.fn(), goOffline: vi.fn() },
         },
         {
           provide: DeliveriesApiService,
@@ -79,6 +83,8 @@ describe('Delivery access while the session is being restored', () => {
     const navigation = harness.navigateByUrl(url);
     await new Promise((resolve) => setTimeout(resolve));
     expect(oidc.initialize).toHaveBeenCalledOnce();
+    // No agent endpoint is read without a session, so the root redirect cannot decide too early either.
+    expect(getStatus).not.toHaveBeenCalled();
     finishRestore(restored);
     await navigation;
   }
@@ -91,4 +97,41 @@ describe('Delivery access while the session is being restored', () => {
     expect(router.url).toBe(url);
     expect(oidc.startSignIn).not.toHaveBeenCalled();
   });
+
+  it.each<[DeliveryAgentStatus, string]>([
+    ['Busy', '/active'],
+    ['Available', '/queue'],
+  ])('sends a Delivery Agent who is %s from / to %s', async (status, target) => {
+    await setUp(status);
+
+    await refresh('/', agent);
+
+    expect(router.url).toBe(target);
+    expect(getStatus).toHaveBeenCalled();
+  });
+
+  it.each(['/queue', '/active', '/history', '/'])(
+    'sends a signed-in person without the agent role from %s to their application',
+    async (url) => {
+      await setUp();
+
+      await refresh(url, applicant);
+
+      expect(router.url).toBe('/application');
+      expect(getStatus).not.toHaveBeenCalled();
+      expect(oidc.startSignIn).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['/queue', '/active', '/history'])(
+    'sends a signed-out person from %s to sign in, not to /application',
+    async (url) => {
+      await setUp();
+
+      await refresh(url, null);
+
+      expect(oidc.startSignIn).toHaveBeenCalledExactlyOnceWith(url);
+      expect(router.url).not.toBe('/application');
+    },
+  );
 });
