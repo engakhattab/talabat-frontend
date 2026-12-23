@@ -143,9 +143,14 @@ test('selfReferencingAlias finds a self-alias after another alias in the same fi
 
 const workspaceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const deliverySource = join(workspaceRoot, 'projects', 'api-delivery', 'src');
+const customerSource = join(workspaceRoot, 'projects', 'api-customer', 'src');
 
 function deliveryFile(relativePath) {
   return readFileSync(join(deliverySource, relativePath), 'utf8');
+}
+
+function customerFile(relativePath) {
+  return readFileSync(join(customerSource, relativePath), 'utf8');
 }
 
 test('the committed Delivery client passes structural verification', () => {
@@ -201,7 +206,48 @@ test('the Delivery timestamps are typed as the contract states (date-time string
   assert.match(history, /\bdeliveredAt: string \| null;/);
 });
 
-test('the committed Customer client verification is unchanged', () => {
+test('the Delivery client types the order total, the dish count and the first name as the contract states', () => {
+  const pending = deliveryFile('model/deliveries/pending-delivery-response.ts');
+  assert.match(pending, /\borderTotal: number;/);
+  assert.match(pending, /\bdishCount: number;/);
+  // An agent learns who the customer is only after a Claim, so the queue type has nothing to show.
+  assert.doesNotMatch(pending, /\bcustomer\w*:/);
+
+  const active = deliveryFile('model/deliveries/active-delivery-response.ts');
+  assert.match(active, /\borderTotal: number;/);
+  assert.match(active, /\bdishCount: number;/);
+  assert.match(active, /\bcustomerFirstName: string;/);
+});
+
+test('the Customer client types the open state and the opening hours as the contract states', () => {
+  const openState = customerFile('model/catalog/restaurant-open-state.ts');
+  for (const value of ['Open', 'OutsideOpeningHours', 'ClosedForNow']) {
+    assert(openState.includes(`${value} = '${value}'`), `RestaurantOpenState has no ${value}`);
+  }
+  for (const file of ['model/catalog/restaurant-summary-dto.ts', 'model/catalog/menu-response.ts']) {
+    const source = customerFile(file);
+    assert.match(source, /\bopenState: RestaurantOpenState;/, file);
+    assert.match(source, /\bopensAt: string;/, file);
+    assert.match(source, /\bclosesAt: string;/, file);
+  }
+  const menu = customerFile('model/catalog/menu-response.ts');
+  assert.match(menu, /\bisOpen: boolean;/);
+  assert.match(menu, /\bdescription: string;/);
+  assert.match(menu, /\bimageUrl: string \| null;/);
+});
+
+test('the Customer client types the timeline, the agent name and the product id as the contract states', () => {
+  const timeline = customerFile('model/orders/order-timeline-dto.ts');
+  for (const stage of ['accepted', 'preparing', 'ready', 'onTheWay', 'delivered', 'ended']) {
+    assert.match(timeline, new RegExp(`\\b${stage}At: string \\| null;`));
+  }
+  const details = customerFile('model/orders/order-detail-response.ts');
+  assert.match(details, /\btimeline: OrderTimelineDto;/);
+  assert.match(details, /\bdeliveryAgentFirstName: string \| null;/);
+  assert.match(customerFile('model/orders/order-line-item-dto.ts'), /\bproductId: number;/);
+});
+
+test('the committed Customer client has the approved shape', () => {
   const summary = runStructuralChecks('customer');
 
   assert.equal(summary.operations, 17);
@@ -216,10 +262,10 @@ test('the committed Customer client verification is unchanged', () => {
   assert.deepEqual(summary.modelDomains, {
     addresses: 2,
     cart: 4,
-    catalog: 4,
+    catalog: 5,
     checkout: 4,
     customer: 2,
-    orders: 10,
+    orders: 11,
     shared: 4,
   });
 });
