@@ -35,7 +35,8 @@ No route, guard, store or template changed. The same requests now bring more fie
 - **Agent:** `/queue` and `/active` → `authGuard`, then `deliveryAccessGuard` → page → `DeliveriesApiService` →
   `GET /api/agent/deliveries/pending` and `/active`.
 
-The interceptors still add the correlation id and the bearer token, and still turn ProblemDetails into `AppError` or
+The interceptors still add the correlation id, attach the bearer token only under `/api/me` and `/api/agent` (never to the
+public catalog), and still turn ProblemDetails into `AppError` or
 `DeliveryError`. The four view states are the same. The existing templates ignore the new fields.
 
 ### How each new field arrives
@@ -66,11 +67,11 @@ The orders **list** (`OrderSummaryDto`) gained nothing. T5 can't read a timeline
 | File | Change | Why it lives there |
 |---|---|---|
 | `talabat-web/openapi/customer-api.json`, `delivery-api.json` | Byte copies from the backend. `admin-api.json` was copied too and is identical | The committed contract is the input of generation and of `api:verify` |
-| `talabat-web/projects/api-customer/src/**` | Regenerated: new `restaurant-open-state.ts` and `order-timeline-dto.ts`; new fields in four models; two barrel lines | Generated code, never edited by hand |
+| `talabat-web/projects/api-customer/src/**` | Regenerated: new `restaurant-open-state.ts` and `order-timeline-dto.ts`; new fields in four models; two barrel lines; the generator's own `FILES` list | Generated code, never edited by hand |
 | `talabat-web/projects/api-delivery/src/**` | Regenerated: new fields in `active-delivery-response.ts` and `pending-delivery-response.ts` | The same |
 | `talabat-web/tools/verify-generated-api.mjs` | Approved model counts: `catalog` 4 → 5, `orders` 10 → 11 | The approval pin on the contract's shape. Each new schema is a deliberate step |
-| `talabat-web/tools/verify-generated-api.test.mjs` | The same counts, and three tests that state how the new fields are typed | The tooling seam, beside the older test that does this for the Delivery timestamps |
-| `customer/.../app.routes.spec.ts`, `restaurant-card.component.spec.ts`, `restaurant-list.page.spec.ts`, `restaurant-menu.page.spec.ts` | Fixtures gain the hours and the open state | Typed fixtures must be complete responses |
+| `talabat-web/tools/verify-generated-api.test.mjs` | The same counts, and three tests that state how the new fields are typed. One also fails if the queue type ever gets a customer, drop-off or phone field | The tooling seam, beside the older test that does this for the Delivery timestamps |
+| `customer/.../app.routes.spec.ts`, `restaurant-card.component.spec.ts`, `restaurant-list.page.spec.ts`, `restaurant-menu.page.spec.ts` | Fixtures gain the hours and the open state, and the menu ones also `isOpen`, `description` and `imageUrl`. The empty menu now reuses the full fixture | Typed fixtures must be complete responses |
 | `customer/.../order-details.page.spec.ts` | `productId`, a timeline for every status, and one `withStatus` helper instead of two copies | The page's own spec. Nothing else needs these timelines yet |
 | `customer/.../order-placement.spec.ts` | `productId`, an empty timeline and no agent, for an order just placed | The same |
 | `delivery/.../active-delivery.page.spec.ts`, `queue.page.spec.ts` | Total and dish count; the first name only on the active delivery | The same |
@@ -106,10 +107,10 @@ like that proves nothing about the contract. The working copies were first rewri
 git, and `api:verify` passed for both clients. Only then were the contracts copied. CI runs on Linux and never sees this.
 
 **Fixtures that agree with themselves.** The smallest fix was to add `null` everywhere. That would describe orders the
-backend never sends, such as a delivered order without times. So each status has its own timeline, and the agent's name
-follows `deliveryAgentAssigned`. This also makes an old test stronger: "no other step has a time" now runs on an order
-that does have times. T5 will replace that rule. One simplification: every cancelled fixture is an order cancelled before
-it was accepted.
+backend never sends, such as a delivered order without times. So each status has its own timeline, an agent is assigned from
+pickup on, and the agent's name follows `deliveryAgentAssigned`. The review caught two mistakes here: orders on the way
+without an agent, and orders cancelled by the restaurant without `acceptedAt`. The backend allows neither. This also makes an old test stronger: "no other step has a time" now runs on an order
+that does have times. T5 will replace that rule.
 
 **Trade-offs not taken.** `Partial<>` types or casts would have silenced the compiler and hidden the next contract
 change. A shared fixture library would be useful only once several specs need the same order.
@@ -121,6 +122,12 @@ change. A shared fixture library would be useful only once several specs need th
 2. `build(api)`: contracts and both clients, in one commit of their own. **Green** for `api:verify` (test 16).
 3. `test`: the typed fixtures. **Green** for the type checks of both apps.
 4. `docs(learning)`: this walkthrough.
+5. `test`, `docs(learning)`: the review findings (the two fixtures, a stricter queue privacy check, corrections here).
+
+All unit suites (Customer 346, Delivery 188, libraries 158), the tooling tests, `api:verify` and both production builds are
+green, and so is the live Customer E2E suite. The live Delivery suite stops in its setup with
+`delivery_agent_busy_elsewhere`, because the test agent has held delivery 2 since 2026-12-11. The spec already lists that
+as work before the gate.
 
 The red after copying the contracts and before regenerating, shortened:
 
