@@ -6,7 +6,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import { AuthStore } from '@talabat/core-auth';
-import { CartStore } from '../features/cart/cart.store';
+import { CartStore } from '../core/cart/cart.store';
 import { ProfileStore } from '../core/profile/profile.store';
 
 import { CustomerShellComponent } from './customer-shell.component';

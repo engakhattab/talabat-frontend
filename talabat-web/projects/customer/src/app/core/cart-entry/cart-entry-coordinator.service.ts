@@ -2,9 +2,9 @@ import { Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom, take } from 'rxjs';
 import { DialogService } from '@talabat/shared-ui';
 import { AuthStore } from '@talabat/core-auth';
-import { CartEntryRequest } from '../../features/catalog/components/menu-product-card.component';
-import { CartStore } from '../../features/cart/cart.store';
-import { CrossRestaurantDialogComponent } from '../../features/cart/components/cross-restaurant-dialog.component';
+import { CartEntryRequest } from './cart-entry-request';
+import { CartStore } from '../cart/cart.store';
+import { CrossRestaurantDialogComponent } from './cross-restaurant-dialog.component';
 
 export type CartEntryOutcome =
   | 'authentication-started'

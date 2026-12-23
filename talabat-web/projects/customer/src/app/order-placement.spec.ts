@@ -14,7 +14,7 @@ import { APP_CONFIG, AppConfig } from '@talabat/core-config';
 
 import { CUSTOMER_POLL_INTERVALS, CustomerPollIntervals } from './core/config/customer-poll-intervals';
 import { ProfileStore } from './core/profile/profile.store';
-import { CartStore } from './features/cart/cart.store';
+import { CartStore } from './core/cart/cart.store';
 import { CheckoutStore } from './features/checkout/checkout.store';
 import { OrderDetailsPage } from './features/orders/pages/order-details.page';
 

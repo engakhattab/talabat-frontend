@@ -6,7 +6,7 @@ import { CatalogApiService, MenuResponse, RestaurantOpenState } from '@talabat/a
 import { AuthStore } from '@talabat/core-auth';
 
 import { RestaurantMenuPage } from './restaurant-menu.page';
-import { CartStore } from '../../cart/cart.store';
+import { CartStore } from '../../../core/cart/cart.store';
 import { CartEntryCoordinator } from '../../../core/cart-entry/cart-entry-coordinator.service';
 import { AppError, AppErrorCode } from '../../../core/errors/app-error';
 

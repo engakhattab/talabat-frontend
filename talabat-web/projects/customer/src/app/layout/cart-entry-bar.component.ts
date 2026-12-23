@@ -1,6 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { CartStore } from '../features/cart/cart.store';
+import { CartStore } from '../core/cart/cart.store';
 import { CartEntryBarStore } from './cart-entry-bar.store';
 
 @Component({

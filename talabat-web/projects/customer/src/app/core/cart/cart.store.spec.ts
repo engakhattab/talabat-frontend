@@ -5,7 +5,7 @@ import { CartApiService, CartResponse } from '@talabat/api-customer';
 import { AuthStore } from '@talabat/core-auth';
 
 import { CartStore } from './cart.store';
-import { AppError, AppErrorCode } from '../../core/errors/app-error';
+import { AppError, AppErrorCode } from '../errors/app-error';
 
 describe('CartStore', () => {
   let store: CartStore;

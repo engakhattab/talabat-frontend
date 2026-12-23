@@ -10,7 +10,7 @@ import {
 
 import { PlacedOrderNoticeStore } from '../../core/placed-order/placed-order-notice.store';
 import { ProfileStore } from '../../core/profile/profile.store';
-import { CartStore } from '../cart/cart.store';
+import { CartStore } from '../../core/cart/cart.store';
 import { AppError, AppErrorCode } from '../../core/errors/app-error';
 
 export type CheckoutNoticeKind = 'unavailable-items' | 'network' | 'general';

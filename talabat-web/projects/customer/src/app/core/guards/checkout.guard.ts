@@ -4,7 +4,7 @@ import { CanActivateFn, Router, UrlTree } from '@angular/router';
 import { safeReturnUrl } from '@talabat/core-auth';
 
 import { ProfileStore } from '../profile/profile.store';
-import { CartStore } from '../../features/cart/cart.store';
+import { CartStore } from '../cart/cart.store';
 import { CUSTOMER_AUTH_OPTIONS } from '../auth/customer-auth-options';
 
 export const checkoutGuard: CanActivateFn = async (_route, state) => {

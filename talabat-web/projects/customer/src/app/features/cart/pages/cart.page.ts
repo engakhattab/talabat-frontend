@@ -11,7 +11,7 @@ import {
   SpinnerComponent,
 } from '@talabat/shared-ui';
 
-import { CartStore } from '../cart.store';
+import { CartStore } from '../../../core/cart/cart.store';
 import { CartItemRowComponent } from '../components/cart-item-row.component';
 import { CartSummaryComponent } from '../components/cart-summary.component';
 import { ClearCartDialogComponent } from '../components/clear-cart-dialog.component';

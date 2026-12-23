@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MenuProductDto } from '@talabat/api-customer';
 
-import { CartEntryRequest, MenuProductCardComponent } from './menu-product-card.component';
+import { CartEntryRequest } from '../../../core/cart-entry/cart-entry-request';
+import { MenuProductCardComponent } from './menu-product-card.component';
 
 describe('MenuProductCardComponent', () => {
   let component: MenuProductCardComponent;

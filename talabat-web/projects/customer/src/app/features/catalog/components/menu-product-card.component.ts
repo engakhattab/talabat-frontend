@@ -3,10 +3,7 @@ import { DecimalPipe } from '@angular/common';
 import { MenuProductDto } from '@talabat/api-customer';
 import { ButtonComponent } from '@talabat/shared-ui';
 
-export interface CartEntryRequest {
-  readonly restaurantId: number;
-  readonly productId: number;
-}
+import { CartEntryRequest } from '../../../core/cart-entry/cart-entry-request';
 
 @Component({
   selector: 'tal-menu-product-card',

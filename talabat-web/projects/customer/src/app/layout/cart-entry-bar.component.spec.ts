@@ -2,7 +2,7 @@ import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { DialogService } from '@talabat/shared-ui';
-import { CartStore } from '../features/cart/cart.store';
+import { CartStore } from '../core/cart/cart.store';
 
 import { CartEntryBarComponent } from './cart-entry-bar.component';
 

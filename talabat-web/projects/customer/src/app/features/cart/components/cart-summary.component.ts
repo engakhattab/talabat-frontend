@@ -1,6 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { MoneyPipe } from '@talabat/shared-util';
-import { CartStore } from '../cart.store';
+import { CartStore } from '../../../core/cart/cart.store';
 
 @Component({
   selector: 'tal-cart-summary',

@@ -6,7 +6,7 @@ import { CartResponse } from '@talabat/api-customer';
 import { DialogService } from '@talabat/shared-ui';
 
 import { CartPage } from './cart.page';
-import { CartNotice, CartStore } from '../cart.store';
+import { CartNotice, CartStore } from '../../../core/cart/cart.store';
 import { AppError, AppErrorCode } from '../../../core/errors/app-error';
 
 describe('CartPage', () => {

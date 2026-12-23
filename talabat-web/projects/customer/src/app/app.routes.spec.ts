@@ -15,7 +15,7 @@ import { ProfileStore } from './core/profile/profile.store';
 import { HeaderComponent } from './layout/header.component';
 import { CartEntryBarComponent } from './layout/cart-entry-bar.component';
 import { RestaurantCardComponent } from './features/catalog/components/restaurant-card.component';
-import { CartStore } from './features/cart/cart.store';
+import { CartStore } from './core/cart/cart.store';
 
 describe('Routing and Navigation Architecture', () => {
   let router: Router;

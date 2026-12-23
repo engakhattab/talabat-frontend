@@ -6,7 +6,7 @@ import { of, Subject, throwError } from 'rxjs';
 import { AddressDto, CheckoutApiService, ProfileResponse } from '@talabat/api-customer';
 
 import { ProfileStore } from '../../core/profile/profile.store';
-import { CartStore } from '../cart/cart.store';
+import { CartStore } from '../../core/cart/cart.store';
 import { CheckoutStore, isCheckoutUnavailableResponse } from './checkout.store';
 import { AppError, AppErrorCode } from '../../core/errors/app-error';
 

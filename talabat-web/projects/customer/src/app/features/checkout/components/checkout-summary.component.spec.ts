@@ -3,7 +3,7 @@ import { signal } from '@angular/core';
 
 import { CartLineItemDto } from '@talabat/api-customer';
 
-import { CartStore } from '../../cart/cart.store';
+import { CartStore } from '../../../core/cart/cart.store';
 import { CheckoutSummaryComponent } from './checkout-summary.component';
 
 describe('CheckoutSummaryComponent', () => {

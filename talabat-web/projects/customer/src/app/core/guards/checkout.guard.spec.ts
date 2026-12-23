@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, provideRouter, RouterStateSnapshot, UrlTree } from '@angular/router';
 
 import { ProfileStore } from '../profile/profile.store';
-import { CartStore } from '../../features/cart/cart.store';
+import { CartStore } from '../cart/cart.store';
 import { checkoutGuard } from './checkout.guard';
 
 describe('checkoutGuard', () => {
