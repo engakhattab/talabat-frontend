@@ -116,8 +116,8 @@ describe('OrdersPage', () => {
     expect(text).toContain('2026');
     expect(text).toContain('2 items');
     expect(text).toContain('0 items');
-    expect(text).toContain('EGP\u00A0350.00');
-    expect(text).toContain('EGP\u00A050.00');
+    expect(text).toContain('EGP\u00A0350');
+    expect(text).toContain('EGP\u00A050');
   });
 
   it('shows the empty state with a browse action when there are no orders', async () => {
@@ -472,8 +472,9 @@ describe('OrdersPage', () => {
       await waitForLoadedPage(1);
 
       const text = fixture.nativeElement.textContent as string;
-      expect(text).toContain('EGP 350.00');
+      expect(text).toContain('EGP 350');
       expect(text).not.toMatch(/EGP(?! \d)/);
+      expect(text).not.toContain('.00');
     });
   });
 });

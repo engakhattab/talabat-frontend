@@ -5,7 +5,7 @@ import { CartApiService, CartResponse } from '@talabat/api-customer';
 import { AuthStore } from '@talabat/core-auth';
 
 import { CartStore } from './cart.store';
-import { AppError, AppErrorCode } from '../../core/errors/app-error';
+import { AppError, AppErrorCode } from '../errors/app-error';
 
 describe('CartStore', () => {
   let store: CartStore;
@@ -296,6 +296,36 @@ describe('CartStore', () => {
     expect(api.addCartItem).toHaveBeenCalledTimes(1);
     expect(store.cart()).toEqual(populatedCart);
     expect(store.conflictAddRequest()).toBeNull();
+  });
+
+  it('does not let a load that started before an add overwrite its answer', async () => {
+    const slow = new Subject<CartResponse>();
+    api.getCart.mockReturnValue(slow);
+    const loading = store.loadCart();
+    api.addCartItem.mockReturnValue(of(populatedCart));
+
+    await store.addItem({ restaurantId: 5, productId: 101, quantity: 2 });
+    slow.next(emptyCart);
+    slow.complete();
+    await loading;
+
+    expect(store.cart()).toEqual(populatedCart);
+    expect(store.status()).toBe('loaded');
+  });
+
+  it('says that a new cart could not be started after the customer chose it', async () => {
+    api.getCart.mockReturnValue(of(populatedCart));
+    await store.loadCart();
+    const refusal = (code: AppErrorCode): AppError => ({ status: 409, code, title: 'Refused', isNetworkError: false });
+    api.addCartItem.mockReturnValueOnce(throwError(() => refusal(AppErrorCode.CrossRestaurantCart)));
+    await store.addItem({ restaurantId: 9, productId: 201, quantity: 1 });
+    api.clearCart.mockReturnValue(of(null));
+    api.addCartItem.mockReturnValueOnce(throwError(() => refusal(AppErrorCode.ProductUnavailable)));
+
+    expect(await store.resolveConflict('clear-and-add')).toMatchObject({
+      kind: 'error',
+      error: { code: AppErrorCode.ProductUnavailable },
+    });
   });
 
   it('updates quantity with the server response as authority', async () => {

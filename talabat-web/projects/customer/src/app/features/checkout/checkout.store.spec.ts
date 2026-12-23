@@ -6,7 +6,7 @@ import { of, Subject, throwError } from 'rxjs';
 import { AddressDto, CheckoutApiService, ProfileResponse } from '@talabat/api-customer';
 
 import { ProfileStore } from '../../core/profile/profile.store';
-import { CartStore } from '../cart/cart.store';
+import { CartStore } from '../../core/cart/cart.store';
 import { CheckoutStore, isCheckoutUnavailableResponse } from './checkout.store';
 import { AppError, AppErrorCode } from '../../core/errors/app-error';
 
@@ -275,6 +275,28 @@ describe('CheckoutStore', () => {
     expect(store.notice()?.kind).toBe('general');
     expect(store.notice()?.title).toBe('Your cart has expired');
     expect(cartStore.applyEmptyCart).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [AppErrorCode.RestaurantClosed, 'The kitchen has closed'],
+    [AppErrorCode.RestaurantInactive, 'The kitchen isn’t taking orders for now'],
+  ])('explains %s in words and keeps the cart (#59)', async (code, title) => {
+    const refused: AppError = {
+      status: 422,
+      code,
+      title: 'Unprocessable Entity',
+      detail: 'This restaurant is currently closed.',
+      isNetworkError: false,
+    };
+    checkoutApi.checkout.mockReturnValue(throwError(() => refused));
+
+    await store.submitOrder();
+
+    expect(store.notice()?.kind).toBe('general');
+    expect(store.notice()?.title).toBe(title);
+    expect(store.notice()?.detail).toContain('Your tray is kept');
+    expect(cartStore.applyEmptyCart).not.toHaveBeenCalled();
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
   });
 
   it('clears submission state', () => {

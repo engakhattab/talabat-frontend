@@ -2,7 +2,7 @@ import { Component, computed, inject } from '@angular/core';
 
 import { CountPipe, MoneyPipe } from '@talabat/shared-util';
 
-import { CartStore } from '../../cart/cart.store';
+import { CartStore } from '../../../core/cart/cart.store';
 
 @Component({
   selector: 'tal-checkout-summary',

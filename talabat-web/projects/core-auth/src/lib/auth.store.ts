@@ -122,9 +122,11 @@ export class AuthStore {
   private async runSignIn(returnUrl: string): Promise<void> {
     this.busyState.set(true);
     this.errorState.set(null);
+    const stopWaiting = this.allowSignInAfterBack();
     try {
       await this.oidc.startSignIn(returnUrl);
     } catch {
+      stopWaiting();
       this.errorState.set({
         code: 'signin_failed',
         message: 'Sign-in could not be started. Please try again.',
@@ -133,6 +135,23 @@ export class AuthStore {
       this.signInOperation = undefined;
       throw new Error('Sign-in redirect failed');
     }
+  }
+
+  /**
+   * The browser is leaving for the sign-in page, so the store stays busy. But Back can bring this very page out of the
+   * back/forward cache, memory included, and then nothing is under way any more. Listen before the redirect starts:
+   * `oidc-client-ts` settles its own promise on the same event, which is too late to begin.
+   */
+  private allowSignInAfterBack(): () => void {
+    const stopWaiting = (): void => window.removeEventListener('pageshow', onPageShow);
+    const onPageShow = (event: PageTransitionEvent): void => {
+      if (!event.persisted) return;
+      stopWaiting();
+      this.signInOperation = undefined;
+      this.busyState.set(false);
+    };
+    window.addEventListener('pageshow', onPageShow);
+    return stopWaiting;
   }
 
   private async runSignInCallback(callbackUrl: string): Promise<string> {

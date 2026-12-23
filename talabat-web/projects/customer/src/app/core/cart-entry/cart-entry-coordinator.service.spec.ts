@@ -5,8 +5,8 @@ import { AuthStore } from '@talabat/core-auth';
 import { DialogService } from '@talabat/shared-ui';
 
 import { CartEntryCoordinator } from './cart-entry-coordinator.service';
-import { CartStore } from '../../features/cart/cart.store';
-import { CrossRestaurantDialogComponent } from '../../features/cart/components/cross-restaurant-dialog.component';
+import { CartStore } from '../cart/cart.store';
+import { CrossRestaurantDialogComponent } from './cross-restaurant-dialog.component';
 
 describe('CartEntryCoordinator', () => {
   let coordinator: CartEntryCoordinator;

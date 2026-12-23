@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { assertAccessiblePage } from './support/accessibility';
-import { signInViaIdentity, signOutViaHeader, type SignInCredentials } from './support/auth';
+import { completeIdentitySignIn, signInViaIdentity, signOutViaHeader, type SignInCredentials } from './support/auth';
 import {
   attachFailureArtifacts,
   assertNoBearerLeakage,
@@ -49,7 +49,7 @@ test('anonymous-to-order happy path uses live OIDC and dynamic order verificatio
     await page.waitForURL((url) => url.origin === E2E_SPA_URL && url.pathname === menuPath);
     await expect(page.getByRole('heading', { name: happyProduct.name })).toBeVisible();
     await expect(
-      page.getByRole('button', { name: 'Add to cart', exact: true }).first(),
+      page.getByRole('button', { name: `Add ${happyProduct.name} to your tray`, exact: true }),
     ).toBeVisible();
 
     await signInViaIdentity(page, credentials, menuPath);
@@ -77,7 +77,7 @@ test('anonymous-to-order happy path uses live OIDC and dynamic order verificatio
     await page.getByRole('button', { name: 'Proceed to Checkout' }).click();
     await page.waitForURL((url) => url.origin === E2E_SPA_URL && url.pathname === '/checkout');
     await expect(page.getByRole('heading', { name: 'Checkout' })).toBeVisible();
-    await expect(page.getByText(prepared.addresses.default.label)).toBeVisible();
+    await expect(page.getByRole('main').getByText(prepared.addresses.default.label)).toBeVisible();
     await expect(page.getByText('Default', { exact: true })).toBeVisible();
     await expect(page.getByText(happyProduct.name, { exact: true })).toBeVisible();
 
@@ -94,7 +94,7 @@ test('anonymous-to-order happy path uses live OIDC and dynamic order verificatio
     await expect(page.getByText(`Order #${orderId}`, { exact: true })).toBeVisible();
     await expect(page.getByText(happyProduct.name, { exact: true })).toBeVisible();
     await expect(page.locator('tal-status-chip').first()).toHaveText('Placed');
-    await expect(page.getByText(prepared.addresses.default.label)).toBeVisible();
+    await expect(page.getByRole('main').getByText(prepared.addresses.default.label)).toBeVisible();
 
     await page.goto(`${E2E_SPA_URL}/cart`);
     await expect(page.getByText('Your cart is empty', { exact: true })).toBeVisible();
@@ -108,6 +108,39 @@ test('anonymous-to-order happy path uses live OIDC and dynamic order verificatio
 
     await signOutViaHeader(page);
     await expect(page.getByRole('banner').getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+
+    assertNoBearerLeakage(audit);
+    await assertNoPersistedSensitiveState(page);
+  } catch (error) {
+    await attachFailureArtifacts(page, audit, testInfo);
+    throw error;
+  }
+});
+
+test('the dish a guest chose is on the tray once after sign-in, also after a reload', async ({ page }, testInfo) => {
+  const audit = new NetworkAudit(page);
+  try {
+    const { restaurant, happyProduct } = prepared.catalog;
+    const menuPath = `/restaurants/${restaurant.id}`;
+    const card = page.getByRole('article').filter({ hasText: happyProduct.name });
+
+    await page.goto(`${E2E_SPA_URL}${menuPath}`);
+    await assertAccessiblePage(page, testInfo, 'anonymous-kitchen');
+    await card.getByRole('button', { name: `Add ${happyProduct.name} to your tray`, exact: true }).click();
+    await completeIdentitySignIn(page, credentials, menuPath);
+
+    await expect(page.getByRole('status').getByText('We kept your dish')).toBeVisible();
+    await expect(card.getByText('On your tray: 1')).toBeVisible();
+    await assertNoPersistedSensitiveState(page);
+    // Nothing is remembered any more, so nothing can be sent twice.
+    expect(await page.evaluate(() => Object.keys(sessionStorage).filter((key) => key.startsWith('talabat.')))).toEqual([]);
+
+    await page.reload();
+    await expect(card.getByText('On your tray: 1')).toBeVisible();
+    await assertAccessiblePage(page, testInfo, 'authenticated-kitchen');
+
+    await card.getByRole('button', { name: `Take ${happyProduct.name} off your tray`, exact: true }).click();
+    await expect(card.getByRole('button', { name: `Add ${happyProduct.name} to your tray`, exact: true })).toBeVisible();
 
     assertNoBearerLeakage(audit);
     await assertNoPersistedSensitiveState(page);
@@ -184,8 +217,8 @@ async function addProductToCart(page: Page, menuPath: string, productName: strin
   await page.goto(`${E2E_SPA_URL}${menuPath}`);
   const card = page.getByRole('article').filter({ hasText: productName });
   await expect(card.getByRole('heading', { name: productName })).toBeVisible();
-  await card.getByRole('button', { name: 'Add to cart', exact: true }).click();
-  await expect(card.getByRole('status').getByText('Added to your cart')).toBeVisible();
+  await card.getByRole('button', { name: `Add ${productName} to your tray`, exact: true }).click();
+  await expect(card.getByText('On your tray: 1')).toBeVisible();
 }
 
 async function readOrderIds(page: Page): Promise<string[]> {

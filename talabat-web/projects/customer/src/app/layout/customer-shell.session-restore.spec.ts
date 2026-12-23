@@ -13,7 +13,7 @@ import {
   provideAuthSessionRestore,
 } from '@talabat/core-auth';
 import { CUSTOMER_AUTH_OPTIONS } from '../core/auth/customer-auth-options';
-import { CartStore } from '../features/cart/cart.store';
+import { CartStore } from '../core/cart/cart.store';
 import { ProfileStore } from '../core/profile/profile.store';
 
 import { CustomerShellComponent } from './customer-shell.component';

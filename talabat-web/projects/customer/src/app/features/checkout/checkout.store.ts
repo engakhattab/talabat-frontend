@@ -10,7 +10,7 @@ import {
 
 import { PlacedOrderNoticeStore } from '../../core/placed-order/placed-order-notice.store';
 import { ProfileStore } from '../../core/profile/profile.store';
-import { CartStore } from '../cart/cart.store';
+import { CartStore } from '../../core/cart/cart.store';
 import { AppError, AppErrorCode } from '../../core/errors/app-error';
 
 export type CheckoutNoticeKind = 'unavailable-items' | 'network' | 'general';
@@ -148,6 +148,16 @@ export class CheckoutStore {
       });
       void this.cartStore.loadCart();
       void this.router.navigateByUrl('/cart');
+      return;
+    }
+
+    if (appError.code === AppErrorCode.RestaurantClosed || appError.code === AppErrorCode.RestaurantInactive) {
+      const paused = appError.code === AppErrorCode.RestaurantInactive;
+      this.noticeState.set({
+        kind: 'general',
+        title: paused ? 'The kitchen isn’t taking orders for now' : 'The kitchen has closed',
+        detail: `Nothing was sent. Your tray is kept, and you can send it when the kitchen ${paused ? 'starts again' : 'opens'}.`,
+      });
       return;
     }
 

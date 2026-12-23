@@ -5,7 +5,7 @@ import { of } from 'rxjs';
 import { AddressDto, CartLineItemDto } from '@talabat/api-customer';
 import { DialogService } from '@talabat/shared-ui';
 
-import { CartStore } from '../../cart/cart.store';
+import { CartStore } from '../../../core/cart/cart.store';
 import { CheckoutStore } from '../checkout.store';
 import { CheckoutPage } from './checkout.page';
 

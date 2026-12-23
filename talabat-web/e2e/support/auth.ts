@@ -14,7 +14,15 @@ export async function signInViaIdentity(
   expectedPath: string,
 ): Promise<void> {
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await completeIdentitySignIn(page, credentials, expectedPath);
+}
 
+/** The part on the Identity page, however the customer got there. */
+export async function completeIdentitySignIn(
+  page: Page,
+  credentials: SignInCredentials,
+  expectedPath: string,
+): Promise<void> {
   await page.waitForURL(
     (url) => url.origin === E2E_IDENTITY_ORIGIN && url.pathname === '/auth/login',
   );

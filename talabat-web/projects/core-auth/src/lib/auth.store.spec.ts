@@ -100,6 +100,22 @@ describe('AuthStore', () => {
     expect(adapter.startSignIn).toHaveBeenCalledTimes(2);
   });
 
+  it('can start sign-in again after Back restored the page from the browser cache', async () => {
+    // The library's redirect never settles on a page that is left, and does so on `pageshow` on one that comes back.
+    adapter.startSignIn.mockImplementationOnce(
+      () => new Promise<void>((resolve) => window.addEventListener('pageshow', () => resolve(), { once: true })),
+    );
+    void store.signIn('/restaurants/7');
+    expect(store.busy()).toBe(true);
+
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+
+    expect(store.busy()).toBe(false);
+    await store.signIn('/orders');
+    expect(adapter.startSignIn).toHaveBeenCalledTimes(2);
+    expect(adapter.startSignIn).toHaveBeenLastCalledWith('/orders');
+  });
+
   it('completes a successful callback exactly once', async () => {
     const first = store.completeSignInCallback('http://app/signin-callback?code=one');
     const second = store.completeSignInCallback('http://app/signin-callback?code=two');

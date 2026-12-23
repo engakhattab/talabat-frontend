@@ -7,6 +7,7 @@ import { AddressesApiService, CustomerApiService } from '@talabat/api-customer';
 import { AuthStore } from '@talabat/core-auth';
 
 import { HeaderComponent } from './header.component';
+import { CartStore } from '../core/cart/cart.store';
 import { ProfileStore } from '../core/profile/profile.store';
 
 @Component({ template: '' })
@@ -23,8 +24,10 @@ describe('HeaderComponent', () => {
   let fixture: ComponentFixture<HeaderComponent>;
   let userSignal: ReturnType<typeof signal<{ subject: string; displayName: string | null; readonly roles: readonly string[] } | null>>;
   let isAuthenticatedSignal: ReturnType<typeof signal<boolean>>;
+  let trayCount: ReturnType<typeof signal<number>>;
 
   beforeEach(async () => {
+    trayCount = signal(0);
     userSignal = signal(null);
     isAuthenticatedSignal = signal(false);
     breakpointState = new BehaviorSubject(breakpoint(true));
@@ -68,6 +71,7 @@ describe('HeaderComponent', () => {
           provide: AddressesApiService,
           useValue: {},
         },
+        { provide: CartStore, useValue: { totalItemCount: trayCount.asReadonly() } },
         ProfileStore,
       ],
     }).compileComponents();
@@ -152,5 +156,26 @@ describe('HeaderComponent', () => {
     fixture.detectChanges();
     expect(host().querySelector('nav')).toBeNull();
     expect(host().textContent).toContain('Sign out');
+  });
+
+  it('gives a customer the tray at every width, with the number of dishes on it, and a guest none', () => {
+    const tray = (): HTMLAnchorElement | null => host().querySelector<HTMLAnchorElement>('a[href="/cart"]');
+    for (const matches of [false, true]) {
+      breakpointState.next(breakpoint(matches));
+      isAuthenticatedSignal.set(false);
+      fixture.detectChanges();
+      expect(tray()).toBeNull();
+
+      signedIn();
+      trayCount.set(0);
+      fixture.detectChanges();
+      expect(tray()?.getAttribute('aria-label')).toBe('Your tray, empty');
+      expect(tray()?.textContent).not.toMatch(/\d/);
+
+      trayCount.set(1);
+      fixture.detectChanges();
+      expect(tray()?.getAttribute('aria-label')).toBe('Your tray, 1 dish');
+      expect(tray()?.textContent?.trim()).toBe('1');
+    }
   });
 });

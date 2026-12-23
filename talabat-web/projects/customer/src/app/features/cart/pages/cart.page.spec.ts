@@ -6,7 +6,7 @@ import { CartResponse } from '@talabat/api-customer';
 import { DialogService } from '@talabat/shared-ui';
 
 import { CartPage } from './cart.page';
-import { CartNotice, CartStore } from '../cart.store';
+import { CartNotice, CartStore } from '../../../core/cart/cart.store';
 import { AppError, AppErrorCode } from '../../../core/errors/app-error';
 
 describe('CartPage', () => {
@@ -270,9 +270,10 @@ describe('CartPage', () => {
       createPage();
 
       const text = fixture.nativeElement.textContent as string;
-      expect(text).toContain('EGP 150.00');
-      expect(text).toContain('EGP 300.00');
+      expect(text).toContain('EGP 150');
+      expect(text).toContain('EGP 300');
       expect(text).not.toMatch(/EGP(?! \d)/);
+      expect(text).not.toContain('.00');
     });
   });
 });
