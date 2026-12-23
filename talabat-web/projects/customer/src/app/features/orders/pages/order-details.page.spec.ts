@@ -8,6 +8,7 @@ import {
   CustomerOrderStatus,
   FulfillmentReasonCode,
   OrderDetailResponse,
+  OrderTimelineDto,
   OrdersApiService,
 } from '@talabat/api-customer';
 import { APP_CONFIG, AppConfig } from '@talabat/core-config';
@@ -32,6 +33,32 @@ describe('OrderDetailsPage', () => {
 
   const money = (amount: number) => ({ amount, currency: 'EGP' });
 
+  const noTimes: OrderTimelineDto = {
+    acceptedAt: null,
+    preparingAt: null,
+    readyAt: null,
+    onTheWayAt: null,
+    deliveredAt: null,
+    endedAt: null,
+  };
+  const acceptedTimes: OrderTimelineDto = { ...noTimes, acceptedAt: '2026-08-06T14:32:00Z' };
+  const preparingTimes: OrderTimelineDto = { ...acceptedTimes, preparingAt: '2026-08-06T14:36:00Z' };
+  const readyTimes: OrderTimelineDto = { ...preparingTimes, readyAt: '2026-08-06T14:50:00Z' };
+  const onTheWayTimes: OrderTimelineDto = { ...readyTimes, onTheWayAt: '2026-08-06T14:55:00Z' };
+
+  /** The times the API sends for an order in each status: a stage it never reached has none. */
+  const timelines: Record<CustomerOrderStatus, OrderTimelineDto> = {
+    [CustomerOrderStatus.Placed]: noTimes,
+    [CustomerOrderStatus.Accepted]: acceptedTimes,
+    [CustomerOrderStatus.Preparing]: preparingTimes,
+    [CustomerOrderStatus.ReadyForPickup]: readyTimes,
+    [CustomerOrderStatus.OnTheWay]: onTheWayTimes,
+    [CustomerOrderStatus.Delivered]: { ...onTheWayTimes, deliveredAt: '2026-08-06T15:15:00Z' },
+    [CustomerOrderStatus.Rejected]: { ...noTimes, endedAt: '2026-08-06T14:35:00Z' },
+    [CustomerOrderStatus.Cancelled]: { ...noTimes, endedAt: '2026-08-06T14:35:00Z' },
+    [CustomerOrderStatus.DeliveryFailed]: { ...onTheWayTimes, endedAt: '2026-08-06T15:15:00Z' },
+  };
+
   const order: OrderDetailResponse = {
     id: 1042,
     customerId: 12,
@@ -49,10 +76,38 @@ describe('OrderDetailsPage', () => {
       city: 'Cairo',
     },
     items: [
-      { productName: 'Super Chicken Burger', unitPrice: money(150), quantity: 2, lineTotal: money(300) },
-      { productName: 'Fries', unitPrice: money(50), quantity: 1, lineTotal: money(50) },
+      { productName: 'Super Chicken Burger', unitPrice: money(150), quantity: 2, lineTotal: money(300), productId: 101 },
+      { productName: 'Fries', unitPrice: money(50), quantity: 1, lineTotal: money(50), productId: 102 },
     ],
     total: money(350),
+    timeline: noTimes,
+    deliveryAgentFirstName: null,
+  };
+
+  /** A restaurant can cancel only an order it accepted before. */
+  const cancelledByRestaurant: OrderTimelineDto = { ...acceptedTimes, endedAt: '2026-08-06T14:40:00Z' };
+
+  /** From pickup on, an agent always has the order. */
+  const withAgent: readonly CustomerOrderStatus[] = [
+    CustomerOrderStatus.OnTheWay,
+    CustomerOrderStatus.Delivered,
+    CustomerOrderStatus.DeliveryFailed,
+  ];
+
+  /** The order in another status, with the times and the agent that go with it. */
+  const withStatus = (
+    status: CustomerOrderStatus,
+    extra: Partial<OrderDetailResponse> = {},
+  ): OrderDetailResponse => {
+    const deliveryAgentAssigned = extra.deliveryAgentAssigned ?? withAgent.includes(status);
+    return {
+      ...order,
+      status,
+      deliveryAgentAssigned,
+      deliveryAgentFirstName: deliveryAgentAssigned ? 'Omar' : null,
+      timeline: timelines[status],
+      ...extra,
+    };
   };
 
   beforeEach(async () => {
@@ -276,11 +331,6 @@ describe('OrderDetailsPage', () => {
       document.dispatchEvent(new Event('visibilitychange'));
     };
 
-    const withStatus = (
-      status: CustomerOrderStatus,
-      extra: Partial<OrderDetailResponse> = {},
-    ): OrderDetailResponse => ({ ...order, status, ...extra });
-
     const render = async (response: OrderDetailResponse): Promise<HTMLElement> => {
       api.getOrderDetails.mockReturnValue(of(response));
       fixture = createFixture('1042');
@@ -468,6 +518,7 @@ describe('OrderDetailsPage', () => {
           withStatus(CustomerOrderStatus.Cancelled, {
             cancelledBy: CancellationActor.Restaurant,
             reasonCode: code,
+            timeline: cancelledByRestaurant,
           }),
         );
         const reason = root.querySelector('[data-testid="order-reason"]')?.textContent?.trim() ?? '';
@@ -482,6 +533,7 @@ describe('OrderDetailsPage', () => {
         withStatus(CustomerOrderStatus.Cancelled, {
           cancelledBy: CancellationActor.Restaurant,
           reasonCode: 'FutureReason' as FulfillmentReasonCode,
+          timeline: cancelledByRestaurant,
         }),
       );
       expect(unknown.querySelector('[data-testid="order-reason"]')?.textContent?.trim()).toBe(
@@ -629,11 +681,6 @@ describe('OrderDetailsPage', () => {
 
   describe('customer cancel (T7)', () => {
     const accepted = "The restaurant already accepted your order — it can't be cancelled now";
-
-    const withStatus = (
-      status: CustomerOrderStatus,
-      extra: Partial<OrderDetailResponse> = {},
-    ): OrderDetailResponse => ({ ...order, status, ...extra });
 
     const cancelledByCustomer = withStatus(CustomerOrderStatus.Cancelled, {
       cancelledBy: CancellationActor.Customer,

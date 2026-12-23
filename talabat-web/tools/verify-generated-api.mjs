@@ -30,10 +30,10 @@ export const clientExpectations = Object.freeze({
     domainCounts: {
       addresses: 2,
       cart: 4,
-      catalog: 4,
+      catalog: 5,
       checkout: 4,
       customer: 2,
-      orders: 10,
+      orders: 11,
       shared: 4,
     },
     sharedModels: ['AddressDto', 'MoneyDto', 'ProblemDetails', 'ProfileResponse'],
