@@ -124,6 +124,7 @@ export class AuthStore {
     this.errorState.set(null);
     try {
       await this.oidc.startSignIn(returnUrl);
+      this.allowSignInAfterBack();
     } catch {
       this.errorState.set({
         code: 'signin_failed',
@@ -133,6 +134,20 @@ export class AuthStore {
       this.signInOperation = undefined;
       throw new Error('Sign-in redirect failed');
     }
+  }
+
+  /**
+   * The browser is leaving for the sign-in page, so the store stays busy. But Back can bring this very page out of the
+   * back/forward cache, memory included, and then nothing is under way any more.
+   */
+  private allowSignInAfterBack(): void {
+    const onPageShow = (event: PageTransitionEvent): void => {
+      if (!event.persisted) return;
+      window.removeEventListener('pageshow', onPageShow);
+      this.signInOperation = undefined;
+      this.busyState.set(false);
+    };
+    window.addEventListener('pageshow', onPageShow);
   }
 
   private async runSignInCallback(callbackUrl: string): Promise<string> {

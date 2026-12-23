@@ -100,6 +100,18 @@ describe('AuthStore', () => {
     expect(adapter.startSignIn).toHaveBeenCalledTimes(2);
   });
 
+  it('can start sign-in again after Back restored the page from the browser cache', async () => {
+    await store.signIn('/restaurants/7');
+    expect(store.busy()).toBe(true);
+
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+
+    expect(store.busy()).toBe(false);
+    await store.signIn('/orders');
+    expect(adapter.startSignIn).toHaveBeenCalledTimes(2);
+    expect(adapter.startSignIn).toHaveBeenLastCalledWith('/orders');
+  });
+
   it('completes a successful callback exactly once', async () => {
     const first = store.completeSignInCallback('http://app/signin-callback?code=one');
     const second = store.completeSignInCallback('http://app/signin-callback?code=two');
