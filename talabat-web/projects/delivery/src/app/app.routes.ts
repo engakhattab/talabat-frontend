@@ -17,7 +17,8 @@ function accessRoute(path: string, title: string, loadComponent: LoadComponent, 
  * Delivery routes (design D18). The two shells are the only eager components; every page is lazy-loaded.
  *
  * - The access shell holds the sign-in/sign-out callbacks (never guarded: a guard there would start a second
- *   sign-in and loop) and `/application`, which needs a signed-in person but not the agent role.
+ *   sign-in and loop), `/signin-unavailable`, where `authGuard` leaves for when sign-in cannot start (not behind
+ *   `authGuard` for the same reason, #61), and `/application`, which needs a signed-in person but not the agent role.
  * - The Delivery shell holds the agent's screens behind `authGuard`, then `deliveryAccessGuard`, which sends a
  *   person without the agent role to `/application`. Its root path is the Busy-aware redirect (`/active` when the
  *   server says Busy, otherwise `/queue`).
@@ -28,6 +29,9 @@ export const routes: Routes = [
   ),
   accessRoute('signout-callback', 'Signed out · Talabat Agent', () =>
     import('./features/auth/signout-callback.page').then((m) => m.SignoutCallbackPage),
+  ),
+  accessRoute('signin-unavailable', 'Sign-in is not available · Talabat Agent', () =>
+    import('./features/auth/signin-unavailable.page').then((m) => m.SigninUnavailablePage),
   ),
   {
     ...accessRoute('application', 'Your application · Talabat Agent', () =>

@@ -82,7 +82,11 @@ describe('authInterceptor', () => {
     clientId: 'customer-spa',
     scopes: 'openid customer.api',
   };
-  const customerOptions: AuthAppOptions = { protectedPathPrefix: '/api/me', fallbackUrl: '/restaurants' };
+  const customerOptions: AuthAppOptions = {
+    protectedPathPrefix: '/api/me',
+    fallbackUrl: '/restaurants',
+    signInUnavailableUrl: '/restaurants',
+  };
 
   beforeEach(() => {
     vi.clearAllMocks();
