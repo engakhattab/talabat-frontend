@@ -4,7 +4,7 @@ Scope: two Playwright helpers. No app code changes. This is a tooling-only chang
 ([README](README.md)).
 
 Pairs with the backend pull request [engakhattab/Talabat_API#98](https://github.com/engakhattab/Talabat_API/pull/98)
-(Phase 6b, ticket B3). **Merge this one after it.**
+(Phase 6b, ticket B3), which is already merged into the backend's `main`. `master`'s live suites need this change now.
 
 ## 1. Domain and business intent
 
@@ -21,9 +21,9 @@ page.getByRole('button', { name: 'Sign In', exact: true })
 `exact: true` makes the match case-sensitive, so after B3 the old name finds nothing. The helper then waits until it
 times out, and every live test that needs a signed-in person fails at its first step.
 
-**Why the order matters.** The new name doesn't match the old page either. Until B3 is merged, the live suites work with
-the old helpers. After it, they work with these. Continuous integration can't show the difference, because the live
-suites run by hand only.
+**Why it is needed now.** B3 is merged, so the backend's `main` serves the new page. The old helpers fail against it, and
+these work. The new name doesn't match the old page, so a backend from before B3 needs the old helpers. Continuous
+integration can't show the difference, because the live suites run by hand only.
 
 **Why `exact` stays.** Without it, Playwright ignores case and also accepts part of a name, so one helper would work with
 both pages. It would also accept a button such as "Sign in with another account". A sign-in helper should press exactly
