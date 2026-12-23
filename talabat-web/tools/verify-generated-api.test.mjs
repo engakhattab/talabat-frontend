@@ -210,8 +210,8 @@ test('the Delivery client types the order total, the dish count and the first na
   const pending = deliveryFile('model/deliveries/pending-delivery-response.ts');
   assert.match(pending, /\borderTotal: number;/);
   assert.match(pending, /\bdishCount: number;/);
-  // An agent learns who the customer is only after a Claim, so the queue type has nothing to show.
-  assert.doesNotMatch(pending, /\bcustomer\w*:/);
+  // An agent learns the customer's name, address and phone only after a Claim, so the queue type has none of them.
+  assert.doesNotMatch(pending, /\b\w*(customer|dropOff|phone)\w*:/i);
 
   const active = deliveryFile('model/deliveries/active-delivery-response.ts');
   assert.match(active, /\borderTotal: number;/);

@@ -84,17 +84,31 @@ describe('OrderDetailsPage', () => {
     deliveryAgentFirstName: null,
   };
 
-  /** The order in another status, with the times and the agent's name that go with it. */
+  /** A restaurant can cancel only an order it accepted before. */
+  const cancelledByRestaurant: OrderTimelineDto = { ...acceptedTimes, endedAt: '2026-08-06T14:40:00Z' };
+
+  /** From pickup on, an agent always has the order. */
+  const withAgent: readonly CustomerOrderStatus[] = [
+    CustomerOrderStatus.OnTheWay,
+    CustomerOrderStatus.Delivered,
+    CustomerOrderStatus.DeliveryFailed,
+  ];
+
+  /** The order in another status, with the times and the agent that go with it. */
   const withStatus = (
     status: CustomerOrderStatus,
     extra: Partial<OrderDetailResponse> = {},
-  ): OrderDetailResponse => ({
-    ...order,
-    status,
-    timeline: timelines[status],
-    deliveryAgentFirstName: extra.deliveryAgentAssigned ? 'Omar' : null,
-    ...extra,
-  });
+  ): OrderDetailResponse => {
+    const deliveryAgentAssigned = extra.deliveryAgentAssigned ?? withAgent.includes(status);
+    return {
+      ...order,
+      status,
+      deliveryAgentAssigned,
+      deliveryAgentFirstName: deliveryAgentAssigned ? 'Omar' : null,
+      timeline: timelines[status],
+      ...extra,
+    };
+  };
 
   beforeEach(async () => {
     api = { getOrderDetails: vi.fn(), cancelOrder: vi.fn() };
@@ -504,6 +518,7 @@ describe('OrderDetailsPage', () => {
           withStatus(CustomerOrderStatus.Cancelled, {
             cancelledBy: CancellationActor.Restaurant,
             reasonCode: code,
+            timeline: cancelledByRestaurant,
           }),
         );
         const reason = root.querySelector('[data-testid="order-reason"]')?.textContent?.trim() ?? '';
@@ -518,6 +533,7 @@ describe('OrderDetailsPage', () => {
         withStatus(CustomerOrderStatus.Cancelled, {
           cancelledBy: CancellationActor.Restaurant,
           reasonCode: 'FutureReason' as FulfillmentReasonCode,
+          timeline: cancelledByRestaurant,
         }),
       );
       expect(unknown.querySelector('[data-testid="order-reason"]')?.textContent?.trim()).toBe(
