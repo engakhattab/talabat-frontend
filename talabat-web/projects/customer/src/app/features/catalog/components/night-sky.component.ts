@@ -4,13 +4,13 @@ import { Component } from '@angular/core';
  * Cairo at night behind the greeting (board 60): flats, rooftops, pigeon lofts, the tower, and washing lines as the only
  * bright colours. It is a drawing in the palette's own colours, computed once from the board's `skyline()`, so it costs
  * no request. It keeps its right side, where the tower and the moon are, and is cut at the left and the top. It fills
- * its parent, says nothing, and is the same picture in a right-to-left page.
+ * its parent and says nothing. It turns with a right-to-left page, so the moon never stands behind the greeting.
  */
 @Component({
   selector: 'tal-night-sky',
-  host: { class: 'absolute inset-0 overflow-hidden', dir: 'ltr' },
+  host: { class: 'absolute inset-0 overflow-hidden' },
   template: `
-    <svg class="absolute inset-0 size-full" viewBox="0 0 1440 260" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+    <svg class="tal-icon-directional absolute inset-0 size-full" viewBox="0 0 1440 260" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
       <defs>
         <linearGradient id="tal-night-sky" x2="0" y2="1">
           <stop offset="0" stop-color="var(--color-night)"></stop>
