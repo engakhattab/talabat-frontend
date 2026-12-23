@@ -1,7 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { AuthStore } from '@talabat/core-auth';
-import { ButtonComponent } from '@talabat/shared-ui';
+import { ButtonComponent, LogoComponent } from '@talabat/shared-ui';
 
 import { BottomNavComponent } from './bottom-nav.component';
 
@@ -12,7 +12,7 @@ import { BottomNavComponent } from './bottom-nav.component';
  */
 @Component({
   selector: 'tal-delivery-shell',
-  imports: [BottomNavComponent, ButtonComponent, RouterOutlet],
+  imports: [BottomNavComponent, ButtonComponent, LogoComponent, RouterOutlet],
   template: `
     <div class="tal-ops-shell">
       <a
@@ -21,9 +21,9 @@ import { BottomNavComponent } from './bottom-nav.component';
       >
         Skip to main content
       </a>
-      <header class="tal-ops-header">
-        <span class="font-display text-2xl font-medium">Talabat</span>
-        <span class="rounded-tal-sm bg-ink px-2 text-sm font-semibold text-cream">Agent</span>
+      <header class="tal-ops-header tal-on-night">
+        <tal-logo class="text-3xl" />
+        <span class="rounded-tal-xs bg-saffron px-2 py-0.5 text-sm font-semibold text-ink">Agent</span>
         <tal-button class="ms-auto" variant="ghost" (pressed)="signOut()">Sign out</tal-button>
       </header>
       <main id="main-content" class="tal-ops-main">

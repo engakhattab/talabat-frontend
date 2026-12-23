@@ -8,8 +8,8 @@ interface BottomNavItem {
 }
 
 /**
- * Thumb-reach navigation between the agent's three screens (design D18, user story 58). The current tab is
- * announced with aria-current="page" and marked by weight and an indicator bar, not by colour alone.
+ * Thumb-reach navigation between the agent's three screens (DESIGN.md §8.1; specs/008 D19 names the tabs). The current tab is
+ * announced with aria-current="page" and marked by weight and a saffron pill behind its icon, not by colour alone.
  */
 @Component({
   selector: 'tal-bottom-nav',
@@ -25,8 +25,9 @@ interface BottomNavItem {
               routerLinkActive="tal-ops-nav-link--current"
               ariaCurrentWhenActive="page"
             >
+              <span class="tal-ops-nav-icon">
               <svg
-                class="h-4 w-4"
+                class="size-6"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -37,6 +38,7 @@ interface BottomNavItem {
               >
                 <path [attr.d]="item.icon"></path>
               </svg>
+              </span>
               <span>{{ item.label }}</span>
             </a>
           </li>
@@ -47,8 +49,12 @@ interface BottomNavItem {
 })
 export class BottomNavComponent {
   protected readonly items: readonly BottomNavItem[] = [
-    { label: 'Queue', path: '/queue', icon: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01' },
-    { label: 'Active', path: '/active', icon: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z' },
-    { label: 'History', path: '/history', icon: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2' },
+    { label: 'Work', path: '/queue', icon: 'M5 8h14l1 12.5H4zM8.5 8V7a3.5 3.5 0 0 1 7 0v1' },
+    {
+      label: 'Delivery',
+      path: '/active',
+      icon: 'M9.5 16.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0zM21.5 16.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0zM6 16.5 9.5 9H15l3 7.5M9 12.5h6.5M8 9h3',
+    },
+    { label: 'History', path: '/history', icon: 'M9 6h11M9 12h11M9 18h11M4.5 6h.1M4.5 12h.1M4.5 18h.1' },
   ];
 }
