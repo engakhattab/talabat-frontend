@@ -1,28 +1,94 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthStore } from '@talabat/core-auth';
 import { ButtonComponent, LogoComponent } from '@talabat/shared-ui';
 
+import { RememberedDishStore } from '../core/cart-entry/remembered-dish.store';
 import { ProfileStore } from '../core/profile/profile.store';
 import { MAIN_LINKS } from './main-links';
+import { PageScene } from './page-scene';
+import { TrayButtonComponent } from './tray-button.component';
 import { injectWideLayout } from './wide-layout';
 
 /**
  * The top row of every Customer page (DESIGN.md §5.4). A wide screen has the links here; a phone has them as tabs
- * (`TabBarComponent`). The customer's name and "Sign out" stay here until the "You" page has them (T6).
+ * (`TabBarComponent`). A guest sees the logo and "Sign in", a customer the default address and the tray.
+ *
+ * On a phone the row lies on the picture of a market or kitchen page. The customer's name and "Sign out" stay here until
+ * the "You" page has them (T6).
  */
 @Component({
   selector: 'tal-header',
-  imports: [ButtonComponent, LogoComponent, RouterLink, RouterLinkActive],
+  imports: [ButtonComponent, LogoComponent, RouterLink, RouterLinkActive, TrayButtonComponent],
   template: `
-    <header class="border-b border-line bg-canvas pt-[env(safe-area-inset-top)]">
-      <div class="mx-auto flex min-h-16 w-full max-w-6xl items-center gap-4 px-5 py-2 md:gap-6">
-        <a class="flex min-h-[42px] shrink-0 items-center rounded-tal-xs text-hibiscus no-underline" routerLink="/restaurants">
-          <tal-logo class="text-[2.125rem]" />
-        </a>
+    <header
+      class="pt-[env(safe-area-inset-top)]"
+      [class]="onPicture() ? 'absolute inset-x-0 top-0 z-30' : 'border-b border-line bg-canvas'"
+    >
+      <div
+        class="mx-auto flex w-full max-w-6xl items-center"
+        [class]="onPicture() ? 'gap-2.5 px-4 pt-3' : 'min-h-16 gap-3 px-5 py-2 md:gap-4'"
+      >
+        @if (onPicture() && scene() === 'kitchen') {
+          <a
+            class="grid size-11.5 flex-none place-items-center rounded-tal-md bg-canvas text-ink no-underline ring-[1.5px] ring-line hover:bg-soft"
+            routerLink="/restaurants"
+            aria-label="Back to the market"
+          >
+            <svg
+              class="tal-icon-directional size-5.5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m15 5-7 7 7 7"></path>
+            </svg>
+          </a>
+        } @else if (!onPicture() || !address()) {
+          <a
+            class="flex min-h-[42px] shrink-0 items-center rounded-tal-xs no-underline"
+            [class]="onPicture() ? 'text-canvas' : 'text-hibiscus'"
+            routerLink="/restaurants"
+          >
+            <tal-logo class="text-[2.125rem]" />
+          </a>
+        }
+
+        @if (address(); as deliverTo) {
+          @if (isWide() || scene() === 'market') {
+            <!-- Only words for now: changing the address comes with the tray page (T4), so there is no arrow. -->
+            <p
+              class="flex min-h-11.5 min-w-0 items-center gap-2 rounded-tal-md px-3"
+              [class]="onPicture() ? 'flex-1 bg-night/90 text-canvas' : 'bg-soft text-ink'"
+            >
+              <svg
+                class="size-5.5 flex-none"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21zM14.5 9.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z"></path>
+              </svg>
+              <span class="flex min-w-0 flex-col leading-tight" [class]="onPicture() ? '' : 'lg:flex-row lg:items-baseline lg:gap-2'">
+                <span class="flex-none text-xs" [class]="onPicture() ? 'text-(--tal-color-on-night-muted)' : 'text-muted-ink'"
+                  >Deliver to&ngsp;</span
+                >
+                <span class="truncate font-semibold" [title]="deliverTo">{{ deliverTo }}</span>
+              </span>
+            </p>
+          }
+        }
 
         @if (isWide()) {
-          <nav class="ms-auto" aria-label="Main navigation">
+          <nav class="ms-auto flex-none" aria-label="Main navigation">
             <ul class="m-0 flex list-none items-center gap-1 p-0" role="list">
               @for (link of links; track link.path) {
                 <li>
@@ -39,14 +105,40 @@ import { injectWideLayout } from './wide-layout';
           </nav>
         }
 
-        <div class="flex min-w-0 items-center gap-2" [class.ms-auto]="!isWide()">
+        <div class="flex flex-none items-center gap-2.5" [class.ms-auto]="!isWide()">
           @if (signedIn()) {
             @if (isWide()) {
-              <span class="min-w-0 max-w-44 truncate text-sm text-muted-ink" [title]="customerName()">{{ customerName() }}</span>
+              <span class="hidden max-w-36 truncate text-sm text-muted-ink lg:block" [title]="customerName()">{{ customerName() }}</span>
             }
-            <tal-button variant="ghost" [busy]="auth.busy()" (pressed)="signOut()">Sign out</tal-button>
+            <tal-tray-button />
+            @if (!onPicture()) {
+              <tal-button variant="ghost" [busy]="auth.busy()" (pressed)="signOut()">Sign out</tal-button>
+            } @else if (scene() === 'market') {
+              <button
+                type="button"
+                class="grid size-11.5 flex-none place-items-center rounded-tal-md bg-night/90 text-canvas hover:bg-night-card"
+                aria-label="Sign out"
+                [disabled]="auth.busy()"
+                (click)="signOut()"
+              >
+                <svg
+                  class="tal-icon-directional size-5.5"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M10 4H5v16h5M9 12h11M16 8l4 4-4 4"></path>
+                </svg>
+              </button>
+            }
           } @else {
-            <tal-button [busy]="auth.busy()" (pressed)="signIn()">Sign in</tal-button>
+            <tal-button [variant]="onPicture() ? 'secondary' : 'primary'" [busy]="auth.busy()" (pressed)="signIn()"
+              >Sign in</tal-button
+            >
           }
         </div>
       </div>
@@ -56,16 +148,28 @@ import { injectWideLayout } from './wide-layout';
 export class HeaderComponent {
   protected readonly auth = inject(AuthStore);
   private readonly profileStore = inject(ProfileStore);
+  private readonly rememberedDish = inject(RememberedDishStore);
   private readonly router = inject(Router);
+
+  /** The picture the page starts with, if it has one. */
+  readonly scene = input<PageScene | null>(null);
 
   protected readonly links = MAIN_LINKS;
   protected readonly isWide = injectWideLayout();
+  protected readonly onPicture = computed(() => !this.isWide() && this.scene() !== null);
   protected readonly signedIn = computed(() => this.auth.initialized() && this.auth.isAuthenticated());
   protected readonly customerName = computed(
     () => this.profileStore.profile()?.fullName || this.auth.user()?.displayName || 'Signed in',
   );
+  /** The default address, as in "14, 26 July Street". */
+  protected readonly address = computed(() => {
+    const address = this.signedIn() ? this.profileStore.profile()?.addresses.find(({ isDefault }) => isDefault) : undefined;
+    return address ? `${address.buildingNumber}, ${address.street}` : null;
+  });
 
   protected signIn(): void {
+    // Whoever signs in with this button isn't asking for the dish they tapped earlier.
+    this.rememberedDish.forget();
     void this.auth.signIn(this.router.url).catch(() => undefined);
   }
 

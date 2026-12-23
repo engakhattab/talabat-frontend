@@ -82,10 +82,6 @@
   --tal-touch-target: 42px;
   --tal-tab-bar-size: 4rem;
   --tal-touch-target-lg: 3.375rem;
-  /* Floating cart entry: the shell reserves exactly the space the entry occupies (design D5). */
-  --tal-cart-entry-size: 3rem;
-  --tal-cart-entry-offset: 1rem;
-  --tal-cart-entry-space: calc(var(--tal-cart-entry-size) + 2 * var(--tal-cart-entry-offset) + env(safe-area-inset-bottom));
   /* A white gap, then plum: visible on every colour, hibiscus included (DESIGN.md §2.1). */
   --tal-focus-ring: 0 0 0 2px var(--color-canvas), 0 0 0 5px var(--color-ink);
   /* The Customer skin: hibiscus acts, so what destroys is plum (DESIGN.md §2). */
@@ -164,6 +160,8 @@
 
 html {
   min-width: 320px;
+  /* A control reached with the keyboard stops above the sticky bars at the bottom, news strip included. */
+  scroll-padding-block-end: 11rem;
   background: var(--color-canvas);
   text-size-adjust: 100%;
 }
@@ -253,26 +251,6 @@ a:focus-visible {
   :dir(rtl) .tal-icon-directional {
     transform: scaleX(-1);
   }
-}
-
-.tal-cart-entry {
-  position: fixed;
-  z-index: 40;
-  inset-block-end: calc(var(--tal-cart-entry-offset) + env(safe-area-inset-bottom));
-  inset-inline-end: var(--tal-cart-entry-offset);
-  block-size: var(--tal-cart-entry-size);
-  min-inline-size: var(--tal-cart-entry-size);
-}
-
-/* On a phone the tabs are below the cart entry, so it moves up by their height. */
-@media (width < 768px) {
-  .tal-cart-entry {
-    margin-block-end: var(--tal-tab-bar-size);
-  }
-}
-
-main[data-cart-entry='shown'] {
-  padding-block-end: var(--tal-cart-entry-space);
 }
 
 .tal-dialog-card {
