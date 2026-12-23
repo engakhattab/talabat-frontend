@@ -46,7 +46,7 @@ import { QuantityStepperComponent } from '../../../ui/quantity-stepper.component
               [quantity]="quantity()"
               [canAdd]="orderable()"
               (add)="cartEntry.emit({ restaurantId: restaurantId(), productId: dish.id })"
-              (remove)="takeOff.emit(dish.id)"
+              (remove)="takeOff.emit()"
             />
           } @else {
             <span class="rounded-tal-xs bg-soft px-2.5 py-1 text-[0.8125rem] font-semibold text-muted-ink ring-3 ring-canvas">
@@ -70,7 +70,7 @@ export class MenuProductCardComponent {
   /** One of this dish, please. */
   readonly cartEntry = output<CartEntryRequest>();
   /** One less of this dish. */
-  readonly takeOff = output<number>();
+  readonly takeOff = output<void>();
 
   /** The photo to show, or `null` when the dish has none or it did not load. */
   protected readonly imageUrl = linkedSignal(() => this.product().imageUrl);

@@ -474,6 +474,18 @@ describe('a kitchen', () => {
     expect(app.button(ADD_PLATE)).toBeDefined();
   });
 
+  it('tells a screen reader what a tap did, without covering the page with it', async () => {
+    const app = await openApp('/restaurants/7', { signedIn: true });
+    const said = (): string => app.text(app.host.querySelector('[role="status"]'));
+    expect(said()).toBe('');
+
+    await app.press(ADD_PLATE);
+    expect(said()).toBe('On your tray: 1 Mixed Grill Plate');
+    expect(app.host.querySelector('tal-strip')).toBeNull();
+    await app.press('Take Mixed Grill Plate off your tray');
+    expect(said()).toBe('Mixed Grill Plate is off your tray');
+  });
+
   it('keeps the keyboard on the dish when "+" becomes a counter and back', async () => {
     const app = await openApp('/restaurants/7', { signedIn: true });
 

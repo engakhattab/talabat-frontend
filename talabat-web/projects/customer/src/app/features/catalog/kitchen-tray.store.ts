@@ -36,6 +36,9 @@ export class KitchenTrayStore {
 
   private readonly newsState = signal<TrayNews | null>(null);
   readonly news = this.newsState.asReadonly();
+  private readonly spokenState = signal('');
+  /** The same for a screen reader, when the counter on the dish already shows it to everybody else. */
+  readonly spoken = this.spokenState.asReadonly();
 
   private lastStep: Promise<unknown> = Promise.resolve();
 
@@ -46,11 +49,11 @@ export class KitchenTrayStore {
   /** One more of a dish. A guest's dish is remembered and the sign-in page opens. */
   add(menu: MenuResponse, dish: MenuProductDto): Promise<TrayChange> {
     return this.inTurn(async () => {
-      this.newsState.set(null);
+      this.clear();
       if (!this.auth.initialized()) await this.auth.initialize();
 
       const quantity = this.quantityOf(dish.id);
-      if (quantity > 0) return this.changeQuantity(dish.id, quantity + 1);
+      if (quantity > 0) return this.changeQuantity(dish, quantity + 1);
 
       const request = { restaurantId: menu.restaurantId, productId: dish.id, quantity: 1 };
       if (this.auth.isAuthenticated() && (await this.needsProfile())) {
@@ -61,15 +64,17 @@ export class KitchenTrayStore {
 
       const outcome = await this.coordinator.handle(request);
       if (outcome === 'authentication-started') await this.openSignIn();
-      return outcome === 'error' ? this.refused(menu, dish) : 'done';
+      if (outcome === 'error') return this.refused(menu, dish);
+      if (outcome === 'added' || outcome === 'conflict-resolved') this.speakQuantity(dish);
+      return 'done';
     });
   }
 
   /** One less of a dish. A closed kitchen allows it too. */
-  takeOff(productId: number): Promise<TrayChange> {
+  takeOff(dish: MenuProductDto): Promise<TrayChange> {
     return this.inTurn(() => {
-      this.newsState.set(null);
-      return this.changeQuantity(productId, this.quantityOf(productId) - 1);
+      this.clear();
+      return this.changeQuantity(dish, this.quantityOf(dish.id) - 1);
     });
   }
 
@@ -106,10 +111,13 @@ export class KitchenTrayStore {
     return turn;
   }
 
-  private async changeQuantity(productId: number, quantity: number): Promise<TrayChange> {
-    await this.cart.updateQuantity(productId, quantity);
+  private async changeQuantity(dish: MenuProductDto, quantity: number): Promise<TrayChange> {
+    await this.cart.updateQuantity(dish.id, quantity);
     // The cart store clears its notice with every change that worked.
-    if (this.cart.notice() === null) return 'done';
+    if (this.cart.notice() === null) {
+      this.speakQuantity(dish);
+      return 'done';
+    }
 
     this.tell('We couldn’t change your tray', 'Please try again in a moment.');
     return 'refused';
@@ -130,6 +138,16 @@ export class KitchenTrayStore {
       this.remembered.forget();
       this.tell('We couldn’t open the sign-in page', 'Please try again in a moment.');
     }
+  }
+
+  private clear(): void {
+    this.newsState.set(null);
+    this.spokenState.set('');
+  }
+
+  private speakQuantity(dish: MenuProductDto): void {
+    const quantity = this.quantityOf(dish.id);
+    this.spokenState.set(quantity > 0 ? `On your tray: ${quantity} ${dish.name}` : `${dish.name} is off your tray`);
   }
 
   private welcomeBack(dish: MenuProductDto): void {

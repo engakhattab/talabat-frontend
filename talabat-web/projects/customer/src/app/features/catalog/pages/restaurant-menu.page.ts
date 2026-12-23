@@ -67,6 +67,8 @@ const EAGER_PHOTOS = 4;
             </div>
           }
           <div class="min-w-0 break-words">
+            <!-- The first line of a long name turns before it reaches the plate. -->
+            <span class="float-end h-6 w-24 md:hidden" aria-hidden="true"></span>
             <h1 class="tal-display text-[2.125rem] md:text-[2.625rem]">{{ kitchen.restaurantName }}</h1>
             <p class="mt-1 md:mt-2">
               @if (words(); as label) {
@@ -113,7 +115,7 @@ const EAGER_PHOTOS = 4;
                   [orderable]="!closed()"
                   [eager]="$index < eagerPhotos"
                   (cartEntry)="add(kitchen, dish)"
-                  (takeOff)="takeOff($event)"
+                  (takeOff)="takeOff(dish)"
                 />
               </li>
             }
@@ -147,6 +149,8 @@ const EAGER_PHOTOS = 4;
                 </svg>
               </span>
             </tal-strip>
+          } @else {
+            <span class="tal-visually-hidden">{{ tray.spoken() }}</span>
           }
         </div>
         @if (dishesFromHere() || closed()) {
@@ -290,8 +294,8 @@ export class RestaurantMenuPage {
     void this.tray.add(menu, dish).then((change) => this.readAgainIf(change));
   }
 
-  protected takeOff(productId: number): void {
-    void this.tray.takeOff(productId).then((change) => this.readAgainIf(change));
+  protected takeOff(dish: MenuProductDto): void {
+    void this.tray.takeOff(dish).then((change) => this.readAgainIf(change));
   }
 
   protected openMarket(): void {
