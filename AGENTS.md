@@ -16,7 +16,8 @@ Current position: see [`ROADMAP.md`](https://github.com/engakhattab/Talabat_API/
   every PR, never squash.
 - Design source of truth: `docs/design/otlob-design-report-2026-12.md` (what a screen looks like) and
   `talabat-web/DESIGN.md` (values and rules for code), and nothing else (ADR-0003). A board isn't a feature list:
-  `ROADMAP.md`, Design coverage, says which phase builds each part.
+  `ROADMAP.md`, Design coverage, says which phase builds each part. Phase 6b builds boards 60–68; its decisions are in
+  `specs/008-otlob-first-version/design.md`.
 - Learning walkthroughs: every change ships a learning walkthrough; the rule, file name and format are in
   `docs/learning/README.md` (constitution Quality Gate 6).
 

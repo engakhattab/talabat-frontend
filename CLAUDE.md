@@ -52,6 +52,7 @@ App layout: `projects/<app>/src/app/{core,layout,ui,features/<feature>}`, with l
   - `docs/design/otlob-design-report-2026-12.md` and its boards: what a screen looks like and what a state means. Look at
     the board before you build or change a screen.
   - `talabat-web/DESIGN.md`: the tokens, sizes, components and rules for code.
+  - Phase 6b builds boards 60–68, the first version; the decisions are in `specs/008-otlob-first-version/design.md`.
   - A board isn't a feature list. `ROADMAP.md`, Design coverage, says which phase builds each part; leave out anything the
     API can't send.
   - Until Phase 6b ships, `styles.css` still holds the old look (direction A): see `DESIGN.md` §11 before a UI fix.
