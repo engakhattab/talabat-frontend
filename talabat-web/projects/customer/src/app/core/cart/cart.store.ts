@@ -148,7 +148,7 @@ export class CartStore {
       const cart = await this.enqueue(() =>
         firstValueFrom(this.cartApi.addCartItem({ addCartItemRequest: request })),
       );
-      this.applyCart(cart);
+      this.applyChangedCart(cart);
       return { kind: 'added' };
     } catch (err) {
       const appError = err as AppError;
@@ -164,23 +164,27 @@ export class CartStore {
     }
   }
 
-  resolveConflict(choice: ConflictResolution): Promise<void> {
+  /** Answers the question about two kitchens. Resolves to what happened to the dish, or to nothing if it was kept out. */
+  resolveConflict(choice: ConflictResolution): Promise<AddItemOutcome | undefined> {
     const pending = this.conflictAddRequestState();
     this.conflictAddRequestState.set(null);
-    if (choice === 'keep-current' || pending === null) return Promise.resolve();
+    if (choice === 'keep-current' || pending === null) return Promise.resolve(undefined);
 
     this.isMutatingState.set(true);
     this.mutatingProductIdState.set(pending.productId);
-    return this.enqueue(async () => {
+    return this.enqueue(async (): Promise<AddItemOutcome> => {
       await firstValueFrom(this.cartApi.clearCart());
       this.applyEmptyCartInternal();
       const cart = await firstValueFrom(
         this.cartApi.addCartItem({ addCartItemRequest: pending }),
       );
-      this.applyCart(cart);
+      this.applyChangedCart(cart);
+      return { kind: 'added' };
     })
-      .catch((err: unknown) => {
-        this.handleMutationError(err as AppError);
+      .catch((err: unknown): AddItemOutcome => {
+        const error = err as AppError;
+        this.handleMutationError(error);
+        return { kind: 'error', error };
       })
       .finally(() => {
         this.isMutatingState.set(false);
@@ -205,7 +209,7 @@ export class CartStore {
           }),
         ),
       );
-      this.applyCart(cart);
+      this.applyChangedCart(cart);
     } catch (err) {
       this.handleMutationError(err as AppError);
     } finally {
@@ -221,7 +225,7 @@ export class CartStore {
       const cart = await this.enqueue(() =>
         firstValueFrom(this.cartApi.removeCartItem({ productId })),
       );
-      this.applyCart(cart);
+      this.applyChangedCart(cart);
     } catch (err) {
       this.handleMutationError(err as AppError);
     } finally {
@@ -271,6 +275,12 @@ export class CartStore {
     return run;
   }
 
+  /** The answer to a change. A load that started before it has older news, so it may not overwrite this one. */
+  private applyChangedCart(cart: CartResponse): void {
+    this.loadGeneration += 1;
+    this.applyCart(cart);
+  }
+
   private applyCart(cart: CartResponse, keepNotice = false): void {
     this.cartState.set(cart);
     this.statusState.set('loaded');
@@ -281,6 +291,7 @@ export class CartStore {
   }
 
   private applyEmptyCartInternal(): void {
+    this.loadGeneration += 1;
     const current = this.cartState();
     this.cartState.set({
       id: null,
