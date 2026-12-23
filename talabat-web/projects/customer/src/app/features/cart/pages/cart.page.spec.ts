@@ -270,9 +270,10 @@ describe('CartPage', () => {
       createPage();
 
       const text = fixture.nativeElement.textContent as string;
-      expect(text).toContain('EGP 150.00');
-      expect(text).toContain('EGP 300.00');
+      expect(text).toContain('EGP 150');
+      expect(text).toContain('EGP 300');
       expect(text).not.toMatch(/EGP(?! \d)/);
+      expect(text).not.toContain('.00');
     });
   });
 });

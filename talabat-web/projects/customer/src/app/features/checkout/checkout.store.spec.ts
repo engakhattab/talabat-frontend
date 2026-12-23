@@ -277,6 +277,28 @@ describe('CheckoutStore', () => {
     expect(cartStore.applyEmptyCart).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [AppErrorCode.RestaurantClosed, 'The kitchen has closed'],
+    [AppErrorCode.RestaurantInactive, 'The kitchen isn’t taking orders for now'],
+  ])('explains %s in words and keeps the cart (#59)', async (code, title) => {
+    const refused: AppError = {
+      status: 422,
+      code,
+      title: 'Unprocessable Entity',
+      detail: 'This restaurant is currently closed.',
+      isNetworkError: false,
+    };
+    checkoutApi.checkout.mockReturnValue(throwError(() => refused));
+
+    await store.submitOrder();
+
+    expect(store.notice()?.kind).toBe('general');
+    expect(store.notice()?.title).toBe(title);
+    expect(store.notice()?.detail).toContain('Your tray is kept');
+    expect(cartStore.applyEmptyCart).not.toHaveBeenCalled();
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+  });
+
   it('clears submission state', () => {
     store.selectAddress(1);
     checkoutApi.checkout.mockReturnValue(of({ orderId: 1 }));

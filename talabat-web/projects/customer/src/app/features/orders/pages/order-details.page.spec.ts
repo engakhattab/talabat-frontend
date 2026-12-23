@@ -234,9 +234,9 @@ describe('OrderDetailsPage', () => {
 
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('Super Chicken Burger');
-    expect(text).toContain('2 × EGP\u00A0150.00');
+    expect(text).toContain('2 × EGP\u00A0150');
     expect(text).toContain('Fries');
-    expect(text).toContain('1 × EGP\u00A050.00');
+    expect(text).toContain('1 × EGP\u00A050');
   });
 
   it('renders the grand total from the server', async () => {
@@ -246,7 +246,7 @@ describe('OrderDetailsPage', () => {
     await Promise.resolve();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('EGP\u00A0350.00');
+    expect(fixture.nativeElement.textContent).toContain('EGP\u00A0350');
   });
 
   it('handles OrderNotFound by showing an order-not-found error without a retry', async () => {

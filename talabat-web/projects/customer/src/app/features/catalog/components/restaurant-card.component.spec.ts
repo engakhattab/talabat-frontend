@@ -28,7 +28,7 @@ describe('RestaurantCardComponent', () => {
     // The API owns the URL: the card renders it byte for byte, never building one.
     expect(image.getAttribute('src')).toBe(imageUrl);
     expect(image.getAttribute('alt')).toBe('');
-    expect(host.querySelector('h2')?.textContent?.trim()).toBe(restaurant.name);
+    expect(host.querySelector('h3')?.textContent?.trim()).toBe(restaurant.name);
   });
 
   it('restaurant card renders the soft placeholder without an icon when imageUrl is null', () => {
@@ -41,7 +41,7 @@ describe('RestaurantCardComponent', () => {
     expect(host.querySelector('img')).toBeNull();
     expect(placeholder).toBeTruthy();
     expect(placeholder?.classList.contains('bg-soft')).toBe(true);
-    expect(host.querySelector('svg')).toBeNull();
+    expect(placeholder?.querySelector('svg')).toBeNull();
   });
 
   it('uses an accessible fallback when the restaurant has no image', () => {

@@ -13,7 +13,6 @@ import { CUSTOMER_AUTH_OPTIONS } from './core/auth/customer-auth-options';
 import { CUSTOMER_POLL_INTERVALS } from './core/config/customer-poll-intervals';
 import { ProfileStore } from './core/profile/profile.store';
 import { HeaderComponent } from './layout/header.component';
-import { CartEntryBarComponent } from './layout/cart-entry-bar.component';
 import { RestaurantCardComponent } from './features/catalog/components/restaurant-card.component';
 import { CartStore } from './core/cart/cart.store';
 
@@ -149,13 +148,11 @@ describe('Routing and Navigation Architecture', () => {
     expect(hrefs).toContain('/orders');
   });
 
-  it('CartEntryBar component renders absolute routerLink for /cart', () => {
-    const fixture = TestBed.createComponent(CartEntryBarComponent);
+  it('Header component renders the tray button as an absolute routerLink for /cart', () => {
+    const fixture = TestBed.createComponent(HeaderComponent);
     fixture.detectChanges();
 
-    const link = fixture.nativeElement.querySelector('a') as HTMLAnchorElement;
-    expect(link).toBeTruthy();
-    expect(link.getAttribute('href')).toBe('/cart');
+    expect((fixture.nativeElement as HTMLElement).querySelector('a[href="/cart"]')).toBeTruthy();
   });
 
   it('RestaurantCard component renders link to absolute /restaurants/:restaurantId', () => {

@@ -39,7 +39,7 @@ describe('MenuProductCardComponent', () => {
   it('renders product name, description, and price', () => {
     expect(fixture.nativeElement.textContent).toContain('Test Burger');
     expect(fixture.nativeElement.textContent).toContain('A delicious burger');
-    expect(fixture.nativeElement.textContent).toContain('25.50');
+    expect(fixture.nativeElement.textContent).toContain('EGP\u00A025.50');
   });
 
   it('emits cart entry request when available product is clicked', () => {
@@ -49,20 +49,20 @@ describe('MenuProductCardComponent', () => {
     expect(emitted).toEqual([{ restaurantId: 42, productId: 1 }]);
   });
 
-  it('disables button for unavailable products', () => {
+  it('has no button for a dish that ran out, only the words', () => {
     fixture.componentRef.setInput('product', { ...product, isAvailable: false });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('button')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Ran out');
+  });
+
+  it('does not emit while the kitchen takes no orders', () => {
+    fixture.componentRef.setInput('orderable', false);
     fixture.detectChanges();
 
     const button = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
     expect(button.disabled).toBe(true);
-    expect(fixture.nativeElement.textContent).toContain('Unavailable');
-  });
-
-  it('does not emit for unavailable products', () => {
-    fixture.componentRef.setInput('product', { ...product, isAvailable: false });
-    fixture.detectChanges();
-
-    const button = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
     button.click();
 
     expect(emitted).toHaveLength(0);
@@ -76,7 +76,7 @@ describe('MenuProductCardComponent', () => {
     expect(host.querySelector('img')).toBeNull();
     expect(placeholder).toBeTruthy();
     expect(placeholder?.classList.contains('bg-soft')).toBe(true);
-    expect(host.querySelector('svg')).toBeNull();
+    expect(placeholder?.querySelector('svg')).toBeNull();
 
     // An imageUrl from the API: rendered as-is and decorative (the name is the heading).
     const imageUrl = 'https://api.example.test/images/products/burger.webp';
@@ -91,32 +91,16 @@ describe('MenuProductCardComponent', () => {
     expect(host.querySelector('h3')?.textContent?.trim()).toBe(product.name);
   });
 
-  it('menu product card add-to-cart action is a 42px target and never covered by the cart entry bar', () => {
+  it('has a 42px "+" in the normal flow, so the bar at the end of the page never covers it', () => {
     const host = fixture.nativeElement as HTMLElement;
     const action = host.querySelector('[data-add-to-cart] button') as HTMLButtonElement;
-    expect(action).toBeTruthy();
-    expect(action.textContent).toContain('Add to cart');
-    expect(action.classList.contains('tal-button--size-lg')).toBe(true);
+    expect(action.getAttribute('aria-label')).toBe('Add Test Burger to your tray');
 
-    // The size comes from tokens: lg (3.375rem = 54px, ADR-0003) is above the 42px customer touch target.
-    // The Customer ships its own stylesheet plus the shared-ui primitives sheet it imports (design D5).
-    const css = ['projects/customer/src/styles.css', 'projects/shared-ui/src/styles/primitives.css']
-      .map((path) => readFileSync(join(process.cwd(), path), 'utf8'))
-      .join('\n')
-      .replace(/\s+/g, ' ');
-    const ruleBody = (selector: string): string => {
-      const start = css.indexOf(`${selector} {`);
-      expect(start, `no "${selector}" rule in styles.css`).toBeGreaterThanOrEqual(0);
-      return css.slice(start, css.indexOf('}', start));
-    };
+    // The size is the app's touch target token (DESIGN.md §5.3): 42px in the Customer app.
+    expect(action.classList.contains('size-(--tal-touch-target)')).toBe(true);
+    const css = readFileSync(join(process.cwd(), 'projects/customer/src/styles.css'), 'utf8');
     expect(css).toContain('--tal-touch-target: 42px;');
-    expect(ruleBody('.tal-button')).toContain('min-height: var(--tal-touch-target);');
-    // The large size is app-set since the Delivery skin (DESIGN.md 8.1); the Customer sets 54px.
-    expect(css).toContain('--tal-touch-target-lg: 3.375rem;');
-    expect(ruleBody('.tal-button--size-lg')).toContain('min-height: var(--tal-touch-target-lg);');
 
-    // The action stays in normal flow, so the shell's reserved bottom space (test 21) keeps it
-    // clear of the fixed cart entry bar: nothing in the card is fixed or sticky.
     for (const element of Array.from(host.querySelectorAll<HTMLElement>('*'))) {
       expect(element.classList.contains('fixed')).toBe(false);
       expect(element.classList.contains('sticky')).toBe(false);

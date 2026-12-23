@@ -41,24 +41,24 @@ describe('CheckoutSummaryComponent', () => {
 
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('Super Chicken Burger');
-    expect(text).toContain('2 × EGP\u00A0150.00');
+    expect(text).toContain('2 × EGP\u00A0150');
     expect(text).toContain('Fries');
-    expect(text).toContain('1 × EGP\u00A050.00');
+    expect(text).toContain('1 × EGP\u00A050');
   });
 
   it('renders each line total from the cart', () => {
     fixture = createFixture();
 
     const text = fixture.nativeElement.textContent as string;
-    expect(text).toContain('EGP\u00A0300.00');
-    expect(text).toContain('EGP\u00A050.00');
+    expect(text).toContain('EGP\u00A0300');
+    expect(text).toContain('EGP\u00A050');
   });
 
   it('renders the server grand total from the cart', () => {
     fixture = createFixture();
 
     const text = fixture.nativeElement.textContent as string;
-    expect(text).toContain('EGP\u00A0350.00');
+    expect(text).toContain('EGP\u00A0350');
   });
 
   it('displays the Cash on Delivery payment method badge', () => {
@@ -101,10 +101,11 @@ describe('CheckoutSummaryComponent', () => {
     it('every money value uses the Money pipe in one format', () => {
       fixture = render(items);
       const text = fixture.nativeElement.textContent as string;
-      expect(text).toContain('EGP 150.00');
-      expect(text).toContain('EGP 300.00');
-      expect(text).toContain('EGP 350.00');
+      expect(text).toContain('EGP 150');
+      expect(text).toContain('EGP 300');
+      expect(text).toContain('EGP 350');
       expect(text).not.toMatch(/EGP(?! \d)/);
+      expect(text).not.toContain('.00');
     });
   });
 });

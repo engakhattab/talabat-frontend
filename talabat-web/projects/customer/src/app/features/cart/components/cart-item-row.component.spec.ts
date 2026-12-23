@@ -26,9 +26,10 @@ describe('CartItemRowComponent', () => {
 
   it('renders product name, unit price, quantity, and line total', () => {
     expect(fixture.nativeElement.textContent).toContain('Super Chicken Burger');
-    expect(fixture.nativeElement.textContent).toContain('150.00');
+    expect(fixture.nativeElement.textContent).toContain('EGP\u00A0150');
     expect(fixture.nativeElement.textContent).toContain('2');
-    expect(fixture.nativeElement.textContent).toContain('300.00');
+    expect(fixture.nativeElement.textContent).toContain('EGP\u00A0300');
+    expect(fixture.nativeElement.textContent).not.toContain('.00');
   });
 
   it('gives quantity and remove controls accessible names', () => {
