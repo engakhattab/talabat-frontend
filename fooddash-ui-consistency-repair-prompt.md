@@ -1,5 +1,8 @@
 # FoodDash UI Consistency Repair Prompt
 
+> **History, not a reference.** Any design rules in this file are retired. The UI follows the
+> [Otlob design report](docs/design/otlob-design-report-2026-12.md) and [`DESIGN.md`](talabat-web/DESIGN.md).
+
 You are a senior Angular UI architect, design-system engineer, accessibility specialist, and frontend reviewer.
 
 Your task is to audit and repair the current Talabat customer application's UI so that all implemented pages consistently follow the existing FoodDash design system.

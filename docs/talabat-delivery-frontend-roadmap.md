@@ -1,5 +1,8 @@
 # Talabat Delivery Frontend Roadmap
 
+> **History, not a reference.** Any design rules in this file are retired. The UI follows the
+> [Otlob design report](../docs/design/otlob-design-report-2026-12.md) and [`DESIGN.md`](../talabat-web/DESIGN.md).
+
 **Status:** implementation-ready for the current approved-agent contract; self-service approval/profile work is explicitly gated
 
 **Scope:** Delivery application only, from the repository state inspected on 2026-08-10 to the supported production milestone

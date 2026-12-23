@@ -1,182 +1,391 @@
-# Talabat design system: direction A, "Cairo evening market"
+# Otlob design system: the rules for code
 
-This file is the **single design reference** for every Talabat frontend app (constitution v2.0.0, Principle VIII;
-[ADR-0001](../docs/adr/0001-replace-fooddash-with-direction-a.md); spec
-[`006` D5](../specs/006-customer-order-tracking/design.md)). No other design document may be followed. Changing a colour,
-font or rule here is a reviewed `DESIGN.md` change, not a constitution amendment.
+The UI of all four apps (Customer, Delivery Agent, Restaurant Owner, Admin) and the `Talabat.Identity` pages has one
+source of truth, in two parts (constitution Principle VIII, [ADR-0003](../docs/adr/0003-adopt-otlob.md)):
 
-In code, the tokens live in the Tailwind v4 `@theme` block (and the `--tal-*` custom properties on `:root`) in
-`projects/customer/src/styles.css`, mirrored exactly in `projects/delivery/src/styles.css` (§8.1). A component never hard-codes a colour, font, radius or shadow that has a token.
+| Question | Where to look |
+|---|---|
+| What does this screen look like? What does a state mean? | The [Otlob design report](../docs/design/otlob-design-report-2026-12.md) and its boards |
+| Which exact colour, size, font, component or rule do I use in code? | This file |
+| May I build this part now? | [`ROADMAP.md`, Design coverage](https://github.com/engakhattab/Talabat_API/blob/main/ROADMAP.md#design-coverage), and the API contract |
+
+- **If the two disagree,** this file wins on values and accessibility, and the board wins on layout and content. Fix the
+  other one in the same PR.
+- **A board isn't a feature list.** Boards show the finished product, so some parts have no API yet. Leave those out.
+  Never fake them with invented data.
+- No other design document may be followed.
+
+> **The code hasn't moved yet.** Until Phase 6b ships, `styles.css` in both apps still holds the previous design,
+> direction A. [§11](#11-moving-the-code-from-direction-a) says what to do in the meantime.
 
 ## 1. Character
 
-A warm evening market, not a generic template: a **cream** canvas, deep **ink** text, and **one** action colour,
-**hibiscus**. The support tones (clay, saffron, sand, green) come from spice stalls and the street. Restraint is the
-rule: most of a screen is cream, ink and white surfaces; hibiscus marks the one thing to do next.
+Bold, warm and quick, like ordering in Cairo at night: white screens, **plum** text, one strong **hibiscus**, big round
+headlines and real food photos. Three ideas carry it:
 
-Structure follows common delivery-app patterns: search and location at the top, category chips, horizontal rails, and
-delivery information on cards.
+- **The order ring** (§5.1). One picture of an order that means the same thing in all four apps.
+- **The paper ticket** (§5.3). The order travels between the four roles as one ticket.
+- **A person first, then a system.** Sentences such as "Cairo Grill is cooking your food" come before codes and tables.
 
 ## 2. Colour
 
-| Token (Tailwind name) | Hex | Role |
+The palette lives in the Tailwind v4 `@theme` block and is **identical in every app**. A component never hard-codes a
+value that has a token.
+
+| Token | Value | Role |
 |---|---|---|
-| `cream` | `#F6EFE4` | Page canvas (`html`, `body`, header, mobile menu) |
-| `ink` | `#2A1B14` | Body text, headings, icons on light surfaces |
-| `ink-hover` | `#4A3329` | Hover state of `ink`-filled (destructive) buttons |
-| `action` | `#8E1B3A` | **The one action colour**: primary buttons, active navigation, focus ring, links that act |
-| `action-hover` | `#731530` | Hover/pressed state of `action` |
-| `action-tint` | `#F5E3E7` | Soft background for a selected option or an error field/notice |
-| `action-line` | `#E7BCC6` | Border of an `action-tint` error state |
-| `clay` | `#C8553D` | Accent surfaces, illustrations, large display text only |
-| `clay-ink` | `#A63A24` | **Text** in the clay role: error messages, accent text, accent hover |
-| `saffron` | `#E9B44C` | Highlight surfaces, badges, icons |
-| `saffron-ink` | `#7D5A12` | **Text** and borders in the saffron role: warnings, "preparing" |
-| `sand` | `#EADFCF` | Quiet surfaces: image placeholders (no icon), neutral chips, skeletons |
-| `line` | `#DDD0BD` | Borders and dividers |
-| `muted` | `#8A7A6E` | Non-text only: hover borders, disabled outlines, decorative icons |
-| `muted-ink` | `#6E5F54` | **Secondary text**: hints, metadata, captions |
-| `open` | `#3D7A57` | Open now, success, delivered (surfaces, borders, icons) |
-| `open-ink` | `#356C4D` | **Success text**: status chips, success notices |
-| white `#FFFFFF` | — | Card, input and dialog surfaces on the cream canvas |
+| `canvas` | `#FFFFFF` | Page, cards, inputs, sheets |
+| `soft` | `#F8F2F5` | Quiet areas: the page behind tickets, chips, a missing photo |
+| `line` | `#EADFE6` | Dividers, and borders that only decorate |
+| `edge` | `#9A8693` | Borders that carry meaning: inputs, empty checkboxes, an empty ring segment (3.4:1 on white) |
+| `ink` | `#2A0F22` | Plum. Text, icons, outlines, and the main button in the three work apps |
+| `ink-hover` | `#53294A` | Hover of `ink` buttons |
+| `muted-ink` | `#6B5263` | Secondary text |
+| `ended` | `#A794A0` | Filled segments of an ended or stuck order |
+| `plate-off` | `#8E7687` | The empty plate of a closed kitchen |
+| `switch-off` | `#CFC0CA` | The track of a switch that is off |
+| `hibiscus` | `#B5123E` | The brand. The Customer's main button. Errors, late, stuck, destructive |
+| `hibiscus-deep` | `#7E0A2B` | Hover of `hibiscus` buttons |
+| `hibiscus-tint` | `#FFE4EA` | Background of an error or a late tag |
+| `aubergine` | `#6A3F8F` | New and accepted |
+| `aubergine-tint` | `#EEE7F5` | Its soft background |
+| `saffron` | `#FFC233` | Open, cooking, selected in a work app's navigation |
+| `saffron-deep` | `#8A5A00` | Saffron as **text** |
+| `saffron-tint` | `#FFF1CC` | Its soft background |
+| `saffron-chart` | `#D99200` | Charts only |
+| `nile` | `#1B6FD0` | On the way, and delivery agents |
+| `nile-deep` | `#0F4C96` | Nile as text on a tint or on `soft` |
+| `nile-tint` | `#DFECFC` | Its soft background |
+| `mint` | `#23813F` | Delivered, cash agreed, a switch that is on |
+| `mint-deep` | `#1E6B38` | Mint as text on a tint or on `soft` |
+| `mint-tint` | `#DDF3E1` | Its soft background |
+| `night` | `#210A1B` | Dark headers and strips, by day too |
+| `night-card` | `#371730` | A card on `night` |
 
-Status chip backgrounds (`--tal-status-*` on `:root`): delivered `#E2EEE6`, preparing `#F8ECD2`, cancelled `#F5E3E7`,
-on the way `sand`. Their text uses `open-ink`, `saffron-ink`, `clay-ink` and `ink`.
+**The action colour depends on the app.** Templates use the role (`bg-action`, `bg-action-hover`), never `bg-hibiscus`,
+for a main button. Each app sets the role once on `:root`:
 
-### 2.1 Text contrast rule (owner-approved addition to D5, 2026-12-03)
+| Role | Customer and Identity | Delivery, Owner, Admin |
+|---|---|---|
+| `action` / `action-hover` | `hibiscus` / `hibiscus-deep` | `ink` / `ink-hover` |
+| `destructive` (confirming a delete or cancel) | `ink` | `hibiscus` |
+| `danger` (errors, late, stuck) | `hibiscus` | `hibiscus` |
 
-**Text uses the `-ink` variants, never the base tone.** The D5 hexes stay for surfaces, accents and icons, but three of
-them fail WCAG AA (4.5:1) as small text, so every small text colour in those roles uses its `-ink` variant:
+So in a work app, hibiscus always means trouble. In the Customer app the main button is already hibiscus, so a
+destructive one is plum.
 
-| Tone | On cream `#F6EFE4` | On white | On sand | Use for text? |
-|---|---|---|---|---|
-| `muted` `#8A7A6E` | 3.61 | 4.13 | 3.13 | **No**: use `muted-ink` |
-| `muted-ink` `#6E5F54` | 5.36 | 6.13 | 4.65 | Yes |
-| `clay` `#C8553D` | 3.81 | 4.35 | 3.31 | **No** (large display text ≥ 24px only): use `clay-ink` |
-| `clay-ink` `#A63A24` | 5.65 | 6.46 | 4.91 | Yes |
-| `saffron` `#E9B44C` | 1.66 | 1.89 | 1.44 | **Never** as text: use `saffron-ink` |
-| `saffron-ink` `#7D5A12` | 5.50 | 6.28 | 4.77 | Yes |
-| `ink` `#2A1B14` | 14.53 | 16.60 | 12.61 | Yes |
-| `action` `#8E1B3A` | 7.76 | 8.87 | 6.74 | Yes |
-| `open` `#3D7A57` | 4.46 | 5.10 | 3.87 | On white surfaces only (or ≥ 18.66px bold / 24px); 4.27 on the delivered chip, so use `open-ink` |
-| `open-ink` `#356C4D` | 5.40 | 6.17 | 4.69 | Yes (5.17 on the delivered chip `#E2EEE6`; added by the Phase 3 gate) |
-| white on `action` | — | 8.87 | — | Yes (primary buttons) |
+### 2.1 Text contrast rule
 
-Ratios are WCAG 2.x relative-luminance contrast, measured on the hex values above.
+Small text needs 4.5:1 (WCAG AA). Outlines and icons that carry meaning need 3:1.
+
+| Text | On white | On `soft` | On its own tint |
+|---|---|---|---|
+| `ink` | 17.6 | 16.0 | 14.7 or more |
+| `muted-ink` | 7.0 | 6.3 | 5.8 or more |
+| `hibiscus` | 6.7 | 6.1 | 5.6 |
+| `aubergine` | 7.7 | — | 6.4 |
+| `saffron-deep` | 5.9 | 5.4 | 5.3 |
+| `nile` | 5.0 | 4.49 **no** | 4.15 **no** |
+| `nile-deep` | 8.4 | — | 7.0 |
+| `mint` | 4.9 | 4.4 **no** | 4.2 **no** |
+| `mint-deep` | 6.5 | — | 5.6 |
+| `saffron` | 1.6 **never** | **never** | **never** |
+
+- **On a tint or on `soft`, blue and green text uses the `-deep` shade.**
+- **Text on a filled colour:** white on hibiscus (6.7), aubergine (7.7), nile (5.0), mint (4.9) and ink (17.6). On
+  saffron, always `ink` (10.9).
+- **Never colour alone.** Every state also has a word, an icon or a shape. Some people can't tell hibiscus from mint.
+- `--tal-focus-ring` is a 2px white gap, then a 3px `ink` line. It stays visible on every colour, hibiscus included.
+
+### 2.2 Night values (Phase 9b)
+
+Night mode is plum, not black. The names stay and the values change. Don't ship it before Phase 9b.
+
+| Token | Night | Token | Night |
+|---|---|---|---|
+| `canvas` | `#210A1B` | `hibiscus` as an outline or icon | `#F0567A` |
+| cards | `#371730` | `hibiscus` as text | `#FFC0CF` |
+| `soft` | `#2D1226` | `hibiscus-tint` | `#5A1531` |
+| `line` | `#4B2843` | `aubergine` / `-tint` | `#E2B0EC` / `#46285C` |
+| `edge` | `#8A6A80` | `saffron-deep` / `-tint` | `#FFD47A` / `#4C3413` |
+| `ink` | `#FFF6FA` | `nile-deep` / `-tint` | `#A9CDFB` / `#1B345C` |
+| `muted-ink` | `#CDB2C3` | `mint-deep` / `-tint` | `#A4E3B6` / `#1C4430` |
+
+Filled buttons keep their day hibiscus and mint.
+
+**The ring on a dark background,** at night, and by day on a `night` header or strip: aubergine `#E2B0EC`, saffron
+`#FFC233`, nile `#5B9BE8`, mint `#4FBF73`, stuck `#F0567A`, filled edge `#F3DCE8`, empty edge `#8A6A80`.
 
 ## 3. Type
 
-| Token | Stack | Use |
+| Token | Font | Use |
 |---|---|---|
-| `font-display` | `'Fraunces Variable'`, Georgia, then Arabic-capable system fonts | Brand, page and section headings, **weights 400–500 only** |
-| `font-sans` | `'Readex Pro Variable'`, `'Segoe UI'`, Tahoma, `'Noto Sans Arabic'`, `'Geeza Pro'`, `system-ui` | All UI and body text |
-| `font-mono` | `ui-monospace`, Consolas | Codes and ids only |
+| `font-display` | **Baloo Bhaijaan 2**, weight **800 only** | Headlines, names of kitchens on cards, and the one big still number (§3.1) |
+| `font-sans` | **Readex Pro**, 400 to 700 | Everything else: text, buttons, prices, timers, tables |
 
-- **Loading:** both fonts are self-hosted from `@fontsource-variable/fraunces` and `@fontsource-variable/readex-pro`, as
-  variable `woff2`, **Latin subset only** (D5, G8), `font-display: swap`. The `@font-face` rules are declared in
-  `styles.css` (the packages' `index.css` would pull every subset). Fraunces ≈ 36.6 KB, Readex Pro ≈ 31.4 KB; they are
-  separate media assets, not part of the initial JS/CSS budget.
-- **Arabic and other scripts** fall outside the Latin `unicode-range` and render in the system fallbacks listed above
-  (Segoe UI / Tahoma on Windows, Noto on Android/Linux, Geeza Pro on Apple). The Readex Pro Arabic subset is deferred to
-  the i18n phase (spec §6).
-- The Fraunces face is declared for weights 400–500 and `font-synthesis: none` is set, so a heavier request
-  (`font-bold`) renders at 500 instead of a faux bold. New code writes `font-normal` or `font-medium` on display text;
-  the `font-bold`/`font-semibold` classes still on out-of-scope headings are removed in Phase 9b.
-- Scale (rem, 16px root): body 0.875 / 1.375 line-height; small 0.75; h3 1.125; h2 1.25–1.5; page title 1.5–1.875;
-  brand 1.5.
+| Step | Size and weight |
+|---|---|
+| Screen title | 34px on a phone, up to 42px on a wide screen |
+| Greeting on a wide screen | 57px |
+| Section or card title | 23 to 29px |
+| Button, dish or person's name | 17px / 600 |
+| Body | 15px / 400, line height 1.4 (16px in Delivery) |
+| Secondary | 13px / 400 |
+| Labels under tabs and under the stage line | 12px / 500. Nothing is smaller |
+
+- Set sizes in `rem`, so browser zoom and text size settings work.
+- Baloo sits high in its line. Use line height 1.04 with a shift down of `0.06em`, and line height 1.25 in Arabic.
+- **Loading:** self-hosted `woff2` files from `@fontsource`, `font-display: swap`, **Latin subset** until Phase 9b adds
+  Arabic. Never load from Google Fonts.
+- **Fallbacks:** `'Segoe UI'`, Tahoma, `'Noto Sans Arabic'`, `'Geeza Pro'`, `system-ui`.
+- `font-synthesis: none` stays, so a missing weight never turns into a fake bold.
+
+### 3.1 Numbers
+
+- **One large number per ticket or screen, one that never changes while you look at it, is in Baloo:** the order number,
+  or the 485 at the door.
+- **Every other number is in Readex Pro, weight 700:** prices, timers, quantities, tables.
+- **Timers and columns need fixed-width digits, and the font has none.** `tabular-nums` does nothing in Readex Pro. Give
+  each digit its own `0.67em` cell, centred, and put `dir="ltr"` on the whole number. Without it the cells swap places
+  inside Arabic text.
+- Split digits read badly aloud. Hide the cells from screen readers and give the number as one hidden text.
+- Money is written "EGP 485". The amount always comes from the API.
 
 ## 4. Space, radius, elevation
 
-- **Spacing unit:** `--spacing: 0.375rem` (6px). Kept from the previous foundation so no screen outside Phase 3's scope
-  reflows; Phase 9b may revisit it.
-- **Radius:** `rounded-tal-sm` 6px (chips, small controls), `rounded-tal-md` 12px (cards, inputs, menus),
-  `rounded-tal-lg` 16px (dialogs, sheets), `rounded-full` (buttons, the cart entry).
-- **Elevation:** soft and ink-tinted only: `shadow-tal-sm` (cards, inputs), `shadow-tal-md` (raised cards),
-  `shadow-tal-lg` (floating cart entry, dialogs). Nothing heavier.
+- **Spacing unit: 4px** (`--spacing: 0.25rem`). The boards use 4, 6, 8, 10, 12, 16 and 20px.
+- Phone pages have 20px at each side.
+
+| Token | Radius | Use |
+|---|---|---|
+| `rounded-tal-xs` | 9px | Tags |
+| `rounded-tal-sm` | 13px | Chips, small buttons, quantity steppers |
+| `rounded-tal-md` | 16px | Buttons and inputs |
+| `rounded-tal-lg` | 20px | Cards, tickets, photos on cards, strips |
+| `rounded-tal-xl` | 28px | Dialogs, and the top corners of a sheet |
+
+| Token | Shadow | Use |
+|---|---|---|
+| `shadow-tal-sm` | `0 1px 0 #EADFE6, 0 6px 18px -10px rgb(42 15 34 / 25%)` | Cards |
+| `shadow-tal-md` | `0 8px 14px rgb(42 15 34 / 13%)` | Tickets. Use a `drop-shadow` filter, so the notches cast no shadow |
+| `shadow-tal-lg` | `0 20px 50px -20px rgb(42 15 34 / 40%)` | Dialogs and floating strips |
 
 ## 5. Components
 
-Shared primitives live in `projects/shared-ui` (domain-free) and are styled by the `tal-*` classes in `styles.css`.
+Shared parts live in `projects/shared-ui`. They know shapes and numbers, never orders or restaurants; each app turns a
+backend status into their inputs. See board [53](../docs/design/otlob-2026-12/53-parts.webp).
 
-- **Button** (`tal-button`): pill, ≥ 42px tall. `primary` = `action` fill + white text (one per view region);
-  `secondary` = `action` outline; `ghost` = `muted-ink` text; `destructive` = `ink` fill. Busy state shows a spinner and
-  disables the button.
-- **Card** (`tal-card`): white, `rounded-tal-md`, `shadow-tal-sm`.
-- **Input** (`tal-input`): white, `line` border, `muted` border on hover, `action` border on focus; invalid =
-  `clay-ink` border on `action-tint`, message in `clay-ink`, linked with `aria-describedby`.
-- **Status chip** (`tal-status-chip`): pill, 0.75rem semibold; colours from §2.
-- **Empty / error state** (`tal-state`): centred; error uses `action-tint` with a hibiscus-tinted border.
-- **Dialog / sheet**: Angular CDK dialog via `DialogService`; ink backdrop at 45%; white panel `rounded-tal-lg`.
-- **Image placeholder**: `sand` block with **no icon** (spec D6).
+### 5.1 The order ring
 
-### 5.1 Customer shell
+A round tray cut into four slanted segments. Board
+[51](../docs/design/otlob-2026-12/51-order-ring-language.webp) shows every state.
 
-- **Header** (cream, `line` bottom border): brand in Fraunces. At **768px and above** the full navigation and session
-  action sit on one row. **Below 768px** a **Menu** button (`aria-expanded`, `aria-controls`) opens a panel with the same
-  links and the session action; focus moves into the panel and is trapped there (`cdkTrapFocus`), Escape closes it and
-  returns focus to the button, and any navigation closes it. The header never wraps.
-- **Cart entry** (`tal-cart-entry`): a floating `action` pill at the inline-end/bottom corner, sized and placed by
-  `--tal-cart-entry-size` and `--tal-cart-entry-offset` (the block-end offset adds the bottom safe-area inset; the
-  inline offset does not, because the side insets are physical). It is **hidden** on `/cart` and `/checkout/**` (their own
-  totals and primary actions sit there) and **while any dialog is open**. While it is shown, `main` reserves
-  `--tal-cart-entry-space` (size + both offsets + the safe-area inset) at its block end, so it can never cover a
-  primary action, totals or the last item.
+| Segments | State | Colour | Centre | Customer status | Owner status |
+|---|---|---|---|---|---|
+| 0 | Sent | — | Three dots | `Placed` | `AwaitingRestaurant` |
+| 1 | Accepted | `aubergine` | Tick | `Accepted` | `Accepted` |
+| 2 | Cooking | `saffron` | Open, with a flame | `Preparing` | `Preparing` |
+| 2 | Ready | `saffron` | **Solid `ink`**, with a bag | `ReadyForPickup` | `ReadyForPickup` |
+| 3 | On the way | `nile` | Scooter | `OnTheWay` | — |
+| 4 | At your door | `mint` | House | `Delivered` | — |
+| Kept | Ended early | `ended` | Cross | `Rejected`, `Cancelled`, `DeliveryFailed` | `Rejected`, `Cancelled` |
+| Kept | Stuck (Admin, Phase 9) | `ended`, and the blocked segment in `hibiscus` | "!" | — | — |
 
-## 6. RTL-ready rules (D11)
+Rules:
 
-- Logical properties only: `ps-*`/`pe-*`/`ms-*`/`me-*`, `start-*`/`end-*`, `inset-inline-*`, `inset-block-*`,
-  `padding-block-end`. Never `pl-*`/`pr-*`/`ml-*`/`mr-*`, `left`/`right`, or `env(safe-area-inset-left|right)`.
-- Directional icons (arrows, chevrons, the status stepper) flip with `:dir(rtl)` (for example
-  `:dir(rtl) .tal-icon-directional { transform: scaleX(-1); }`). No directional icon exists yet, so the rule is added to
-  `styles.css` with the first one (the T6 status stepper).
-- Text alignment uses `start`/`end`, never `left`/`right`.
-- Every screen a phase touches gets an RTL smoke screenshot (`dir="rtl"`, no translation) at its gate.
+1. **All filled segments take the colour of the current stage.**
+2. **It always fills clockwise, in Arabic too.** Never mirror it. Straight bars do follow the reading direction.
+3. **A filled segment has a heavy `ink` edge; an empty one is hollow with a thin `edge` line.** The ring must also read
+   without colour.
+4. **Only the server moves it.** A tap never fills a segment before the API confirms.
+5. **A word always stands beside it.** Beside a visible word the ring is `aria-hidden`; alone, it is an image whose name
+   is the state.
+
+Drawing, on a 120 × 120 view box, starting at the top:
+
+| | 34px and larger | Under 34px |
+|---|---|---|
+| Outer / inner radius | 53 / 31 | 53 / 27 |
+| Filled edge / empty line | 6 / 2.6 | 8 / 5 |
+| Centre icon | From 56px. The bag for Ready from 34px | Only "!" (from 26px) and the cross (from 30px). Ready keeps its solid centre |
+
+Each cut leans 24° backwards from the outside to the inside. The reference drawing is `ring()` in
+[`lib.js`](../docs/design/otlob-2026-12/source/lib.js). It is a mock-up to copy the shape from, not code to import.
+
+The **stage line** is the same thing as four straight bars with a label and a time under each. A time appears only when
+the API sends it.
+
+### 5.2 The kitchen plate
+
+A kitchen is a **whole** plate, never a cut ring, so it can't be read as an order.
+
+- **Open:** `ink` rim with a `saffron` dish, and "Open till 1:00".
+- **Closed or paused:** an empty `plate-off` ring with a short bar, and "Opens at 12:00" or "Paused".
+- The words are required. If the API sends no hours, write only "Open" or "Closed".
+
+### 5.3 Parts
+
+| Part | Rules |
+|---|---|
+| **Button** | Radius 16, 17px / 600. Customer: 54px for the main button (`size="lg"`), 42px for small ones. Work apps: 56px, and 64px for the step that moves the order on. `primary` = `action` with white text, one per view. `secondary` = 1.5px `ink` outline. `ghost` = text only. `destructive`: see §2 |
+| **Disabled or waiting button** | `soft` background, `muted-ink` text and a `line` border, with words that say why ("Wait for the bag"). Don't fade a button with opacity |
+| **Slide** | 72px, for a step that can't be undone at the door. Dragging is never the only way: Enter works, and a tap asks once to confirm |
+| **Text link that acts** | Weight 600. `hibiscus` in Customer; `ink` and underlined in work apps |
+| **Input** | 54px (56px in work apps), 1.5px `edge` border, label above. Focus: 2.5px `action` border. Error: 2.5px `hibiscus` border on `hibiscus-tint`, a warning icon, and the message below, linked with `aria-describedby` |
+| **Chip** (a filter) | 42px or taller to press, `soft`. Chosen: `ink` with white text, and `aria-pressed` |
+| **Tag** (a state) | 27px, 13px / 600, a tint with its text shade: new = aubergine, cooking = saffron, on the way = nile, done = mint, late or error = hibiscus, neutral = `soft` |
+| **Switch** | 52 × 31px inside a full-size target. On: `mint`. Off: `switch-off` with a 1.5px `edge` border. The word On or Off stays beside it |
+| **Stepper** | Minus, number, plus. Each button is a full touch target |
+| **Card** | White, radius 20, `shadow-tal-sm` |
+| **Ticket** | A card with a dotted tear line and two round notches in the colour of the page behind it. Above the line: the food. Below: people, place, money |
+| **Sheet and dialog** | Angular CDK through `DialogService`. Sheet on a phone, dialog on a wide screen, `night` backdrop at 45% |
+| **Strip** | `night`, white text, radius 20. The live order above the phone tabs, or an undo. It never covers a control |
+| **Loading, empty, error** | Every server-driven view has all of them. Empty and error use a drawing or a plate, one sentence and one action. After a lost connection the last data stays, greyed, with its time |
+| **Missing photo** | A `soft` block with no icon. The Owner app also writes "No photo yet" |
+
+### 5.4 Customer layout
+
+- **Phone, under 768px:** the address on top, content, then bottom tabs. Tabs show only places that exist, so Search
+  waits for Phase 16 and Lamma for Phase 19. An active order rides above the tabs as a strip.
+- **Wide, 768px and up:** one header row with the logo, address and links. From 1280px the tray is a column beside the
+  market.
+- **The way to the tray** is a full-width `action` bar at the bottom of the kitchen page, with the number of dishes and
+  the total from the API. Fixed bars reserve their own height, so they never cover the last item or another button.
+- Cart and checkout are one page, "Your tray".
+
+## 6. RTL-ready rules
+
+- Logical properties only: `ps-*`, `pe-*`, `ms-*`, `me-*`, `start-*`, `end-*`, `inset-inline-*`. Never `pl-*`, `pr-*`,
+  `ml-*`, `mr-*`, `left`, `right`, or `env(safe-area-inset-left|right)`. Align text with `start` and `end`.
+- Arrows and chevrons flip with `:dir(rtl)`. **The ring, the clock, photos and digits never flip.**
+- Every screen a phase touches gets an RTL screenshot at its gate.
 
 ## 7. Do / don't
 
 **Do**
-- Use one `action` element per view region for the thing to do next.
-- Put small text in `ink` or an `-ink` variant (§2.1).
-- Keep touch targets ≥ 42px (customer) and focus visible (`--tal-focus-ring`, hibiscus at 30%).
-- Respect `prefers-reduced-motion` (already global in `styles.css`).
-- Give every server-driven view its loading, error, empty/not-found and data states.
+
+- Put one main button in each view.
+- Lead with the answer to the person's question, then the details.
+- Keep touch targets at 42px or more (Customer, Admin) and 56px or more (Delivery, Owner), and the focus ring visible.
+- Check at 320, 768 and 1280px and at 200% zoom.
+- Respect `prefers-reduced-motion`.
 
 **Don't**
-- Don't use **Poppins**, **DM Sans** or **Roboto Mono**, or load fonts from Google Fonts.
-- Don't use red **`#DC2626`** (or any Tailwind red/blue/amber default) — errors are `clay-ink`.
-- Don't use **gradients** or **heavy shadows**.
-- Don't use `muted`, `clay` or `saffron` as small text.
-- Don't add a second action colour, or hard-code a hex a token already covers.
-- Don't reintroduce any FoodDash (`food-*`) token. The `design-tokens.spec.ts` source scan fails the build if you do.
+
+- Don't use hibiscus in a work app for anything but late, stuck, errors or destructive actions.
+- Don't show a price, time, distance or promise the API didn't send.
+- Don't use a gradient, except for the drawn sky and a `night` fade under text on a photo or map.
+- Don't use Fraunces, Poppins, DM Sans, Roboto Mono, Google Fonts, or Tailwind's default colours.
+- Don't cover work in progress with a dialog nobody asked for. A new order joins the end of the list, and a bar says so.
+- Don't copy the screenshots in `docs/screenshots` or `docs/ui-images`. They show older designs.
 
 ## 8. Skins
 
-Direction A is the base skin of every app. App-specific skins (for example the denser **operations skin** with 56px
-touch targets for the Delivery app) are added **here**, as sections of this file, when their phase starts (Phase 5).
+The palette, fonts, ring and parts are the same everywhere. A skin changes only what is listed here.
 
-### 8.1 Delivery operations skin
+### 8.1 Delivery
 
-The Delivery Agent app (`delivery`, port 4300) is a working tool used on a phone, often while moving, in sunlight and
-sometimes with gloves (design `007` D6, [ADR-0002](../docs/adr/0002-delivery-app-foundations.md)). It must look like
-Talabat yet never be mistaken for the Customer app.
+For a phone in one hand, in sun or a dark stairwell. Boards [20](../docs/design/otlob-2026-12/20-agent-evening.webp) and
+[21](../docs/design/otlob-2026-12/21-agent-hard-moments.webp).
 
-- **Same tokens.** The `@theme` block in `projects/delivery/src/styles.css` is identical to the Customer's (§2–§4,
-  including the 6px spacing unit); the Delivery `design-tokens.spec.ts` fails if they drift. Hibiscus (`action`) stays
-  the **only** action colour: no teal, no second accent.
-- **Touch targets:** `--tal-touch-target` is **56px** (`3.5rem`) for every control, navigation item and input.
-  `--tal-touch-target-lg` is **64px** (`4rem`) for the one primary lifecycle action per screen (the shared
-  `<tal-button size="lg">`). The shared primitives read both variables, so the Customer keeps 42px and 50px.
-- **Type:** body text **16px** (`1rem` / 1.5rem line-height); page titles in Fraunces 1.5rem, weight 500. Small text
-  still follows §2.1.
-- **Layout:** mobile-first for about 320–430px. There is no desktop layout: on wider screens the app is the same
-  **handset-width column** (`max-inline-size: 30rem`, centred, framed by `line` borders). No horizontal scrolling at
-  320px; usable at 200% zoom.
-- **Shell:** a slim cream brand bar ("Talabat" in Fraunces plus an ink **Agent** tag, so the app is never confused with
-  the Customer's), the page, and a **bottom navigation** (Queue, Active, History) on a white bar. The navigation is
-  sticky at the block end of the column; the brand bar pads `env(safe-area-inset-top)` and the navigation pads
-  `env(safe-area-inset-bottom)` (logical block insets only, §6).
-- **Current tab:** `aria-current="page"`, hibiscus text, bold weight and a 3px hibiscus indicator bar on the
-  block-start edge: never colour alone (user story 63).
-- **Status** is always written in words (chips use §2 colours as a second cue).
-- **Motion:** the global `prefers-reduced-motion` rule applies, as in the Customer app.
-- **Fonts:** self-hosted, the same `@font-face` rules and Latin subsets as the Customer app (§3).
+- **One question per screen,** answered in the largest type on it.
+- **Touch:** `--tal-touch-target` is 56px (`3.5rem`), and `--tal-touch-target-lg` is 64px (`4rem`) for the one step that
+  moves the delivery on. Body text is 16px.
+- **Layout:** made for 320 to 430px. A wider screen shows the same column, `max-inline-size: 30rem`, centred.
+- **Header:** `night`, with the ring in its night colours, the place and the order number. It can't be mistaken for the
+  Customer app.
+- **Tabs:** 56px or taller. The current one has a `saffron` pill behind its icon, bold text and `aria-current="page"`.
+- **Safe areas:** the header pads `env(safe-area-inset-top)` and the tabs pad `env(safe-area-inset-bottom)`.
+
+### 8.2 Restaurant Owner (Phase 7)
+
+For a tablet two steps away from hot oil. Boards 30 to 34 are day one; 35 to 37 come later.
+
+- A `night` side rail, with a `saffron` block behind the current page.
+- Three columns: New on `aubergine-tint`, In the kitchen on `saffron-tint`, On the counter on `nile-tint`.
+- The order bar is `aubergine`, and `hibiscus` for the last three minutes.
+- Touch targets are 56px or more.
+
+### 8.3 Admin (Phase 9)
+
+For a desktop. Boards 40 to 44. Quiet by default: only orders that need a person use colour. Every chart has a headline
+that states the finding, direct labels, and `saffron-chart` in place of `saffron`.
+
+### 8.4 Identity pages
+
+Sign-in, register, logout and error pages live in the backend repository (`Talabat.Identity`) and use the Customer skin.
+No build step shares the tokens, so copy the values from §2 and update them together.
+
+## 9. Motion
+
+Motion only says that something real changed. Board [56](../docs/design/otlob-2026-12/56-motion.webp).
+
+| What | How |
+|---|---|
+| A segment fills | 240ms, along its slant, after the server confirms |
+| Cooking | A slow pulse, 2.4s. Ready doesn't move |
+| The scooter takes the third segment | 600ms along the rim |
+| Delivered, the ring closes | 700ms, once |
+| The ticket tears off | 320ms, then "Order this again" |
+
+With reduced motion, segments just change colour.
+
+## 10. Pictures and words
+
+- **Photos** come from the API. Real food, warm, close. Don't stretch them, and don't put text on one without a `night`
+  fade.
+- **Drawings** (food, skyline, floor tiles, scooter) are inline SVG, use only palette colours, and are hidden from
+  screen readers. The sky and greeting that follow the hour come in Phase 9b.
+- **Names:** people see "Otlob". Code, packages, namespaces, repositories and Identity client ids stay "Talabat".
+
+The screens use everyday words. Code, APIs and docs keep the glossary terms (backend `CONTEXT.md`):
+
+| Glossary | On screen |
+|---|---|
+| Cart | Tray |
+| Restaurant | Kitchen, or its name |
+| Delivery Agent | Their first name, or "your agent" |
+| Reason Code | A sentence, never the code |
+
+- Say what happened, then what to do. "Cairo Grill can't cook this tonight. You haven't paid anything."
+- Buttons name the result: "Send to the kitchen", "Food is ready". Not "Submit".
+- Never show a status code, an enum name or a raw backend message.
+- Arabic is Egyptian and needs a native writer before it ships.
+
+## 11. Moving the code from direction A
+
+Phase 6b moves the code: T2 the tokens and shared parts, T3 to T6 the Customer screens, T7 the Delivery screens.
+**Delete this section at the Phase 6b gate.**
+
+- **Before Phase 6b ships,** a fix on `master` uses the tokens already in `styles.css`. Don't mix Otlob values into an
+  old screen. The old rules:
+  [last direction A version of this file](https://github.com/engakhattab/talabat-frontend/blob/4e45418cdfbe028891b1b53f767b66b1b251f5c4/talabat-web/DESIGN.md).
+- **New screens are Otlob from their first commit.**
+- Both apps change their tokens together, because `delivery/src/design-tokens.spec.ts` compares them.
+- Some tests encode direction A: the gradient ban, the chip colours and the button sizes. They change under ROADMAP
+  working rule 3, and the commit names ADR-0003.
+
+| Direction A | Otlob |
+|---|---|
+| `cream` | `canvas` |
+| `sand` | `soft` |
+| `muted` | `edge` |
+| `clay`, `clay-ink` | `hibiscus` |
+| `saffron-ink` | `saffron-deep` |
+| `open`, `open-ink` | `mint`, `mint-deep` |
+| `action-tint`, `action-line` | `hibiscus-tint`, `hibiscus` |
+| `ink`, `ink-hover`, `line`, `muted-ink`, `saffron` | The same names, new values |
+| `action`, `action-hover` | The same names, now set by each app |
+| `rounded-tal-sm`, `-md`, `-lg` | The same names, new values, plus `-xs` and `-xl` |
+| Fraunces | Baloo Bhaijaan 2 |
+| Pill buttons, `--spacing: 0.375rem` | Radius 16, `--spacing: 0.25rem` |
+
+## 12. Changing the design
+
+Change the value here, in the report if it appears there, and in `styles.css`, all in one reviewed PR. A colour or a
+size needs no constitution amendment. Reversing a decision in ADR-0003 needs a new ADR.
+
+**Added in this file.** The boards don't show these, or draw them weaker, so change them freely if a better answer
+appears: the focus ring, `ink-hover` as a button hover, the `edge` border on inputs and on a switch that is off, 42px
+filter chips (drawn at 36), the shape of a disabled button, the tap-and-confirm on a slide, and the hidden text for
+split digits.

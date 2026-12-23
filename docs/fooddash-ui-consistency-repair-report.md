@@ -1,5 +1,8 @@
 # FoodDash UI Consistency Repair Report
 
+> **History, not a reference.** Any design rules in this file are retired. The UI follows the
+> [Otlob design report](../docs/design/otlob-design-report-2026-12.md) and [`DESIGN.md`](../talabat-web/DESIGN.md).
+
 Audit and repair of the Talabat customer application UI so every implemented page follows the existing FoodDash design system. All changes are uncommitted and left for review.
 
 ## Visual problems found

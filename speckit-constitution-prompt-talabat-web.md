@@ -1,5 +1,8 @@
 # Spec-Kit Constitution Prompt — `Talabat_Web`
 
+> **History, not a reference.** Any design rules in this file are retired. The UI follows the
+> [Otlob design report](docs/design/otlob-design-report-2026-12.md) and [`DESIGN.md`](talabat-web/DESIGN.md).
+
 Run `/speckit.constitution` in the **`Talabat_Web`** repository and paste everything below the line.
 
 Do **not** run this in `Talabat_API` — that repository has its own constitution (v3.0.1) governing

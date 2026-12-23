@@ -1,5 +1,8 @@
 # Talabat Angular Roadmap — Phases 5 to Completion
 
+> **History, not a reference.** Any design rules in this file are retired. The UI follows the
+> [Otlob design report](../docs/design/otlob-design-report-2026-12.md) and [`DESIGN.md`](../talabat-web/DESIGN.md).
+
 **Status:** implementation-ready roadmap  
 **Scope:** customer application from the verified Phase 4 baseline to a production-ready customer ordering milestone  
 **Out of scope for this roadmap:** a delivery application. Its current API is retained as a contract dependency, but delivery is a separately gated programme (see the decision gates below).
