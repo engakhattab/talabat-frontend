@@ -95,6 +95,27 @@ describe('SlideComponent', () => {
     expect(confirmed).not.toHaveBeenCalled();
   });
 
+  it('still asks after a tap when the browser took a drag away before', () => {
+    pointer('pointerdown', 40);
+    pointer('pointermove', 40 + TRAVEL / 2);
+    pointer('pointercancel', 40 + TRAVEL / 2);
+
+    tap();
+    expect(words()).toContain('Tap again to confirm');
+  });
+
+  it('still asks after a tap when a halfway drag ended without a click, as on a touch screen', () => {
+    vi.useFakeTimers();
+    pointer('pointerdown', 40);
+    pointer('pointermove', 40 + TRAVEL / 2);
+    pointer('pointerup', 40 + TRAVEL / 2);
+    vi.advanceTimersByTime(500);
+    vi.useRealTimers();
+
+    tap();
+    expect(words()).toContain('Tap again to confirm');
+  });
+
   it('is dragged towards the left in a right-to-left page', () => {
     layOut(true);
 
@@ -136,6 +157,8 @@ describe('SlideComponent', () => {
   it.each([
     ['Escape', () => key('Escape')],
     ['leaving the slide', () => button().dispatchEvent(new FocusEvent('blur'))],
+    // iOS Safari doesn't focus a button that is tapped, so it sends no blur either.
+    ['a press anywhere else', () => document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))],
   ])('forgets the question after %s', (_how, leave) => {
     tap();
     leave();

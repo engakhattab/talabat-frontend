@@ -49,4 +49,11 @@ describe('StageLineComponent', () => {
     expect(steps(show(0)).some((item) => item.hasAttribute('aria-current'))).toBe(false);
     expect(steps(show(2, true)).some((item) => item.hasAttribute('aria-current'))).toBe(false);
   });
+
+  it('does not promise the later stages of an order that ended early', () => {
+    const items = steps(show(2, true));
+
+    expect(items.map((item) => item.textContent?.includes('not reached'))).toEqual([false, false, true, true]);
+    expect(items.some((item) => item.textContent?.includes('not yet'))).toBe(false);
+  });
 });

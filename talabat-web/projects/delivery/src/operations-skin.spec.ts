@@ -68,6 +68,12 @@ describe('Delivery operations skin', () => {
     expect(declaration(ruleBody(css, 'body'), 'font-size')).toBe('1rem');
   });
 
+  it('leaves the text of buttons and fields to the shared sheet, which a rule outside a layer would override', () => {
+    const unlayered = /^(?:button|input|select|textarea)\b[^{]*\{[^}]*\bfont(?:-size|-weight)?\s*:/m;
+
+    expect(unlayered.test(css)).toBe(false);
+  });
+
   it('sizes every bottom-navigation item to the touch target', async () => {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
     const fixture = TestBed.createComponent(BottomNavComponent);

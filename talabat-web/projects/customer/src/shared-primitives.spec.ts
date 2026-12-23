@@ -51,6 +51,12 @@ describe('Customer use of the shared-ui primitives stylesheet', () => {
     expect(redefined).toEqual([]);
   });
 
+  it('leaves the text of buttons and fields to the shared sheet, which a rule outside a layer would override', () => {
+    const unlayered = /^(?:button|input|select|textarea)\b[^{]*\{[^}]*\bfont(?:-size|-weight)?\s*:/m;
+
+    expect(unlayered.test(customerCss)).toBe(false);
+  });
+
   it('sets every semantic variable the shared stylesheet reads', () => {
     const sharedCss = withoutComments(readFileSync(sharedStylesheet, 'utf8'));
     const read = new Set([...sharedCss.matchAll(/var\(\s*(--tal-[\w-]+)/g)].map((match) => match[1] ?? ''));
