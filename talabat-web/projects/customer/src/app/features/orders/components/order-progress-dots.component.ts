@@ -19,8 +19,8 @@ const PATH_LENGTH = 6;
         @for (dot of dots; track dot) {
           <span
             class="size-2 rounded-full"
-            [class.bg-open]="dot <= current"
-            [class.bg-sand]="dot > current"
+            [class.bg-mint]="dot <= current"
+            [class.bg-soft]="dot > current"
             [attr.data-dot]="dot <= current ? 'done' : 'todo'"
           ></span>
         }

@@ -7,7 +7,7 @@ import { AuthStore } from '@talabat/core-auth';
   imports: [RouterOutlet],
   template: `
     @if (auth.error(); as error) {
-      <p class="m-0 bg-action-tint px-3 py-2 text-center text-clay-ink" role="alert">{{ error.message }}</p>
+      <p class="m-0 bg-hibiscus-tint px-3 py-2 text-center text-hibiscus" role="alert">{{ error.message }}</p>
     }
     <router-outlet />
   `,

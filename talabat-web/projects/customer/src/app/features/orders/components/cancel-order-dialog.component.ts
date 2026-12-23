@@ -74,13 +74,13 @@ type ReasonChoice = (typeof REASONS)[number]['value'];
               {{ noteLength() }}/{{ noteMax }}
             </p>
             @if (showNoteError()) {
-              <p class="mt-1 text-sm text-clay-ink" role="alert">{{ noteError() }}</p>
+              <p class="mt-1 text-sm text-hibiscus" role="alert">{{ noteError() }}</p>
             }
           }
         </fieldset>
 
         @if (!placed()) {
-          <p class="mt-3 rounded-tal-md bg-sand px-3 py-2 text-sm text-ink" role="status">
+          <p class="mt-3 rounded-tal-md bg-soft px-3 py-2 text-sm text-ink" role="status">
             The restaurant already accepted your order — it can't be cancelled now
           </p>
         }
@@ -88,7 +88,7 @@ type ReasonChoice = (typeof REASONS)[number]['value'];
           <p class="mt-3 text-sm text-ink" role="status">Your order changed while you were cancelling. Please try again.</p>
         }
         @if (failed()) {
-          <p class="mt-3 text-sm text-clay-ink" role="alert">We couldn't cancel your order. Please try again.</p>
+          <p class="mt-3 text-sm text-hibiscus" role="alert">We couldn't cancel your order. Please try again.</p>
         }
 
         <div class="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end">

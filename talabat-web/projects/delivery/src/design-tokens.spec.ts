@@ -17,7 +17,7 @@ const scannedExtensions = ['.css', '.ts', '.html'];
 const DIRECTION_A: readonly { readonly rule: string; readonly pattern: RegExp }[] = [
   {
     rule: 'direction A token',
-    pattern: /(?<![\w])(?:--color|bg|text|border|ring|fill|stroke|outline|divide)-(?:cream|sand|muted|clay|clay-ink|saffron-ink|open|open-ink|action-tint|action-line)(?![\w-])/,
+    pattern: /(?<![\w-])(?:--color|bg|text|border|ring|fill|stroke|outline|divide)-(?:cream|sand|muted|clay|clay-ink|saffron-ink|open|open-ink|action-tint|action-line)(?![\w-])/,
   },
   { rule: 'direction A font', pattern: /Fraunces/i },
   {
@@ -137,6 +137,20 @@ describe('Delivery design tokens', () => {
       '--radius-tal-lg': '20px',
       '--radius-tal-xl': '28px',
     });
+  });
+
+  it('gives the shared parts the same colours in both apps, apart from the action and destructive roles', () => {
+    const semantic = (stylesheet: string): Record<string, string> => {
+      const css = readFileSync(stylesheet, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+      return Object.fromEntries(
+        [...css.matchAll(/(--tal-(?:color|chip|ring|radius|shadow|focus)-[\w-]+)\s*:\s*([^;]+);/g)]
+          .map((match) => [match[1] ?? '', (match[2] ?? '').trim()])
+          .filter(([name]) => !/^--tal-color-(?:action|destructive)(?:-hover)?$/.test(name ?? '')),
+      );
+    };
+
+    expect(Object.keys(semantic(deliveryStylesheet)).length).toBeGreaterThan(40);
+    expect(semantic(deliveryStylesheet)).toEqual(semantic(customerStylesheet));
   });
 
   it('paints the main button hibiscus in the Customer app and plum in the Delivery app', () => {

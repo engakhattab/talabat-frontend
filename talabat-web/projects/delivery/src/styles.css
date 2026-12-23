@@ -1,7 +1,6 @@
 /*
- * Delivery operations skin: talabat-web/DESIGN.md section 8.1 on top of direction A, "Cairo evening market".
- * Same tokens as the Customer app (the @theme block below must stay equal to the Customer's), hibiscus the only
- * action colour, 56px touch targets, a 64px primary lifecycle action and 16px body text.
+ * Otlob, the Delivery skin: talabat-web/DESIGN.md §8.1 (ADR-0003). The @theme block is the Customer's; this app sets
+ * plum as its action colour, 56px touch targets, a 64px button for the step that moves the delivery on, and 16px text.
  */
 @import 'tailwindcss';
 @import '@angular/cdk/overlay-prebuilt.css';
@@ -9,18 +8,18 @@
 @import '../../shared-ui/src/styles/primitives.css';
 
 /*
- * Self-hosted variable fonts, Latin subset only (design D5, G8). The files come from @fontsource-variable and are
- * emitted by the build as separate media assets. Arabic and any other script fall outside the unicode-range and use
- * the system fallbacks listed in --font-sans / --font-display.
+ * Self-hosted fonts, Latin subset only (DESIGN.md §3). The files come from @fontsource and are emitted by the build as
+ * separate media assets. Arabic and any other script fall outside the unicode-range and use the system fallbacks
+ * listed in --font-sans / --font-display until Phase 9b adds the Arabic subset.
  */
 @font-face {
-  font-family: 'Fraunces Variable';
+  font-family: 'Baloo Bhaijaan 2';
   font-style: normal;
   font-display: swap;
-  /* Direction A sets display type at 400-500; heavier requests resolve to 500 (font-synthesis: none). */
-  font-weight: 400 500;
-  src: url('../../../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-wght-normal.woff2')
-    format('woff2-variations');
+  /* 800 is the only weight of the display font; every other request resolves to it (font-synthesis: none). */
+  font-weight: 800;
+  src: url('../../../node_modules/@fontsource/baloo-bhaijaan-2/files/baloo-bhaijaan-2-latin-800-normal.woff2')
+    format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
     U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
@@ -37,83 +36,126 @@
 }
 
 @theme {
-  /* Canvas and text */
-  --color-cream: #f6efe4;
-  --color-ink: #2a1b14;
-  --color-ink-hover: #4a3329;
-  /* The one action colour */
-  --color-action: #8e1b3a;
-  --color-action-hover: #731530;
-  --color-action-tint: #f5e3e7;
-  --color-action-line: #e7bcc6;
-  /* Support tones (DESIGN.md: as text, use the -ink variants, which meet WCAG AA 4.5:1) */
-  --color-clay: #c8553d;
-  --color-clay-ink: #a63a24;
-  --color-saffron: #e9b44c;
-  --color-saffron-ink: #7d5a12;
-  --color-sand: #eadfcf;
-  --color-line: #ddd0bd;
-  --color-muted: #8a7a6e;
-  --color-muted-ink: #6e5f54;
-  --color-open: #3d7a57;
-  --color-open-ink: #356c4d;
+  /* The Otlob palette (DESIGN.md §2). Identical in every app: design-tokens.spec.ts compares the two blocks. */
+  --color-canvas: #ffffff;
+  --color-soft: #f8f2f5;
+  --color-line: #eadfe6;
+  --color-edge: #9a8693;
+  --color-ink: #2a0f22;
+  --color-ink-hover: #53294a;
+  --color-muted-ink: #6b5263;
+  --color-ended: #a794a0;
+  --color-plate-off: #8e7687;
+  --color-switch-off: #cfc0ca;
+  --color-hibiscus: #b5123e;
+  --color-hibiscus-deep: #7e0a2b;
+  --color-hibiscus-tint: #ffe4ea;
+  --color-aubergine: #6a3f8f;
+  --color-aubergine-tint: #eee7f5;
+  --color-saffron: #ffc233;
+  --color-saffron-deep: #8a5a00;
+  --color-saffron-tint: #fff1cc;
+  --color-saffron-chart: #d99200;
+  --color-nile: #1b6fd0;
+  --color-nile-deep: #0f4c96;
+  --color-nile-tint: #dfecfc;
+  --color-mint: #23813f;
+  --color-mint-deep: #1e6b38;
+  --color-mint-tint: #ddf3e1;
+  --color-night: #210a1b;
+  --color-night-card: #371730;
+  /* The action colour is a role: each app points it at its own colour in :root below. */
+  --color-action: var(--tal-color-action);
+  --color-action-hover: var(--tal-color-action-hover);
   --font-sans: 'Readex Pro Variable', 'Segoe UI', Tahoma, 'Noto Sans Arabic', 'Geeza Pro', system-ui, sans-serif;
-  --font-display: 'Fraunces Variable', Georgia, 'Segoe UI', Tahoma, 'Noto Naskh Arabic', 'Geeza Pro', serif;
+  --font-display: 'Baloo Bhaijaan 2', 'Segoe UI', Tahoma, 'Noto Sans Arabic', 'Geeza Pro', system-ui, sans-serif;
   --font-mono: ui-monospace, Consolas, 'Courier New', monospace;
-  /* Spacing unit kept from the previous foundation so no out-of-scope screen reflows (Phase 9b revisits it). */
-  --spacing: 0.375rem;
-  --radius-tal-sm: 0.375rem;
-  --radius-tal-md: 0.75rem;
-  --radius-tal-lg: 1rem;
-  /* Soft, ink-tinted elevation only: heavy shadows are banned. */
-  --shadow-tal-sm: 0 1px 2px rgb(42 27 20 / 6%);
-  --shadow-tal-md: 0 2px 8px rgb(42 27 20 / 8%);
-  --shadow-tal-lg: 0 4px 14px rgb(42 27 20 / 10%);
+  --spacing: 0.25rem;
+  --radius-tal-xs: 9px;
+  --radius-tal-sm: 13px;
+  --radius-tal-md: 16px;
+  --radius-tal-lg: 20px;
+  --radius-tal-xl: 28px;
+  --shadow-tal-sm: 0 1px 0 #eadfe6, 0 6px 18px -10px rgb(42 15 34 / 25%);
+  --shadow-tal-md: 0 8px 14px rgb(42 15 34 / 13%);
+  --shadow-tal-lg: 0 20px 50px -20px rgb(42 15 34 / 40%);
 }
 
 :root {
   /* Operations skin: every target 56px, the primary lifecycle action (shared size="lg" button) 64px. */
   --tal-touch-target: 3.5rem;
   --tal-touch-target-lg: 4rem;
-  --tal-focus-ring: 0 0 0 3px rgb(142 27 58 / 30%);
-  --tal-status-delivered-bg: #e2eee6;
-  --tal-status-preparing-bg: #f8ecd2;
-  --tal-status-cancelled-bg: #f5e3e7;
-  --tal-status-on-the-way-bg: var(--color-sand);
-  /* Semantic values for the shared-ui primitives stylesheet (design D5). */
+  /* A white gap, then plum: visible on every colour, hibiscus included (DESIGN.md §2.1). */
+  --tal-focus-ring: 0 0 0 2px var(--color-canvas), 0 0 0 5px var(--color-ink);
+  /* A work app: plum acts, so hibiscus always means trouble (DESIGN.md §2). */
+  --tal-color-action: var(--color-ink);
+  --tal-color-action-hover: var(--color-ink-hover);
+  --tal-color-destructive: var(--color-hibiscus);
+  --tal-color-destructive-hover: var(--color-hibiscus-deep);
+  /* The semantic values the shared-ui stylesheet reads. */
+  --tal-color-on-action: var(--color-canvas);
+  --tal-color-on-destructive: var(--color-canvas);
+  --tal-color-danger: var(--color-hibiscus);
+  --tal-color-danger-tint: var(--color-hibiscus-tint);
+  --tal-color-success: var(--color-mint);
   --tal-color-text: var(--color-ink);
   --tal-color-text-muted: var(--color-muted-ink);
-  --tal-color-canvas: var(--color-cream);
-  --tal-color-surface: #fff;
-  --tal-color-subtle: var(--color-sand);
+  --tal-color-canvas: var(--color-canvas);
+  --tal-color-surface: var(--color-canvas);
+  --tal-color-subtle: var(--color-soft);
   --tal-color-border: var(--color-line);
-  --tal-color-border-strong: var(--color-muted);
-  --tal-color-danger: var(--color-clay-ink);
-  --tal-color-backdrop: rgb(42 27 20 / 45%);
-  --tal-color-action: var(--color-action);
-  --tal-color-action-hover: var(--color-action-hover);
-  --tal-color-action-tint: var(--color-action-tint);
-  --tal-color-action-line: var(--color-action-line);
-  --tal-color-on-action: #fff;
-  --tal-color-destructive: var(--color-ink);
-  --tal-color-destructive-hover: var(--color-ink-hover);
-  --tal-color-on-destructive: #fff;
-  --tal-chip-success-bg: var(--tal-status-delivered-bg);
-  --tal-chip-success-text: var(--color-open-ink);
-  --tal-chip-warning-bg: var(--tal-status-preparing-bg);
-  --tal-chip-warning-text: var(--color-saffron-ink);
-  --tal-chip-error-bg: var(--tal-status-cancelled-bg);
-  --tal-chip-error-text: var(--color-clay-ink);
-  --tal-chip-info-bg: var(--tal-status-on-the-way-bg);
-  --tal-chip-info-text: var(--color-ink);
-  --tal-chip-neutral-bg: var(--color-sand);
+  --tal-color-border-strong: var(--color-edge);
+  --tal-color-backdrop: rgb(33 10 27 / 45%);
+  --tal-color-night: var(--color-night);
+  --tal-color-night-raised: var(--color-night-card);
+  --tal-color-on-night: var(--color-canvas);
+  --tal-color-on-night-muted: #cdb2c3;
+  --tal-color-dish: var(--color-saffron);
+  --tal-color-plate-off: var(--color-plate-off);
+  --tal-chip-new-bg: var(--color-aubergine-tint);
+  --tal-chip-new-text: var(--color-aubergine);
+  --tal-chip-warning-bg: var(--color-saffron-tint);
+  --tal-chip-warning-text: var(--color-saffron-deep);
+  --tal-chip-info-bg: var(--color-nile-tint);
+  --tal-chip-info-text: var(--color-nile-deep);
+  --tal-chip-success-bg: var(--color-mint-tint);
+  --tal-chip-success-text: var(--color-mint-deep);
+  --tal-chip-error-bg: var(--color-hibiscus-tint);
+  --tal-chip-error-text: var(--color-hibiscus);
+  --tal-chip-neutral-bg: var(--color-soft);
   --tal-chip-neutral-text: var(--color-muted-ink);
+  /* The order ring and the stage line, on a light surface and on a night one (DESIGN.md §2.2, §5.1). */
+  --tal-ring-1: var(--color-aubergine);
+  --tal-ring-2: var(--color-saffron);
+  --tal-ring-3: var(--color-nile);
+  --tal-ring-4: var(--color-mint);
+  --tal-ring-ended: var(--color-ended);
+  --tal-ring-edge: var(--color-ink);
+  --tal-ring-line: var(--color-edge);
+  --tal-ring-empty: var(--color-canvas);
+  --tal-ring-on-edge: var(--color-canvas);
+  --tal-ring-night-1: #e2b0ec;
+  --tal-ring-night-2: var(--color-saffron);
+  --tal-ring-night-3: #5b9be8;
+  --tal-ring-night-4: #4fbf73;
+  --tal-ring-night-ended: #8a6f80;
+  --tal-ring-night-edge: #f3dce8;
+  --tal-ring-night-line: #8a6a80;
+  --tal-ring-night-empty: var(--color-night-card);
+  --tal-ring-night-on-edge: var(--color-night);
+  --tal-radius-xs: var(--radius-tal-xs);
+  --tal-radius-sm: var(--radius-tal-sm);
   --tal-radius-md: var(--radius-tal-md);
   --tal-radius-lg: var(--radius-tal-lg);
+  --tal-radius-xl: var(--radius-tal-xl);
   --tal-shadow-sm: var(--shadow-tal-sm);
   --tal-shadow-md: var(--shadow-tal-md);
   --tal-shadow-lg: var(--shadow-tal-lg);
   --tal-font-display: var(--font-display);
+  /* Field and button sizes (DESIGN.md §5.3): everything a gloved thumb presses is 56px or more. */
+  --tal-field-size: 3.5rem;
+  --tal-button-radius: var(--radius-tal-md);
+  --tal-button-font-size: 1.0625rem;
   color: var(--color-ink);
   font-family: var(--font-sans);
   font-synthesis: none;
@@ -121,14 +163,14 @@
 
 html {
   min-width: 320px;
-  background: var(--color-cream);
+  background: var(--color-canvas);
   text-size-adjust: 100%;
 }
 
 body {
   min-width: 320px;
   margin: 0;
-  background: var(--color-cream);
+  background: var(--color-canvas);
   color: var(--color-ink);
   font-family: var(--font-sans);
   /* Operations skin: 16px body text, readable on a phone held at arm's length. */
@@ -141,8 +183,11 @@ input {
   font: inherit;
 }
 
+/* A shared text field shows focus with its own border instead (DESIGN.md §5.3). */
 button:focus-visible,
-input:focus-visible,
+input:not([class~='tal-input']):focus-visible,
+textarea:not([class~='tal-input']):focus-visible,
+select:focus-visible,
 a:focus-visible {
   outline: none;
   box-shadow: var(--tal-focus-ring);
@@ -156,17 +201,16 @@ a:focus-visible {
     min-block-size: 100dvh;
     max-inline-size: 30rem;
     margin-inline: auto;
-    background: var(--color-cream);
+    background: var(--color-canvas);
   }
 
   .tal-ops-header {
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    min-block-size: var(--tal-touch-target);
+    min-block-size: 4.5rem;
     padding-inline: 1rem;
     padding-block-start: env(safe-area-inset-top);
-    border-block-end: 1px solid var(--color-line);
   }
 
   .tal-ops-main {
@@ -178,9 +222,9 @@ a:focus-visible {
   .tal-ops-page-title {
     margin-block: 0 0.5rem;
     font-family: var(--font-display);
-    font-size: 1.5rem;
-    font-weight: 500;
-    line-height: 2rem;
+    font-size: 2.125rem;
+    font-weight: 800;
+    line-height: 1.04;
   }
 
   /* Stays in thumb reach at the bottom of the column; the home indicator area is padded, not covered. */
@@ -189,7 +233,7 @@ a:focus-visible {
     z-index: 10;
     inset-block-end: 0;
     border-block-start: 1px solid var(--color-line);
-    background: #fff;
+    background: var(--color-canvas);
     padding-block-end: env(safe-area-inset-bottom);
   }
 
@@ -198,12 +242,11 @@ a:focus-visible {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 0.125rem;
+    gap: 0.25rem;
     min-block-size: var(--tal-touch-target);
-    padding-block: 0.375rem;
-    border-block-start: 3px solid transparent;
+    padding-block: 0.5rem;
     color: var(--color-muted-ink);
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
     font-weight: 500;
     text-decoration: none;
   }
@@ -212,11 +255,21 @@ a:focus-visible {
     color: var(--color-ink);
   }
 
-  /* The current tab: hibiscus, heavier weight and an indicator bar (never colour alone), plus aria-current. */
+  .tal-ops-nav-icon {
+    display: grid;
+    place-items: center;
+    border-radius: var(--radius-tal-sm);
+    padding: 0.1875rem 1.125rem;
+  }
+
+  /* The current tab: a saffron pill behind the icon and bold text (never colour alone), plus aria-current. */
   .tal-ops-nav-link--current {
-    border-block-start-color: var(--color-action);
-    color: var(--color-action);
+    color: var(--color-ink);
     font-weight: 700;
+  }
+
+  .tal-ops-nav-link--current .tal-ops-nav-icon {
+    background: var(--color-saffron);
   }
 }
 

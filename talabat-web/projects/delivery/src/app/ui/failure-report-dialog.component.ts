@@ -63,7 +63,7 @@ interface ReportModel {
         </fieldset>
 
         @if (message(); as text) {
-          <p class="mt-3 font-semibold text-clay-ink" role="alert">{{ text }}</p>
+          <p class="mt-3 font-semibold text-hibiscus" role="alert">{{ text }}</p>
         }
 
         <div class="mt-5 flex flex-col gap-2">

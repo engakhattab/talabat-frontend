@@ -38,7 +38,7 @@ type LoadMode = 'initial' | 'poll';
 const CANCELLED_BY_COPY: Readonly<Record<CancellationActor, string>> = {
   [CancellationActor.Customer]: 'You cancelled this order',
   [CancellationActor.Restaurant]: 'The restaurant',
-  [CancellationActor.Admin]: 'Talabat',
+  [CancellationActor.Admin]: 'Otlob',
   [CancellationActor.System]: 'Cancelled automatically',
 };
 
@@ -67,7 +67,7 @@ const CANCELLED_BY_COPY: Readonly<Record<CancellationActor, string>> = {
 
       @if (justPlaced()) {
         <div
-          class="mt-3 rounded-tal-md border border-action bg-action-tint px-3 py-2"
+          class="mt-3 rounded-tal-md border border-action bg-hibiscus-tint px-3 py-2"
           role="status"
           data-testid="order-placed"
         >
@@ -99,7 +99,7 @@ const CANCELLED_BY_COPY: Readonly<Record<CancellationActor, string>> = {
             @if (refreshFailed()) {
               <p
                 role="status"
-                class="mt-4 rounded-tal-md border border-line bg-sand px-3 py-2 text-sm text-ink"
+                class="mt-4 rounded-tal-md border border-line bg-soft px-3 py-2 text-sm text-ink"
               >
                 Couldn't refresh the status. We'll keep trying.
               </p>
@@ -119,7 +119,7 @@ const CANCELLED_BY_COPY: Readonly<Record<CancellationActor, string>> = {
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                   <tal-status-chip [label]="statusCopy().label" [tone]="statusCopy().tone" />
-                  <span class="rounded-tal-md bg-action-tint px-2 py-1 text-xs font-medium text-action">
+                  <span class="rounded-tal-md bg-hibiscus-tint px-2 py-1 text-xs font-medium text-action">
                     Cash on Delivery
                   </span>
                 </div>
@@ -130,9 +130,9 @@ const CANCELLED_BY_COPY: Readonly<Record<CancellationActor, string>> = {
                 @if (stopped()) {
                   <div
                     data-testid="order-stopped-card"
-                    class="rounded-tal-md border border-action-line bg-action-tint p-4"
+                    class="rounded-tal-md border border-hibiscus bg-hibiscus-tint p-4"
                   >
-                    <p class="m-0 text-base font-semibold text-clay-ink">{{ statusCopy().label }}</p>
+                    <p class="m-0 text-base font-semibold text-hibiscus">{{ statusCopy().label }}</p>
                     <dl class="m-0 mt-2 text-sm text-ink">
                       @if (cancelledByCopy(); as who) {
                         <div class="flex flex-wrap gap-x-2">

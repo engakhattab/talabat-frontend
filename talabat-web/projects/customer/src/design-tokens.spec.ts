@@ -20,7 +20,7 @@ const bannedPatterns: readonly { readonly rule: string; readonly pattern: RegExp
   { rule: 'Google Fonts (fonts are self-hosted)', pattern: /fonts\.googleapis\.com/ },
   {
     rule: 'direction A token',
-    pattern: /(?<![\w])(?:--color|bg|text|border|ring|fill|stroke|outline|divide)-(?:cream|sand|muted|clay|clay-ink|saffron-ink|open|open-ink|action-tint|action-line)(?![\w-])/,
+    pattern: /(?<![\w-])(?:--color|bg|text|border|ring|fill|stroke|outline|divide)-(?:cream|sand|muted|clay|clay-ink|saffron-ink|open|open-ink|action-tint|action-line)(?![\w-])/,
   },
   { rule: 'direction A font', pattern: /Fraunces/i },
   {

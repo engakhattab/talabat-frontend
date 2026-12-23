@@ -63,7 +63,7 @@ const NORMAL_PATH: readonly CustomerOrderStatus[] = [
               <p class="m-0 mt-0.5 text-xs text-muted-ink">Delivery Agent assigned</p>
             }
             @if (step.reason) {
-              <p data-testid="order-reason" class="m-0 mt-0.5 text-sm text-clay-ink">{{ step.reason }}</p>
+              <p data-testid="order-reason" class="m-0 mt-0.5 text-sm text-hibiscus">{{ step.reason }}</p>
             }
           </div>
         </li>

@@ -18,7 +18,7 @@ import { CartStore } from '../../cart/cart.store';
           <p class="text-xs text-muted-ink">{{ store.totalItemCount() | talCount: 'item' }}</p>
         </div>
         <span
-          class="rounded-tal-md bg-action-tint px-2 py-1 text-xs font-medium text-action"
+          class="rounded-tal-md bg-hibiscus-tint px-2 py-1 text-xs font-medium text-action"
         >
           Cash on Delivery
         </span>

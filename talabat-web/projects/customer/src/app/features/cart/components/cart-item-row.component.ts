@@ -25,7 +25,7 @@ import { CartLineItemDto } from '@talabat/api-customer';
         <div class="flex items-center gap-2" role="group" aria-label="Quantity of {{ item().productName }}">
           <button
             type="button"
-            class="inline-flex min-h-[42px] min-w-[42px] items-center justify-center rounded-full bg-sand text-lg text-ink transition-colors hover:bg-action-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40"
+            class="inline-flex min-h-[42px] min-w-[42px] items-center justify-center rounded-full bg-soft text-lg text-ink transition-colors hover:bg-hibiscus-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40"
             [attr.aria-label]="'Decrease quantity of ' + item().productName"
             [disabled]="busy()"
             (click)="decrement.emit(item())"
@@ -40,7 +40,7 @@ import { CartLineItemDto } from '@talabat/api-customer';
           </span>
           <button
             type="button"
-            class="inline-flex min-h-[42px] min-w-[42px] items-center justify-center rounded-full bg-sand text-lg text-ink transition-colors hover:bg-action-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40"
+            class="inline-flex min-h-[42px] min-w-[42px] items-center justify-center rounded-full bg-soft text-lg text-ink transition-colors hover:bg-hibiscus-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40"
             [attr.aria-label]="'Increase quantity of ' + item().productName"
             [disabled]="busy()"
             (click)="increment.emit(item())"
@@ -50,7 +50,7 @@ import { CartLineItemDto } from '@talabat/api-customer';
         </div>
         <button
           type="button"
-          class="inline-flex min-h-[42px] items-center rounded-full px-3 text-sm font-semibold text-action transition-colors hover:bg-action-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40"
+          class="inline-flex min-h-[42px] items-center rounded-full px-3 text-sm font-semibold text-action transition-colors hover:bg-hibiscus-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40"
           [attr.aria-label]="'Remove ' + item().productName + ' from cart'"
           [disabled]="busy()"
           (click)="remove.emit(item())"

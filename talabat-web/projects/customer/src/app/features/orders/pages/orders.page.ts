@@ -49,7 +49,7 @@ import { AppError, AppErrorCode } from '../../../core/errors/app-error';
       </div>
 
       @if (refreshFailed() && orders.hasValue()) {
-        <p role="status" class="mt-4 rounded-tal-md border border-line bg-sand px-3 py-2 text-sm text-ink">
+        <p role="status" class="mt-4 rounded-tal-md border border-line bg-soft px-3 py-2 text-sm text-ink">
           Couldn't refresh your orders. We'll keep trying.
         </p>
       }
