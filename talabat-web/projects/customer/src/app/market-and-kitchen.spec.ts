@@ -232,6 +232,8 @@ async function openApp(url: string, options: AppOptions = {}) {
   const settle = async (): Promise<void> => {
     await harness.fixture.whenStable();
     harness.detectChanges();
+    // A tap goes through several promises (profile, tray, the menu again), which no pending task announces.
+    await new Promise((resolve) => setTimeout(resolve));
     await harness.fixture.whenStable();
     harness.detectChanges();
   };
