@@ -7,6 +7,23 @@ export type TextInputType = 'email' | 'number' | 'search' | 'tel' | 'text';
   template: `
     <label [attr.for]="inputId()" class="tal-input-field">
       <span class="tal-input-field__label">{{ label() }}</span>
+      <span class="tal-input-field__box">
+      @if (hasError()) {
+        <svg
+          class="tal-input-field__icon"
+          width="22"
+          height="22"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M12 4 21 20H3zM12 10v4.5M12 17v.3"></path>
+        </svg>
+      }
       <input
         [attr.aria-describedby]="describedBy()"
         [attr.aria-invalid]="hasError() ? 'true' : null"
@@ -22,6 +39,7 @@ export type TextInputType = 'email' | 'number' | 'search' | 'tel' | 'text';
         (blur)="blurred.emit()"
         (input)="onValueChange($event)"
       />
+      </span>
       @if (error()) {
         <span [id]="errorId()" class="tal-input-field__error">{{ error() }}</span>
       } @else if (hint()) {

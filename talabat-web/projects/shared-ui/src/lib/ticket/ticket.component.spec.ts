@@ -16,9 +16,9 @@ class TicketHost {
   readonly torn = signal(false);
 }
 
-/** DESIGN.md §5.3, Ticket: the food above the tear line; people, place and money below it. */
+/** DESIGN.md §5.3, Ticket: the dishes above the tear line; people, place and money below it. */
 describe('TicketComponent', () => {
-  it('keeps the food above the tear line and the stub below it, torn or not', () => {
+  it('keeps the dishes above the tear line and the stub below it, torn or not', () => {
     const fixture = TestBed.createComponent(TicketHost);
     const host = fixture.nativeElement as HTMLElement;
 

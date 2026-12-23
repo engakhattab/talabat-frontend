@@ -22,6 +22,13 @@ const primitiveRoots = [
   'tal-dialog-panel',
   'tal-sheet-panel',
   'tal-visually-hidden',
+  'tal-order-ring',
+  'tal-stage-line',
+  'tal-plate',
+  'tal-slide',
+  'tal-ticket',
+  'tal-strip',
+  'tal-logo',
 ];
 
 function withoutComments(css: string): string {

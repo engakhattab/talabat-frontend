@@ -7,7 +7,21 @@ import { ButtonComponent } from '../button/button.component';
   imports: [ButtonComponent],
   template: `
     <section class="tal-state tal-state--error" role="alert">
-      <h2>{{ title() }}</h2>
+      <svg
+        class="tal-state__drawing"
+        width="48"
+        height="48"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M12 4 21 20H3zM12 10v4.5M12 17v.3"></path>
+      </svg>
+      <h2 class="tal-display">{{ title() }}</h2>
       @if (description()) {
         <p>{{ description() }}</p>
       }

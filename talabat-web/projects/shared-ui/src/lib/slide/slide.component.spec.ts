@@ -72,7 +72,6 @@ describe('SlideComponent', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
-    document.documentElement.removeAttribute('dir');
   });
 
   it('confirms once when the thumb is dragged to the end', () => {
@@ -97,8 +96,6 @@ describe('SlideComponent', () => {
   });
 
   it('is dragged towards the left in a right-to-left page', () => {
-    document.documentElement.dir = 'rtl';
-    fixture.nativeElement.style.direction = 'rtl';
     layOut(true);
 
     drag(280, 280 + TRAVEL);

@@ -19,9 +19,9 @@ describe('StripComponent', () => {
   it('reads in order: the picture, the words, then what can be pressed', () => {
     const fixture = TestBed.createComponent(StripHost);
     fixture.detectChanges();
-    const text = (fixture.nativeElement as HTMLElement).textContent?.replace(/\s+/g, ' ').trim();
+    const text = (fixture.nativeElement as HTMLElement).textContent;
 
-    expect(text).toBe('ring Cairo Grill is cooking Order #35 +1 more');
+    expect(text).toBe('ringCairo Grill is cookingOrder #35+1 more');
   });
 
   it('leaves out the second line when there is none', () => {
