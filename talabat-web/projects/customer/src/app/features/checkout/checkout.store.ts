@@ -151,6 +151,16 @@ export class CheckoutStore {
       return;
     }
 
+    if (appError.code === AppErrorCode.RestaurantClosed || appError.code === AppErrorCode.RestaurantInactive) {
+      const paused = appError.code === AppErrorCode.RestaurantInactive;
+      this.noticeState.set({
+        kind: 'general',
+        title: paused ? 'The kitchen isn’t taking orders for now' : 'The kitchen has closed',
+        detail: `Nothing was sent. Your tray is kept, and you can send it when the kitchen ${paused ? 'starts again' : 'opens'}.`,
+      });
+      return;
+    }
+
     if (appError.isNetworkError || appError.code === AppErrorCode.Unknown) {
       this.noticeState.set({
         kind: 'network',
