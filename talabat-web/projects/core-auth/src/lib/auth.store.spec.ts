@@ -101,7 +101,11 @@ describe('AuthStore', () => {
   });
 
   it('can start sign-in again after Back restored the page from the browser cache', async () => {
-    await store.signIn('/restaurants/7');
+    // The library's redirect never settles on a page that is left, and does so on `pageshow` on one that comes back.
+    adapter.startSignIn.mockImplementationOnce(
+      () => new Promise<void>((resolve) => window.addEventListener('pageshow', () => resolve(), { once: true })),
+    );
+    void store.signIn('/restaurants/7');
     expect(store.busy()).toBe(true);
 
     window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
