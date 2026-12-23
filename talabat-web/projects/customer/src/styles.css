@@ -179,11 +179,6 @@ body {
   line-height: 1.4;
 }
 
-button,
-input {
-  font: inherit;
-}
-
 /* A shared text field shows focus with its own border instead (DESIGN.md §5.3). */
 button:focus-visible,
 input:not([class~='tal-input']):focus-visible,
@@ -270,7 +265,7 @@ a:focus-visible {
 }
 
 /* On a phone the tabs are below the cart entry, so it moves up by their height. */
-@media (width < 48rem) {
+@media (width < 768px) {
   .tal-cart-entry {
     margin-block-end: var(--tal-tab-bar-size);
   }

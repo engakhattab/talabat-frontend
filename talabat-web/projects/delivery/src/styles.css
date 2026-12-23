@@ -175,12 +175,7 @@ body {
   font-family: var(--font-sans);
   /* Operations skin: 16px body text, readable on a phone held at arm's length. */
   font-size: 1rem;
-  line-height: 1.5rem;
-}
-
-button,
-input {
-  font: inherit;
+  line-height: 1.4;
 }
 
 /* A shared text field shows focus with its own border instead (DESIGN.md §5.3). */
@@ -225,6 +220,11 @@ a:focus-visible {
     font-size: 2.125rem;
     font-weight: 800;
     line-height: 1.04;
+    translate: 0 0.06em;
+  }
+
+  .tal-ops-page-title:lang(ar) {
+    line-height: 1.25;
   }
 
   /* Without a box of its own the element can't hold the sticky bar inside its own height, at the end of the page. */
@@ -253,7 +253,7 @@ a:focus-visible {
     margin: 0.375rem;
     border-radius: var(--radius-tal-sm);
     color: var(--color-muted-ink);
-    font-size: 0.8125rem;
+    font-size: 0.75rem;
     font-weight: 500;
     text-decoration: none;
   }

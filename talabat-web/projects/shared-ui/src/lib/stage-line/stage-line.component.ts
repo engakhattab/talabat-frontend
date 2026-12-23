@@ -1,4 +1,6 @@
-import { Component, booleanAttribute, computed, input, numberAttribute } from '@angular/core';
+import { Component, booleanAttribute, computed, input } from '@angular/core';
+
+import { OrderRingSegments } from '../order-ring/order-ring.component';
 
 /** One bar of the stage line. Leave `time` out when nobody recorded one: the line never guesses. */
 export interface StageLineStage {
@@ -27,7 +29,7 @@ export interface StageLineStage {
             <span class="tal-stage-line__time" data-stage-time>{{ stage.time }}</span>
           }
           @if ($index >= filled()) {
-            <span class="tal-visually-hidden">, not yet</span>
+            <span class="tal-visually-hidden">{{ ended() ? ', not reached' : ', not yet' }}</span>
           }
         </li>
       }
@@ -37,7 +39,7 @@ export interface StageLineStage {
 export class StageLineComponent {
   readonly stages = input.required<readonly StageLineStage[]>();
   /** How many bars are filled, from the start. The last filled one is the current stage. */
-  readonly filled = input.required({ transform: numberAttribute });
+  readonly filled = input.required<OrderRingSegments>();
   /** It stopped early: the reached bars turn grey and none is current. */
   readonly ended = input(false, { transform: booleanAttribute });
 

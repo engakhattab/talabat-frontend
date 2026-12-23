@@ -116,7 +116,8 @@ Night mode is plum, not black. The names stay and the values change. Don't ship 
 Filled buttons keep their day hibiscus and mint.
 
 **The ring on a dark background,** at night, and by day on a `night` header or strip: aubergine `#E2B0EC`, saffron
-`#FFC233`, nile `#5B9BE8`, mint `#4FBF73`, stuck `#F0567A`, filled edge `#F3DCE8`, empty edge `#8A6A80`.
+`#FFC233`, nile `#5B9BE8`, mint `#4FBF73`, stuck `#F0567A`, ended `#8A6F80`, filled edge `#F3DCE8`, empty
+edge `#8A6A80`.
 
 ## 3. Type
 

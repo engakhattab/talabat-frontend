@@ -16,6 +16,8 @@ interface Drag {
 const CONFIRM_AT = 0.9;
 /** Below this many pixels, a press that wandered is still a tap. */
 const TAP_TOLERANCE = 6;
+/** A mouse sends the click of a drag right after the release. A touch screen often sends none, so waiting longer would eat a tap. */
+const CLICK_AFTER_DRAG_MS = 100;
 
 /**
  * The slide (DESIGN.md §5.3): a step nobody can undo at the door. Dragging the thumb to the end confirms it. Dragging is
@@ -26,6 +28,7 @@ const TAP_TOLERANCE = 6;
  */
 @Component({
   selector: 'tal-slide',
+  host: { '(document:pointerdown)': 'onPressAnywhere($event)' },
   template: `
     <button
       #track
@@ -49,7 +52,7 @@ const TAP_TOLERANCE = 6;
           (pointerdown)="onDragStart($event)"
           (pointermove)="onDragMove($event)"
           (pointerup)="onDragEnd($event)"
-          (pointercancel)="drag.set(null)"
+          (pointercancel)="onDragCancel()"
         >
           @if (busy()) {
             <span class="tal-button__spinner"></span>
@@ -134,7 +137,18 @@ export class SlideComponent {
     if (!drag || drag.pointerId !== event.pointerId) return;
 
     this.drag.set(null);
+    setTimeout(() => (this.ignoreNextClick = false), CLICK_AFTER_DRAG_MS);
     if (drag.travel > 0 && this.distance() >= drag.travel * CONFIRM_AT) this.confirm();
+  }
+
+  protected onDragCancel(): void {
+    this.drag.set(null);
+    this.ignoreNextClick = false;
+  }
+
+  /** Takes the question back. Blur alone isn't enough: iOS Safari doesn't focus a button that is tapped. */
+  protected onPressAnywhere(event: PointerEvent): void {
+    if (this.asking() && !event.composedPath().includes(this.track().nativeElement)) this.asking.set(false);
   }
 
   protected onClick(event: MouseEvent): void {
