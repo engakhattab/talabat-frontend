@@ -35,7 +35,7 @@ import { ClearCartDialogComponent } from '../components/clear-cart-dialog.compon
 
       @if (store.notice(); as notice) {
         <div
-          class="mt-3 flex items-center justify-between gap-3 rounded-tal-md border border-saffron-ink bg-sand px-3 py-2"
+          class="mt-3 flex items-center justify-between gap-3 rounded-tal-md bg-saffron-tint px-3 py-2"
           role="alert"
         >
           <div class="min-w-0">

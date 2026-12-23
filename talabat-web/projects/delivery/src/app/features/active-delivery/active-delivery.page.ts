@@ -61,7 +61,7 @@ interface LifecycleStep {
       <tal-access-unavailable />
     } @else {
       <h1 class="tal-ops-page-title">Active delivery</h1>
-      <p class="mb-2 font-semibold text-clay-ink" data-testid="active-notice" role="status" aria-live="polite">
+      <p class="mb-2 font-semibold text-hibiscus" data-testid="active-notice" role="status" aria-live="polite">
         {{ notice() }}
       </p>
       <section data-testid="active-delivery">
@@ -70,7 +70,7 @@ interface LifecycleStep {
             <tal-status-chip [label]="statusText()" tone="neutral" />
           </h2>
           @if (refreshFailed()) {
-            <p class="mb-2 text-clay-ink">We couldn't refresh this delivery. This is the last state we read.</p>
+            <p class="mb-2 text-hibiscus">We couldn't refresh this delivery. This is the last state we read.</p>
           }
           @if (step(); as next) {
             <div class="mb-4" data-testid="primary-action">
@@ -84,7 +84,7 @@ interface LifecycleStep {
                 {{ next.label }}
               </tal-button>
               @if (!next.enabled) {
-                <p class="mt-2 font-semibold text-clay-ink" data-testid="kitchen-status">
+                <p class="mt-2 font-semibold text-hibiscus" data-testid="kitchen-status">
                   Not ready yet: {{ kitchenStatus() }}. "Picked up" turns on when the kitchen marks the order ready.
                 </p>
               }

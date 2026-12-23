@@ -74,7 +74,7 @@ describe('MenuProductCardComponent', () => {
     const placeholder = host.querySelector('[data-image-placeholder]');
     expect(host.querySelector('img')).toBeNull();
     expect(placeholder).toBeTruthy();
-    expect(placeholder?.classList.contains('bg-sand')).toBe(true);
+    expect(placeholder?.classList.contains('bg-soft')).toBe(true);
     expect(host.querySelector('svg')).toBeNull();
 
     // An imageUrl from the API: rendered as-is and decorative (the name is the heading).
@@ -97,7 +97,7 @@ describe('MenuProductCardComponent', () => {
     expect(action.textContent).toContain('Add to cart');
     expect(action.classList.contains('tal-button--size-lg')).toBe(true);
 
-    // The size comes from tokens: lg (3.125rem = 50px) is above the 42px customer touch target.
+    // The size comes from tokens: lg (3.375rem = 54px, ADR-0003) is above the 42px customer touch target.
     // The Customer ships its own stylesheet plus the shared-ui primitives sheet it imports (design D5).
     const css = ['projects/customer/src/styles.css', 'projects/shared-ui/src/styles/primitives.css']
       .map((path) => readFileSync(join(process.cwd(), path), 'utf8'))
@@ -110,8 +110,8 @@ describe('MenuProductCardComponent', () => {
     };
     expect(css).toContain('--tal-touch-target: 42px;');
     expect(ruleBody('.tal-button')).toContain('min-height: var(--tal-touch-target);');
-    // The large size is app-set since the Delivery skin (DESIGN.md 8.1); the Customer keeps 3.125rem.
-    expect(css).toContain('--tal-touch-target-lg: 3.125rem;');
+    // The large size is app-set since the Delivery skin (DESIGN.md 8.1); the Customer sets 54px.
+    expect(css).toContain('--tal-touch-target-lg: 3.375rem;');
     expect(ruleBody('.tal-button--size-lg')).toContain('min-height: var(--tal-touch-target-lg);');
 
     // The action stays in normal flow, so the shell's reserved bottom space (test 21) keeps it

@@ -46,7 +46,7 @@ type QueueLoadState = 'loading' | 'failed' | 'loaded';
       <tal-access-unavailable />
     } @else {
       <h1 class="tal-ops-page-title">Queue</h1>
-      <p class="mb-2 font-semibold text-clay-ink" data-testid="queue-notice" role="status" aria-live="polite">
+      <p class="mb-2 font-semibold text-hibiscus" data-testid="queue-notice" role="status" aria-live="polite">
         {{ notice() }}
       </p>
       <tal-availability-control
@@ -67,7 +67,7 @@ type QueueLoadState = 'loading' | 'failed' | 'loaded';
             />
           } @else {
             @if (refreshFailed()) {
-              <p class="mb-2 text-clay-ink">We couldn't refresh the queue. This is the last list we read.</p>
+              <p class="mb-2 text-hibiscus">We couldn't refresh the queue. This is the last list we read.</p>
             }
             <ul class="flex flex-col gap-3">
               @for (delivery of list; track delivery.id) {

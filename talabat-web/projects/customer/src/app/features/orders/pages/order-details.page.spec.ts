@@ -465,7 +465,7 @@ describe('OrderDetailsPage', () => {
     it.each([
       [CustomerOrderStatus.Rejected, CancellationActor.Restaurant, FulfillmentReasonCode.RestaurantBusy, 'Rejected', 'The restaurant'],
       [CustomerOrderStatus.Cancelled, CancellationActor.Customer, FulfillmentReasonCode.ChangedMind, 'Cancelled', 'You cancelled this order'],
-      [CustomerOrderStatus.Cancelled, CancellationActor.Admin, FulfillmentReasonCode.SuspectedFraud, 'Cancelled', 'Talabat'],
+      [CustomerOrderStatus.Cancelled, CancellationActor.Admin, FulfillmentReasonCode.SuspectedFraud, 'Cancelled', 'Otlob'],
     ] as const)(
       'Rejected and Cancelled render the card with who cancelled and the reason, and no stepper (%s by %s)',
       async (status, actor, reason, title, who) => {

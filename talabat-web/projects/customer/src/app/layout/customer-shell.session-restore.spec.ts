@@ -53,7 +53,7 @@ describe('CustomerShellComponent session restore (D12)', () => {
         { provide: AUTH_CONFIG_READY, useValue: Promise.resolve() },
         { provide: AUTH_APP_OPTIONS, useValue: CUSTOMER_AUTH_OPTIONS },
         provideAuthSessionRestore(),
-        // Wide layout, so the session area is in the header row rather than behind the menu button.
+        // Wide layout, so the session area is in the header row with the customer's name.
         { provide: BreakpointObserver, useValue: { observe: () => of({ matches: true, breakpoints: {} }) } },
         { provide: CartStore, useValue: { totalItemCount: signal(0).asReadonly() } },
         { provide: ProfileStore, useValue: { profile: signal(null).asReadonly() } },
@@ -66,6 +66,10 @@ describe('CustomerShellComponent session restore (D12)', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
+  function buttons(page: HTMLElement): string[] {
+    return Array.from(page.querySelectorAll('button')).map((button) => button.textContent.trim());
+  }
+
   beforeEach(() => {
     adapter = new FakeOidcAdapter();
   });
@@ -76,14 +80,15 @@ describe('CustomerShellComponent session restore (D12)', () => {
 
     expect(page.textContent).toContain('Mona Customer');
     expect(page.textContent).toContain('Sign out');
-    expect(page.textContent).not.toContain('Browsing as guest');
+    expect(buttons(page)).not.toContain('Sign in');
   });
 
   it('public route stays a guest without error when no Identity session exists', async () => {
     adapter.initialize.mockResolvedValue(null);
     const page = await openPublicRoute();
 
-    expect(page.textContent).toContain('Browsing as guest');
+    expect(buttons(page)).toContain('Sign in');
+    expect(buttons(page)).not.toContain('Sign out');
     expect(page.querySelector('[role="alert"]')).toBeNull();
     expect(adapter.initialize).toHaveBeenCalledTimes(1);
   });

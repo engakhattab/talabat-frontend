@@ -70,7 +70,7 @@ type HistoryLoadState = 'loading' | 'failed' | 'denied' | 'loaded';
                       </dd>
                     </dl>
                     @if (delivery.reasonCode; as code) {
-                      <p class="mt-2 font-semibold text-clay-ink" data-testid="record-reason">
+                      <p class="mt-2 font-semibold text-hibiscus" data-testid="record-reason">
                         Reason: {{ reasonCopy[code] }}
                       </p>
                     }

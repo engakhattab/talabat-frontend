@@ -13,7 +13,7 @@ import { CardComponent, StatusChipComponent } from '@talabat/shared-ui';
       (click)="select.emit(restaurant().id)"
     >
       <tal-card elevated class="h-full transition-shadow hover:shadow-tal-md">
-        <div card-media class="relative h-40 overflow-hidden bg-sand">
+        <div card-media class="relative h-40 overflow-hidden bg-soft">
           @if (hasUsableImage()) {
             <img
               alt=""
@@ -26,7 +26,7 @@ import { CardComponent, StatusChipComponent } from '@talabat/shared-ui';
           } @else {
             <div
               [attr.aria-label]="restaurant().name + ' image unavailable'"
-              class="h-full w-full bg-sand"
+              class="h-full w-full bg-soft"
               data-image-placeholder
               role="img"
             ></div>

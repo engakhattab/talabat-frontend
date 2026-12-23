@@ -26,7 +26,7 @@ export async function signInAsAgent(page: Page, email: string, password: string)
 }
 
 /** Moves with the app's bottom navigation (keeps the in-memory session). */
-export async function openTab(page: Page, label: 'Queue' | 'Active' | 'History', path: string): Promise<void> {
+export async function openTab(page: Page, label: 'Work' | 'Delivery' | 'History', path: string): Promise<void> {
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: label }).click();
   await page.waitForURL((url) => url.origin === DELIVERY_SPA_URL && url.pathname === path);
 }

@@ -11,7 +11,7 @@ import { AppError, AppErrorCode } from '../../../core/errors/app-error';
   imports: [EmptyStateComponent, ErrorStateComponent, RestaurantCardComponent, SpinnerComponent],
   template: `
     <header class="mb-6 max-w-2xl sm:mb-9">
-      <p class="mb-1 text-sm font-semibold tracking-wide text-clay-ink">Food delivery</p>
+      <p class="mb-1 text-sm font-semibold tracking-wide text-hibiscus">Food delivery</p>
       <h1 class="font-display text-[1.75rem] leading-[2.125rem] font-bold text-ink">
         Restaurants
       </h1>

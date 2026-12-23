@@ -24,13 +24,13 @@ interface OnboardingModel {
           type="text"
           autocomplete="name"
           class="tal-input w-full"
-          [class.border-clay-ink]="form.fullName().invalid()"
+          [class.border-hibiscus]="form.fullName().invalid()"
           [formField]="form.fullName"
           [attr.aria-invalid]="form.fullName().invalid() ? 'true' : null"
           [attr.aria-describedby]="form.fullName().invalid() ? 'onboarding-fullName-error' : undefined"
         />
         @if (form.fullName().invalid()) {
-          <p id="onboarding-fullName-error" class="mt-1 text-sm text-clay-ink" role="alert">
+          <p id="onboarding-fullName-error" class="mt-1 text-sm text-hibiscus" role="alert">
             {{ form.fullName().errors()[0]?.message }}
           </p>
         }
@@ -45,13 +45,13 @@ interface OnboardingModel {
           type="number"
           inputmode="numeric"
           class="tal-input w-full"
-          [class.border-clay-ink]="form.age().invalid()"
+          [class.border-hibiscus]="form.age().invalid()"
           [formField]="form.age"
           [attr.aria-invalid]="form.age().invalid() ? 'true' : null"
           [attr.aria-describedby]="form.age().invalid() ? 'onboarding-age-error' : undefined"
         />
         @if (form.age().invalid()) {
-          <p id="onboarding-age-error" class="mt-1 text-sm text-clay-ink" role="alert">
+          <p id="onboarding-age-error" class="mt-1 text-sm text-hibiscus" role="alert">
             {{ form.age().errors()[0]?.message }}
           </p>
         }
@@ -72,10 +72,10 @@ interface OnboardingModel {
       </div>
 
       @if (serverError()) {
-        <div class="mb-4 rounded-tal-md border border-clay-ink bg-action-tint px-3 py-2" role="alert">
-          <p class="text-sm font-medium text-clay-ink">{{ serverError()?.title }}</p>
+        <div class="mb-4 rounded-tal-md border border-hibiscus bg-hibiscus-tint px-3 py-2" role="alert">
+          <p class="text-sm font-medium text-hibiscus">{{ serverError()?.title }}</p>
           @if (serverError()?.detail) {
-            <p class="mt-1 text-sm text-clay-ink">{{ serverError()?.detail }}</p>
+            <p class="mt-1 text-sm text-hibiscus">{{ serverError()?.detail }}</p>
           }
         </div>
       }

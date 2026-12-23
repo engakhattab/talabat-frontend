@@ -39,18 +39,18 @@ function chipRule(variant: string): { color: string; background: string } {
 }
 
 describe('text contrast (DESIGN.md §2.1)', () => {
-  it.each(['success', 'warning', 'error'])('status chip "%s" text meets 4.5:1', (variant) => {
+  it.each(['success', 'warning', 'error', 'info', 'new', 'neutral'])('status chip "%s" text meets 4.5:1', (variant) => {
     const { color, background } = chipRule(variant);
     expect(contrast(color, background)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it('profile page never puts small "open" text on sand', () => {
+  it('profile page never puts small "mint" text on soft (4.4:1; use mint-deep)', () => {
     const source = readFileSync(
       join(process.cwd(), 'projects/customer/src/app/features/profile/pages/profile.page.ts'),
       'utf8',
     );
     const classes = [...source.matchAll(/class="([^"]*)"/gu)].map((m) => m[1] ?? '');
-    const offenders = classes.filter((c) => /\bbg-sand\b/u.test(c) && /\btext-open(?![-\w])/u.test(c));
+    const offenders = classes.filter((c) => /\bbg-soft\b/u.test(c) && /\btext-mint(?![-\w])/u.test(c));
     expect(offenders).toEqual([]);
   });
 });

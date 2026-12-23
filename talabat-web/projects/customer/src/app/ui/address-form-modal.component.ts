@@ -34,13 +34,13 @@ interface AddressFormModel {
           type="text"
           autocomplete="street-address"
           class="tal-input w-full"
-          [class.border-clay-ink]="showError(form.street)"
+          [class.border-hibiscus]="showError(form.street)"
           [formField]="form.street"
           [attr.aria-invalid]="showError(form.street) ? 'true' : null"
           [attr.aria-describedby]="showError(form.street) ? 'address-street-error' : undefined"
         />
         @if (showError(form.street)) {
-          <p id="address-street-error" class="mt-1 text-sm text-clay-ink" role="alert">
+          <p id="address-street-error" class="mt-1 text-sm text-hibiscus" role="alert">
             {{ form.street().errors()[0]?.message }}
           </p>
         }
@@ -54,7 +54,7 @@ interface AddressFormModel {
           id="address-buildingNumber"
           type="text"
           class="tal-input w-full"
-          [class.border-clay-ink]="showError(form.buildingNumber)"
+          [class.border-hibiscus]="showError(form.buildingNumber)"
           [formField]="form.buildingNumber"
           [attr.aria-invalid]="showError(form.buildingNumber) ? 'true' : null"
           [attr.aria-describedby]="
@@ -64,7 +64,7 @@ interface AddressFormModel {
         @if (showError(form.buildingNumber)) {
           <p
             id="address-buildingNumber-error"
-            class="mt-1 text-sm text-clay-ink"
+            class="mt-1 text-sm text-hibiscus"
             role="alert"
           >
             {{ form.buildingNumber().errors()[0]?.message }}
@@ -93,13 +93,13 @@ interface AddressFormModel {
           type="text"
           autocomplete="address-level2"
           class="tal-input w-full"
-          [class.border-clay-ink]="showError(form.city)"
+          [class.border-hibiscus]="showError(form.city)"
           [formField]="form.city"
           [attr.aria-invalid]="showError(form.city) ? 'true' : null"
           [attr.aria-describedby]="showError(form.city) ? 'address-city-error' : undefined"
         />
         @if (showError(form.city)) {
-          <p id="address-city-error" class="mt-1 text-sm text-clay-ink" role="alert">
+          <p id="address-city-error" class="mt-1 text-sm text-hibiscus" role="alert">
             {{ form.city().errors()[0]?.message }}
           </p>
         }
@@ -116,10 +116,10 @@ interface AddressFormModel {
       </label>
 
       @if (serverError()) {
-        <div class="mt-4 rounded-tal-md border border-clay-ink bg-action-tint px-3 py-2" role="alert">
-          <p class="text-sm font-medium text-clay-ink">{{ serverError()?.title }}</p>
+        <div class="mt-4 rounded-tal-md border border-hibiscus bg-hibiscus-tint px-3 py-2" role="alert">
+          <p class="text-sm font-medium text-hibiscus">{{ serverError()?.title }}</p>
           @if (serverError()?.detail) {
-            <p class="mt-1 text-sm text-clay-ink">{{ serverError()?.detail }}</p>
+            <p class="mt-1 text-sm text-hibiscus">{{ serverError()?.detail }}</p>
           }
         </div>
       }

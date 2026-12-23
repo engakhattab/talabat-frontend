@@ -51,10 +51,10 @@ interface ProfileFormModel {
 
             @if (saveErrorMessage(); as message) {
               <div
-                class="mt-4 rounded-tal-md border border-clay-ink bg-action-tint px-3 py-2"
+                class="mt-4 rounded-tal-md border border-hibiscus bg-hibiscus-tint px-3 py-2"
                 role="alert"
               >
-                <p class="text-sm font-medium text-clay-ink">{{ message }}</p>
+                <p class="text-sm font-medium text-hibiscus">{{ message }}</p>
               </div>
             }
 
@@ -68,7 +68,7 @@ interface ProfileFormModel {
                   type="text"
                   autocomplete="name"
                   class="tal-input w-full"
-                  [class.border-clay-ink]="profileForm.fullName().invalid()"
+                  [class.border-hibiscus]="profileForm.fullName().invalid()"
                   [formField]="profileForm.fullName"
                   [attr.aria-invalid]="profileForm.fullName().invalid() ? 'true' : null"
                   [attr.aria-describedby]="
@@ -76,7 +76,7 @@ interface ProfileFormModel {
                   "
                 />
                 @if (profileForm.fullName().invalid()) {
-                  <p id="profile-fullName-error" class="mt-1 text-sm text-clay-ink" role="alert">
+                  <p id="profile-fullName-error" class="mt-1 text-sm text-hibiscus" role="alert">
                     {{ profileForm.fullName().errors()[0]?.message }}
                   </p>
                 }
@@ -91,7 +91,7 @@ interface ProfileFormModel {
                   type="number"
                   inputmode="numeric"
                   class="tal-input w-full"
-                  [class.border-clay-ink]="profileForm.age().invalid()"
+                  [class.border-hibiscus]="profileForm.age().invalid()"
                   [formField]="profileForm.age"
                   [attr.aria-invalid]="profileForm.age().invalid() ? 'true' : null"
                   [attr.aria-describedby]="
@@ -99,7 +99,7 @@ interface ProfileFormModel {
                   "
                 />
                 @if (profileForm.age().invalid()) {
-                  <p id="profile-age-error" class="mt-1 text-sm text-clay-ink" role="alert">
+                  <p id="profile-age-error" class="mt-1 text-sm text-hibiscus" role="alert">
                     {{ profileForm.age().errors()[0]?.message }}
                   </p>
                 }
@@ -137,7 +137,7 @@ interface ProfileFormModel {
 
             @if (saveSuccess()) {
               <p
-                class="mt-4 rounded-tal-md border border-open bg-sand px-3 py-2 text-sm font-medium text-open-ink"
+                class="mt-4 rounded-tal-md bg-mint-tint px-3 py-2 text-sm font-medium text-mint-deep"
                 role="status"
               >
                 Your profile has been updated.
@@ -176,10 +176,10 @@ interface ProfileFormModel {
 
           @if (addressErrorMessage(); as message) {
             <div
-              class="mt-4 rounded-tal-md border border-clay-ink bg-action-tint px-3 py-2"
+              class="mt-4 rounded-tal-md border border-hibiscus bg-hibiscus-tint px-3 py-2"
               role="alert"
             >
-              <p class="text-sm font-medium text-clay-ink">{{ message }}</p>
+              <p class="text-sm font-medium text-hibiscus">{{ message }}</p>
             </div>
           }
 

@@ -41,7 +41,7 @@ test('anonymous-to-order happy path uses live OIDC and dynamic order verificatio
     const menuPath = `/restaurants/${restaurant.id}`;
 
     await page.goto(`${E2E_SPA_URL}/restaurants`);
-    await expect(page.getByText('Browsing as guest', { exact: true })).toBeVisible();
+    await expect(page.getByRole('banner').getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: restaurant.name })).toBeVisible();
     await assertAccessiblePage(page, testInfo, 'anonymous-catalog');
 
@@ -55,8 +55,8 @@ test('anonymous-to-order happy path uses live OIDC and dynamic order verificatio
     await signInViaIdentity(page, credentials, menuPath);
 
     await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Profile' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Orders' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'You', exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Orders', exact: true })).toBeVisible();
     await expect(page.getByText(prepared.customer.displayName, { exact: true })).toBeVisible();
 
     await page.goto(`${E2E_SPA_URL}/profile`);
@@ -107,7 +107,7 @@ test('anonymous-to-order happy path uses live OIDC and dynamic order verificatio
     await expect(page.getByText(happyProduct.name, { exact: true })).toBeVisible();
 
     await signOutViaHeader(page);
-    await expect(page.getByText('Browsing as guest', { exact: true })).toBeVisible();
+    await expect(page.getByRole('banner').getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
 
     assertNoBearerLeakage(audit);
     await assertNoPersistedSensitiveState(page);
@@ -220,7 +220,7 @@ async function assertKeyboardAndResponsiveOrderingControls(page: Page): Promise<
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(placeOrder).toBeEnabled();
 
-  // Below 768px the header moves its account actions into the mobile menu (T3), so the rest of the
+  // Below 768px the links are tabs and the header has no customer name (P6b-T2), so the rest of the
   // journey runs at the original desktop size again.
   if (originalViewport) await page.setViewportSize(originalViewport);
 }

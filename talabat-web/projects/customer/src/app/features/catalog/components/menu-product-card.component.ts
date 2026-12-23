@@ -24,7 +24,7 @@ export interface CartEntryRequest {
             }
           </p>
         </div>
-        <div class="h-20 w-20 flex-shrink-0 overflow-hidden rounded-tal-md bg-sand">
+        <div class="h-20 w-20 flex-shrink-0 overflow-hidden rounded-tal-md bg-soft">
           @if (hasUsableImage()) {
             <img
               alt=""
@@ -35,7 +35,7 @@ export interface CartEntryRequest {
               (error)="onImageError()"
             />
           } @else {
-            <div aria-hidden="true" class="h-full w-full bg-sand" data-image-placeholder></div>
+            <div aria-hidden="true" class="h-full w-full bg-soft" data-image-placeholder></div>
           }
         </div>
       </div>
@@ -50,7 +50,7 @@ export interface CartEntryRequest {
             {{ busy() ? 'Adding to cart' : 'Add to cart' }}
           </tal-button>
           @if (justAdded()) {
-            <p class="mt-2 text-center text-sm font-medium text-open" role="status">
+            <p class="mt-2 text-center text-sm font-medium text-mint" role="status">
               Added to your cart
             </p>
           }
