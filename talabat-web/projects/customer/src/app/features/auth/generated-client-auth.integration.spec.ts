@@ -104,6 +104,10 @@ describe('generated Customer API authentication integration', () => {
   });
 
   it('the Customer app protects /api/me and falls back to the restaurant list', () => {
-    expect(CUSTOMER_AUTH_OPTIONS).toEqual({ protectedPathPrefix: '/api/me', fallbackUrl: '/restaurants' });
+    expect(CUSTOMER_AUTH_OPTIONS).toEqual({
+      protectedPathPrefix: '/api/me',
+      fallbackUrl: '/restaurants',
+      signInUnavailableUrl: '/restaurants',
+    });
   });
 });

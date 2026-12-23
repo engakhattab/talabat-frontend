@@ -2,12 +2,24 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, provideRouter, Router, RouterStateSnapshot } from '@angular/router';
 
-import { AUTH_APP_OPTIONS } from './auth-app-options';
+import { AUTH_APP_OPTIONS, AuthAppOptions } from './auth-app-options';
 import { authGuard } from './auth.guard';
 import { AuthError } from './auth.models';
 import { AuthStore } from './auth.store';
 
 describe('authGuard', () => {
+  /** An app whose fallback route is public, so it can also be the place for a sign-in that cannot start. */
+  const publicFallback: AuthAppOptions = {
+    protectedPathPrefix: '/api/me',
+    fallbackUrl: '/restaurants',
+    signInUnavailableUrl: '/restaurants',
+  };
+  /** An app whose fallback route is behind `authGuard` itself (#61). */
+  const guardedFallback: AuthAppOptions = {
+    protectedPathPrefix: '/api/agent',
+    fallbackUrl: '/queue',
+    signInUnavailableUrl: '/signin-unavailable',
+  };
   const authenticated = signal(false);
   const error = signal<AuthError | null>(null);
   const auth = {
@@ -27,7 +39,7 @@ describe('authGuard', () => {
       providers: [
         provideRouter([]),
         { provide: AuthStore, useValue: auth },
-        { provide: AUTH_APP_OPTIONS, useValue: { protectedPathPrefix: '/api/me', fallbackUrl: '/restaurants' } },
+        { provide: AUTH_APP_OPTIONS, useValue: publicFallback },
       ],
     });
   });
@@ -83,11 +95,27 @@ describe('authGuard', () => {
   });
 
   it('uses the fallback URL the app supplies, not a built-in route', async () => {
-    TestBed.overrideProvider(AUTH_APP_OPTIONS, { useValue: { protectedPathPrefix: '/api/agent', fallbackUrl: '/queue' } });
+    TestBed.overrideProvider(AUTH_APP_OPTIONS, { useValue: guardedFallback });
     const result = await runGuard('/signout-callback');
     expect(result).toEqual(TestBed.inject(Router).parseUrl('/queue'));
     await expect(runGuard('//evil.example')).resolves.toBe(false);
     expect(auth.signIn).toHaveBeenCalledWith('/queue');
+  });
+
+  it('leaves for the sign-in-unavailable route, not the fallback, when sign-in cannot start', async () => {
+    TestBed.overrideProvider(AUTH_APP_OPTIONS, { useValue: guardedFallback });
+    auth.signIn.mockRejectedValue(new Error('Sign-in redirect failed'));
+    const result = await runGuard('/history');
+    expect(result).toEqual(TestBed.inject(Router).parseUrl('/signin-unavailable'));
+    expect(auth.signIn).toHaveBeenCalledExactlyOnceWith('/history');
+  });
+
+  it('leaves for the sign-in-unavailable route after an initialization failure', async () => {
+    TestBed.overrideProvider(AUTH_APP_OPTIONS, { useValue: guardedFallback });
+    error.set({ code: 'initialization_failed', message: 'Authentication could not be initialized.' });
+    const result = await runGuard('/history');
+    expect(result).toEqual(TestBed.inject(Router).parseUrl('/signin-unavailable'));
+    expect(auth.signIn).not.toHaveBeenCalled();
   });
 
   function runGuard(url: string): Promise<unknown> {
