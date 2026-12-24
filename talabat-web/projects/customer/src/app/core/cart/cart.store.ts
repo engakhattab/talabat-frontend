@@ -7,7 +7,8 @@ import {
   CartResponse,
 } from '@talabat/api-customer';
 import { AuthStore } from '@talabat/core-auth';
-import { AppError, AppErrorCode } from '../errors/app-error';
+import { AppError, AppErrorCode, isUnclear } from '../errors/app-error';
+import { adviceFor } from '../errors/error-advice';
 
 export type CartStatusState = 'uninitialized' | 'loading' | 'loaded' | 'error';
 
@@ -18,7 +19,6 @@ export type CartNoticeKind =
   | 'cart-not-active'
   | 'invalid-quantity'
   | 'cart-item-not-found'
-  | 'unavailable-items'
   | 'network'
   | 'general';
 
@@ -28,16 +28,6 @@ export interface CartNotice {
   readonly detail?: string;
 }
 
-export interface CartStoreState {
-  readonly status: CartStatusState;
-  readonly cart: CartResponse | null;
-  readonly error: AppError | null;
-  readonly notice: CartNotice | null;
-  readonly isMutating: boolean;
-  readonly mutatingProductId: number | null;
-  readonly conflictAddRequest: AddCartItemRequest | null;
-}
-
 export type AddItemOutcome =
   | { readonly kind: 'added' }
   | { readonly kind: 'conflict' }
@@ -45,6 +35,10 @@ export type AddItemOutcome =
 
 export type ConflictResolution = 'clear-and-add' | 'keep-current';
 
+/**
+ * The tray of the signed-in customer, as the server knows it (its API calls it a cart). Every change waits for the one
+ * before it, and the answer to each is a whole cart: nothing here adds up a price.
+ */
 @Injectable({ providedIn: 'root' })
 export class CartStore {
   private readonly cartApi = inject(CartApiService);
@@ -54,19 +48,29 @@ export class CartStore {
   private readonly cartState = signal<CartResponse | null>(null);
   private readonly errorState = signal<AppError | null>(null);
   private readonly noticeState = signal<CartNotice | null>(null);
-  private readonly isMutatingState = signal(false);
-  private readonly mutatingProductIdState = signal<number | null>(null);
+  private readonly changesState = signal(0);
+  private readonly readsState = signal(0);
+  private readonly outdatedState = signal(false);
+  private readonly lockedState = signal(false);
   private readonly conflictAddRequestState = signal<AddCartItemRequest | null>(null);
 
   private loadGeneration = 0;
+  /** Goes up with every sign-out, so an answer for the customer before cannot reach the next one. */
+  private session = 0;
+  private reading: Promise<boolean> | null = null;
   private mutationQueue: Promise<unknown> = Promise.resolve();
 
   readonly status = this.statusState.asReadonly();
   readonly cart = this.cartState.asReadonly();
   readonly error = this.errorState.asReadonly();
   readonly notice = this.noticeState.asReadonly();
-  readonly isMutating = this.isMutatingState.asReadonly();
-  readonly mutatingProductId = this.mutatingProductIdState.asReadonly();
+  /** Whether at least one change is still on its way to the server or back. */
+  readonly isMutating = computed(() => this.changesState() > 0);
+  readonly isReading = computed(() => this.readsState() > 0);
+  /** The answer to a change or to a read got lost, so the amounts on the screen may be old. */
+  readonly outdated = this.outdatedState.asReadonly();
+  /** While the tray is being sent nothing on it may change. */
+  readonly locked = this.lockedState.asReadonly();
   readonly conflictAddRequest = this.conflictAddRequestState.asReadonly();
 
   readonly items = computed<CartLineItemDto[]>(() => this.cartState()?.items ?? []);
@@ -92,12 +96,41 @@ export class CartStore {
     });
   }
 
-  loadCart(): Promise<void> {
+  loadCart(): Promise<boolean> {
     return this.reload();
   }
 
-  async reload(preserveNotice = false): Promise<void> {
-    if (!this.auth.isAuthenticated()) return;
+  /** Reads the tray again. Resolves to whether the screen now shows what the server has. */
+  reload(preserveNotice = false): Promise<boolean> {
+    const reading = this.read(preserveNotice).finally(() => {
+      if (this.reading === reading) this.reading = null;
+    });
+    this.reading = reading;
+    return reading;
+  }
+
+  /** The same for a page that opens: a read that is already under way is as good as a new one. */
+  readAgain(): Promise<boolean> {
+    return this.reading ?? this.reload(true);
+  }
+
+  /** Resolves when every change asked for until now has its answer. */
+  async settled(): Promise<void> {
+    await this.mutationQueue;
+  }
+
+  /** Runs `send` while nobody can change the tray. */
+  async whileLocked<T>(send: () => Promise<T>): Promise<T> {
+    this.lockedState.set(true);
+    try {
+      return await send();
+    } finally {
+      this.lockedState.set(false);
+    }
+  }
+
+  private async read(preserveNotice: boolean): Promise<boolean> {
+    if (!this.auth.isAuthenticated()) return false;
 
     const generation = ++this.loadGeneration;
     if (this.statusState() !== 'loaded') {
@@ -105,156 +138,145 @@ export class CartStore {
     }
     this.errorState.set(null);
 
+    this.readsState.update((reads) => reads + 1);
     try {
       const cart = await firstValueFrom(this.cartApi.getCart());
-      if (generation !== this.loadGeneration) return;
+      // Something newer arrived while this was on its way.
+      if (generation !== this.loadGeneration) return this.isCurrent();
       this.applyCart(cart, preserveNotice);
     } catch (err) {
-      if (generation !== this.loadGeneration) return;
+      if (generation !== this.loadGeneration) return this.isCurrent();
       const appError = err as AppError;
       if (this.cartState() === null) {
         this.errorState.set(appError);
         this.statusState.set('error');
       } else {
-        this.noticeState.set({
-          kind: appError.isNetworkError ? 'network' : 'general',
-          title: appError.isNetworkError ? 'Connection problem' : appError.title,
-          detail: appError.detail,
-        });
+        this.outdatedState.set(true);
+        if (!preserveNotice || this.noticeState() === null) {
+          this.noticeState.set({
+            kind: appError.isNetworkError ? 'network' : 'general',
+            title: 'Your tray may be out of date',
+            detail: adviceFor(appError),
+          });
+        }
       }
+    } finally {
+      this.readsState.update((reads) => reads - 1);
     }
+    return this.isCurrent();
+  }
+
+  private isCurrent(): boolean {
+    return this.statusState() === 'loaded' && !this.outdatedState();
   }
 
   async addItem(request: AddCartItemRequest): Promise<AddItemOutcome> {
-    if (!this.auth.isAuthenticated()) {
-      return {
-        kind: 'error',
-        error: {
-          status: 401,
-          code: AppErrorCode.Unknown,
-          title: 'Not authenticated',
-          isNetworkError: false,
-        },
-      };
-    }
+    if (!this.auth.isAuthenticated()) return { kind: 'error', error: refusal(401, 'Not authenticated') };
+    if (this.lockedState()) return { kind: 'error', error: refusal(409, 'The tray is being sent') };
+    if (this.conflictAddRequestState() !== null) return { kind: 'conflict' };
 
-    if (this.conflictAddRequestState() !== null) {
-      return { kind: 'conflict' };
-    }
-
-    this.isMutatingState.set(true);
-    this.mutatingProductIdState.set(request.productId);
-    try {
-      const cart = await this.enqueue(() =>
-        firstValueFrom(this.cartApi.addCartItem({ addCartItemRequest: request })),
-      );
-      this.applyChangedCart(cart);
-      return { kind: 'added' };
-    } catch (err) {
-      const appError = err as AppError;
-      if (appError.code === AppErrorCode.CrossRestaurantCart) {
-        this.conflictAddRequestState.set(request);
-        return { kind: 'conflict' };
-      }
-      this.handleMutationError(appError);
-      return { kind: 'error', error: appError };
-    } finally {
-      this.isMutatingState.set(false);
-      this.mutatingProductIdState.set(null);
-    }
+    let conflict = false;
+    const error = await this.change(
+      () => firstValueFrom(this.cartApi.addCartItem({ addCartItemRequest: request })),
+      (refused) => {
+        conflict = refused.code === AppErrorCode.CrossRestaurantCart;
+        if (conflict) this.conflictAddRequestState.set(request);
+        return conflict;
+      },
+    );
+    if (conflict) return { kind: 'conflict' };
+    return error ? { kind: 'error', error } : { kind: 'added' };
   }
 
   /** Answers the question about two kitchens. Resolves to what happened to the dish, or to nothing if it was kept out. */
-  resolveConflict(choice: ConflictResolution): Promise<AddItemOutcome | undefined> {
+  async resolveConflict(choice: ConflictResolution): Promise<AddItemOutcome | undefined> {
     const pending = this.conflictAddRequestState();
     this.conflictAddRequestState.set(null);
-    if (choice === 'keep-current' || pending === null) return Promise.resolve(undefined);
+    if (choice === 'keep-current' || pending === null) return undefined;
 
-    this.isMutatingState.set(true);
-    this.mutatingProductIdState.set(pending.productId);
-    return this.enqueue(async (): Promise<AddItemOutcome> => {
+    const error = await this.change(async () => {
       await firstValueFrom(this.cartApi.clearCart());
       this.applyEmptyCartInternal();
-      const cart = await firstValueFrom(
-        this.cartApi.addCartItem({ addCartItemRequest: pending }),
-      );
-      this.applyChangedCart(cart);
-      return { kind: 'added' };
-    })
-      .catch((err: unknown): AddItemOutcome => {
-        const error = err as AppError;
-        this.handleMutationError(error);
-        return { kind: 'error', error };
-      })
-      .finally(() => {
-        this.isMutatingState.set(false);
-        this.mutatingProductIdState.set(null);
-      });
+      return firstValueFrom(this.cartApi.addCartItem({ addCartItemRequest: pending }));
+    });
+    return error ? { kind: 'error', error } : { kind: 'added' };
+  }
+
+  /**
+   * One more or one less of a dish. The number is worked out when its turn comes, so two taps on two places that show
+   * the same dish make two. Resolves to whether it worked.
+   */
+  async changeQuantityBy(productId: number, step: 1 | -1): Promise<boolean> {
+    const error = await this.change(async () => {
+      const quantity = this.items().find((item) => item.productId === productId)?.quantity ?? 0;
+      return quantity === 0 ? null : this.putQuantity(productId, quantity + step);
+    });
+    return error === null;
   }
 
   async updateQuantity(productId: number, quantity: number): Promise<void> {
-    if (quantity < 1) {
-      await this.removeItem(productId);
-      return;
-    }
-
-    this.isMutatingState.set(true);
-    this.mutatingProductIdState.set(productId);
-    try {
-      const cart = await this.enqueue(() =>
-        firstValueFrom(
-          this.cartApi.updateCartItemQuantity({
-            productId,
-            updateCartItemRequest: { quantity },
-          }),
-        ),
-      );
-      this.applyChangedCart(cart);
-    } catch (err) {
-      this.handleMutationError(err as AppError);
-    } finally {
-      this.isMutatingState.set(false);
-      this.mutatingProductIdState.set(null);
-    }
+    await this.change(() => this.putQuantity(productId, quantity));
   }
 
   async removeItem(productId: number): Promise<void> {
-    this.isMutatingState.set(true);
-    this.mutatingProductIdState.set(productId);
-    try {
-      const cart = await this.enqueue(() =>
-        firstValueFrom(this.cartApi.removeCartItem({ productId })),
-      );
-      this.applyChangedCart(cart);
-    } catch (err) {
-      this.handleMutationError(err as AppError);
-    } finally {
-      this.isMutatingState.set(false);
-      this.mutatingProductIdState.set(null);
-    }
+    await this.change(() => this.putQuantity(productId, 0));
   }
 
   async clearCart(): Promise<void> {
-    this.isMutatingState.set(true);
-    try {
-      await this.enqueue(() => firstValueFrom(this.cartApi.clearCart()));
+    await this.change(async () => {
+      await firstValueFrom(this.cartApi.clearCart());
       this.applyEmptyCartInternal();
+      return null;
+    });
+  }
+
+  private putQuantity(productId: number, quantity: number): Promise<CartResponse> {
+    return firstValueFrom(
+      quantity < 1
+        ? this.cartApi.removeCartItem({ productId })
+        : this.cartApi.updateCartItemQuantity({ productId, updateCartItemRequest: { quantity } }),
+    );
+  }
+
+  /**
+   * Every change goes through here: in its turn, never while the tray is being sent, and never into the tray of the
+   * next customer. Resolves to why it did not work, or to `null`. `isHandled` may take a refusal over.
+   */
+  private async change(
+    ask: () => Promise<CartResponse | null>,
+    isHandled: (error: AppError) => boolean = () => false,
+  ): Promise<AppError | null> {
+    const session = this.session;
+    const inTime = (): boolean => session === this.session;
+
+    this.changesState.update((changes) => changes + 1);
+    try {
+      const cart = await this.enqueue(async () => {
+        if (!inTime()) throw refusal(401, 'Another customer');
+        if (this.lockedState()) throw refusal(409, 'The tray is being sent');
+        return ask();
+      });
+      if (!inTime()) return refusal(401, 'Another customer');
+      if (cart) this.applyChangedCart(cart);
+      return null;
     } catch (err) {
-      this.handleMutationError(err as AppError);
+      const error = err as AppError;
+      if (inTime() && !isHandled(error)) this.handleMutationError(error);
+      return error;
     } finally {
-      this.isMutatingState.set(false);
-      this.mutatingProductIdState.set(null);
+      if (inTime()) this.changesState.update((changes) => changes - 1);
     }
   }
 
   reset(): void {
+    this.session += 1;
     this.loadGeneration += 1;
     this.statusState.set('uninitialized');
     this.cartState.set(null);
     this.errorState.set(null);
     this.noticeState.set(null);
-    this.isMutatingState.set(false);
-    this.mutatingProductIdState.set(null);
+    this.changesState.set(0);
+    this.outdatedState.set(false);
     this.conflictAddRequestState.set(null);
   }
 
@@ -262,8 +284,9 @@ export class CartStore {
     this.applyEmptyCartInternal();
   }
 
-  showNotice(notice: CartNotice): void {
-    this.noticeState.set(notice);
+  /** For whoever tells the customer about the last change in their own words. */
+  dismissNotice(): void {
+    this.noticeState.set(null);
   }
 
   private enqueue<T>(operation: () => Promise<T>): Promise<T> {
@@ -285,6 +308,7 @@ export class CartStore {
     this.cartState.set(cart);
     this.statusState.set('loaded');
     this.errorState.set(null);
+    this.outdatedState.set(false);
     if (!keepNotice) {
       this.noticeState.set(null);
     }
@@ -303,68 +327,59 @@ export class CartStore {
       total: { amount: 0, currency: 'EGP' },
     });
     this.statusState.set('loaded');
+    this.outdatedState.set(false);
     this.errorState.set(null);
   }
 
-  private handleMutationError(appError: AppError): void {
-    switch (appError.code) {
+  private handleMutationError(error: AppError): void {
+    const paused = error.code === AppErrorCode.RestaurantInactive;
+    switch (error.code) {
       case AppErrorCode.ProductUnavailable:
-        this.noticeState.set({
-          kind: 'product-unavailable',
-          title: 'Item is no longer available',
-          detail: appError.detail,
-        });
+        this.noticeState.set({ kind: 'product-unavailable', title: 'That dish ran out' });
         void this.reload(true);
         break;
       case AppErrorCode.RestaurantClosed:
-        this.noticeState.set({
-          kind: 'restaurant-closed',
-          title: 'Restaurant is closed',
-          detail: appError.detail,
-        });
-        break;
       case AppErrorCode.RestaurantInactive:
         this.noticeState.set({
-          kind: 'general',
-          title: 'Restaurant is no longer active',
-          detail: appError.detail,
+          kind: 'restaurant-closed',
+          title: paused ? 'The kitchen isn’t taking orders for now' : 'The kitchen has closed',
+          detail: 'Your tray is kept as it was.',
         });
         break;
       case AppErrorCode.CartExpired:
       case AppErrorCode.CartNotActive:
+      case AppErrorCode.CartNotFound:
         this.applyEmptyCartInternal();
         this.noticeState.set({
-          kind: appError.code === AppErrorCode.CartExpired ? 'cart-expired' : 'cart-not-active',
-          title:
-            appError.code === AppErrorCode.CartExpired
-              ? 'Your cart has expired'
-              : 'Your cart is no longer active',
-          detail: appError.detail,
+          kind: error.code === AppErrorCode.CartExpired ? 'cart-expired' : 'cart-not-active',
+          title: error.code === AppErrorCode.CartExpired ? 'Your tray was open too long' : 'That tray is closed',
+          detail: 'Please start a new one.',
         });
         break;
       case AppErrorCode.InvalidQuantity:
-        this.noticeState.set({
-          kind: 'invalid-quantity',
-          title: 'Invalid quantity',
-          detail: appError.detail,
-        });
+        this.noticeState.set({ kind: 'invalid-quantity', title: 'Your tray can’t hold that many' });
         void this.reload(true);
         break;
       case AppErrorCode.CartItemNotFound:
-        this.noticeState.set({
-          kind: 'cart-item-not-found',
-          title: 'Item not found in cart',
-          detail: appError.detail,
-        });
+        this.noticeState.set({ kind: 'cart-item-not-found', title: 'That dish was off your tray already' });
         void this.reload(true);
         break;
       default:
         this.noticeState.set({
-          kind: appError.isNetworkError ? 'network' : 'general',
-          title: appError.isNetworkError ? 'Connection problem' : appError.title,
-          detail: appError.detail,
+          kind: error.isNetworkError ? 'network' : 'general',
+          title: 'We couldn’t change your tray',
+          detail: adviceFor(error),
         });
+        if (isUnclear(error)) {
+          // Maybe only the answer got lost: ask what is on the tray before anybody trusts its amounts.
+          this.outdatedState.set(true);
+          void this.reload(true);
+        }
         break;
     }
   }
+}
+
+function refusal(status: number, title: string): AppError {
+  return { status, code: AppErrorCode.Unknown, title, isNetworkError: false };
 }

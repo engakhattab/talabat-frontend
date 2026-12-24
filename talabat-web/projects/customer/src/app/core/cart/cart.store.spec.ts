@@ -210,7 +210,6 @@ describe('CartStore', () => {
     expect(store.cart()).toEqual(updated);
     expect(store.totalItemCount()).toBe(4);
     expect(store.isMutating()).toBe(false);
-    expect(store.mutatingProductId()).toBeNull();
   });
 
   it('exposes a cross-restaurant conflict and keeps the prior cart intact', async () => {

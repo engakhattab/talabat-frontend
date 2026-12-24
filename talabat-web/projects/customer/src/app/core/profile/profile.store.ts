@@ -142,8 +142,18 @@ export class ProfileStore {
     const created = await firstValueFrom(
       this.addressesApi.addAddress({ addAddressRequest: request }),
     );
-    await this.reloadProfile();
+    // The server has it now. Reading the profile again only brings the rest up to date (the old default, for one), so a
+    // read that fails is no reason to say that saving did: whoever believed that would save the address twice.
+    const addresses = this.profileState()?.addresses ?? [];
+    this.applyAddresses([...addresses.map((other) => (created.isDefault ? { ...other, isDefault: false } : other)), created]);
+    await this.reloadProfile().catch(() => undefined);
     return created;
+  }
+
+  /** Reads the profile again, for whoever has to know what is saved now. */
+  async refresh(): Promise<ProfileResponse> {
+    this.ensureLoadedProfile();
+    return this.reloadProfile();
   }
 
   async setDefaultAddress(addressId: number): Promise<void> {
@@ -237,9 +247,15 @@ export class ProfileStore {
     this.errorState.set(null);
   }
 
+  private applyAddresses(addresses: AddressResponse[]): void {
+    this.profileState.update((profile) => profile && { ...profile, addresses });
+  }
+
   private async reloadProfile(): Promise<ProfileResponse> {
+    const generation = this.generation;
     const profile = await firstValueFrom(this.customerApi.getProfile());
-    this.applyProfile(profile);
+    // Somebody else may have signed in while this was on its way.
+    if (generation === this.generation) this.applyProfile(profile);
     return profile;
   }
 }
