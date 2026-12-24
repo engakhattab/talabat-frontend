@@ -173,7 +173,7 @@ describe('Delivery sign-in that cannot start', () => {
       await open('/signin-unavailable');
 
       expect(router.url).toBe('/queue');
-      expect(heading()).toBe('Queue');
+      expect(heading()).toBe('You’re online');
       expect(oidc.startSignIn).not.toHaveBeenCalled();
     });
   });
