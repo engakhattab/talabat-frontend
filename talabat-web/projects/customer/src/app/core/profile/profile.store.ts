@@ -9,7 +9,7 @@ import {
 } from '@talabat/api-customer';
 import { AuthStore } from '@talabat/core-auth';
 import { firstValueFrom } from 'rxjs';
-import { AppError, AppErrorCode } from '../errors/app-error';
+import { AppError, AppErrorCode, isAppError, isUnclear } from '../errors/app-error';
 
 export type ProfileLoadState = 'idle' | 'loading' | 'loaded' | 'missing' | 'error';
 
@@ -130,18 +130,21 @@ export class ProfileStore {
 
   async updateProfile(request: UpdateProfileRequest): Promise<ProfileResponse> {
     this.ensureLoadedProfile();
+    const generation = this.generation;
     const profile = await firstValueFrom(
       this.customerApi.updateProfile({ updateProfileRequest: request }),
     );
-    this.applyProfile(profile);
+    this.applyIfCurrent(profile, generation);
     return profile;
   }
 
   async addAddress(request: AddAddressRequest): Promise<AddressResponse> {
     this.ensureLoadedProfile();
+    const generation = this.generation;
     const created = await firstValueFrom(
       this.addressesApi.addAddress({ addAddressRequest: request }),
     );
+    if (generation !== this.generation) return created;
     // The server has it now. Reading the profile again only brings the rest up to date (the old default, for one), so a
     // read that fails is no reason to say that saving did: whoever believed that would save the address twice.
     const addresses = this.profileState()?.addresses ?? [];
@@ -158,16 +161,40 @@ export class ProfileStore {
 
   async setDefaultAddress(addressId: number): Promise<void> {
     this.ensureLoadedProfile();
-    const profile = await firstValueFrom(
-      this.addressesApi.setDefaultAddress({ addressId }),
-    );
-    this.applyProfile(profile);
+    const generation = this.generation;
+    try {
+      this.applyIfCurrent(await firstValueFrom(this.addressesApi.setDefaultAddress({ addressId })), generation);
+    } catch (error: unknown) {
+      const addresses = await this.lookAfter(error, generation);
+      if (!addresses?.some(({ id, isDefault }) => id === addressId && isDefault)) throw error;
+    }
   }
 
+  /** Nobody else becomes the default when the default goes: the server names none. */
   async removeAddress(addressId: number): Promise<void> {
     this.ensureLoadedProfile();
-    await firstValueFrom(this.addressesApi.removeAddress({ addressId }));
-    await this.reloadProfile();
+    const generation = this.generation;
+    try {
+      await firstValueFrom(this.addressesApi.removeAddress({ addressId }));
+    } catch (error: unknown) {
+      const addresses = await this.lookAfter(error, generation);
+      if (!addresses || addresses.some(({ id }) => id === addressId)) throw error;
+      return;
+    }
+    if (generation !== this.generation) return;
+    // It is gone on the server. As after adding, a read that fails doesn't make that a failure.
+    this.applyAddresses((this.profileState()?.addresses ?? []).filter(({ id }) => id !== addressId));
+    await this.reloadProfile().catch(() => undefined);
+  }
+
+  /**
+   * The addresses as they are now, after a change that may have worked although it failed here: its answer got lost, or
+   * another device was faster. `undefined` when the server plainly said no, or cannot be asked.
+   */
+  private async lookAfter(error: unknown, generation: number): Promise<readonly AddressResponse[] | undefined> {
+    const isGone = isAppError(error) && error.code === AppErrorCode.AddressNotFound;
+    if (generation !== this.generation || (!isGone && !isUnclear(error))) return undefined;
+    return (await this.reloadProfile().catch(() => undefined))?.addresses;
   }
 
   private resetForSubjectChange(subject: string): void {
@@ -247,6 +274,11 @@ export class ProfileStore {
     this.errorState.set(null);
   }
 
+  /** Somebody else may have signed in while the answer was on its way. */
+  private applyIfCurrent(profile: ProfileResponse, generation: number): void {
+    if (generation === this.generation) this.applyProfile(profile);
+  }
+
   private applyAddresses(addresses: AddressResponse[]): void {
     this.profileState.update((profile) => profile && { ...profile, addresses });
   }
@@ -254,8 +286,7 @@ export class ProfileStore {
   private async reloadProfile(): Promise<ProfileResponse> {
     const generation = this.generation;
     const profile = await firstValueFrom(this.customerApi.getProfile());
-    // Somebody else may have signed in while this was on its way.
-    if (generation === this.generation) this.applyProfile(profile);
+    this.applyIfCurrent(profile, generation);
     return profile;
   }
 }

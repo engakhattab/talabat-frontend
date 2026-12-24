@@ -45,6 +45,7 @@ describe('OnboardingPage', () => {
           useValue: {
             user: signal({ subject: 'auth0|123', displayName: 'Jane', roles: [] as string[] }).asReadonly(),
             isAuthenticated: signal(true).asReadonly(),
+            busy: signal(false).asReadonly(),
           },
         },
         ProfileStore,
@@ -75,7 +76,7 @@ describe('OnboardingPage', () => {
     await fixture.whenStable();
 
     expect(customerApi.createProfile).toHaveBeenCalledWith({ createProfileRequest: createRequest });
-    expect(router.navigateByUrl).toHaveBeenCalledWith('/restaurants', { replaceUrl: true });
+    await vi.waitFor(() => expect(router.navigateByUrl).toHaveBeenCalledWith('/restaurants', { replaceUrl: true }));
   });
 
   it('shows error on creation failure', async () => {

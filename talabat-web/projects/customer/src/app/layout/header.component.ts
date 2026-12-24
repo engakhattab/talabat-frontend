@@ -7,7 +7,6 @@ import { RememberedDishStore } from '../core/cart-entry/remembered-dish.store';
 import { doorOf } from '../core/delivery-address/address-copy';
 import { AddressSheetService } from '../core/delivery-address/address-sheet.service';
 import { DeliveryAddressStore } from '../core/delivery-address/delivery-address.store';
-import { ProfileStore } from '../core/profile/profile.store';
 import { injectWideLayout } from '../core/viewport/wide-layout';
 import { MAIN_LINKS } from './main-links';
 import { PageScene } from './page-scene';
@@ -18,8 +17,7 @@ import { TrayButtonComponent } from './tray-button.component';
  * (`TabBarComponent`). A guest sees the logo and "Sign in", a customer where the next order goes and the tray,
  * unless the tray already stands beside the page.
  *
- * On a phone the row lies on the picture of a market or kitchen page. The customer's name and "Sign out" stay here until
- * the "You" page has them (T6).
+ * On a phone the row lies on the picture of a market or kitchen page. The customer's name and "Sign out" are in "You".
  */
 @Component({
   selector: 'tal-header',
@@ -131,35 +129,8 @@ import { TrayButtonComponent } from './tray-button.component';
 
         <div class="flex flex-none items-center gap-2.5" [class.ms-auto]="!isWide()">
           @if (signedIn()) {
-            @if (isWide()) {
-              <span class="hidden max-w-36 truncate text-sm text-muted-ink lg:block" [title]="customerName()">{{ customerName() }}</span>
-            }
             @if (!besideTray()) {
               <tal-tray-button />
-            }
-            @if (!onPicture()) {
-              <tal-button variant="ghost" [busy]="auth.busy()" (pressed)="signOut()">Sign out</tal-button>
-            } @else if (scene() === 'market') {
-              <button
-                type="button"
-                class="grid size-11.5 flex-none place-items-center rounded-tal-md bg-night/90 text-canvas hover:bg-night-card"
-                aria-label="Sign out"
-                [disabled]="auth.busy()"
-                (click)="signOut()"
-              >
-                <svg
-                  class="tal-icon-directional size-5.5"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M10 4H5v16h5M9 12h11M16 8l4 4-4 4"></path>
-                </svg>
-              </button>
             }
           } @else {
             <tal-button [variant]="onPicture() ? 'secondary' : 'primary'" [busy]="auth.busy()" (pressed)="signIn()"
@@ -174,7 +145,6 @@ import { TrayButtonComponent } from './tray-button.component';
 export class HeaderComponent {
   protected readonly auth = inject(AuthStore);
   private readonly deliveryAddress = inject(DeliveryAddressStore);
-  private readonly profileStore = inject(ProfileStore);
   protected readonly sheet = inject(AddressSheetService);
   private readonly rememberedDish = inject(RememberedDishStore);
   private readonly router = inject(Router);
@@ -188,9 +158,6 @@ export class HeaderComponent {
   protected readonly isWide = injectWideLayout();
   protected readonly onPicture = computed(() => !this.isWide() && this.scene() !== null);
   protected readonly signedIn = computed(() => this.auth.initialized() && this.auth.isAuthenticated());
-  protected readonly customerName = computed(
-    () => this.profileStore.profile()?.fullName || this.auth.user()?.displayName || 'Signed in',
-  );
   /** Where the next order goes, as in "14, 26 July Street". */
   protected readonly address = computed(() => {
     const address = this.signedIn() ? this.deliveryAddress.selected() : null;
@@ -201,9 +168,5 @@ export class HeaderComponent {
     // Whoever signs in with this button isn't asking for the dish they tapped earlier.
     this.rememberedDish.forget();
     void this.auth.signIn(this.router.url).catch(() => undefined);
-  }
-
-  protected signOut(): void {
-    void this.auth.signOut().catch(() => undefined);
   }
 }

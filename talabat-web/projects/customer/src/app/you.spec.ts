@@ -181,12 +181,12 @@ describe('45: the addresses', () => {
 
   it('makes another one the default, and shows what the server answered', async () => {
     const app = await openYou();
-    await app.press(`Make ${BRAZIL} the default`);
+    await app.press(`Make it the default: ${BRAZIL}`);
 
     expect(app.addresses.setDefaultAddress.mock.calls).toEqual([[{ addressId: 1 }]]);
     expect(doors(app)[0]).toMatch(/Default\b/);
-    expect(app.button(`Make ${BRAZIL} the default`)).toBeUndefined();
-    expect(app.button('Make 14, 26 July Street the default')).toBeDefined();
+    expect(app.button(`Make it the default: ${BRAZIL}`)).toBeUndefined();
+    expect(app.button('Make it the default: 14, 26 July Street')).toBeDefined();
     expect(said(app)).toContain('7, Brazil Street is your default now.');
     expect(document.activeElement).toBe(cards(app)[0]);
   });
@@ -198,7 +198,7 @@ describe('45: the addresses', () => {
       app.server.profile = { ...app.server.profile, addresses };
       return throwError(() => lostAnswer);
     });
-    await app.press(`Make ${BRAZIL} the default`);
+    await app.press(`Make it the default: ${BRAZIL}`);
 
     expect(doors(app)[0]).toMatch(/Default\b/);
     expect(app.host.querySelector('main [role="alert"]')?.textContent?.trim()).toBeFalsy();
@@ -208,7 +208,7 @@ describe('45: the addresses', () => {
     const app = await openYou();
     app.addresses.setDefaultAddress.mockReturnValueOnce(throwError(() => ({ ...lostAnswer, detail: 'ECONNREFUSED 7225' })));
     app.customer.getProfile.mockReturnValueOnce(throwError(() => lostAnswer));
-    await app.press(`Make ${BRAZIL} the default`);
+    await app.press(`Make it the default: ${BRAZIL}`);
 
     const alert = app.text(app.host.querySelector('main [role="alert"]'));
     expect(alert).toContain('We couldn’t change your default');
@@ -325,7 +325,7 @@ describe('45: the addresses', () => {
     expect(doors(app)).toHaveLength(1);
     expect(doors(app)[0]).not.toMatch(/Default\b/);
     expect(app.text()).toContain('You have no default now.');
-    expect(app.button(`Make ${BRAZIL} the default`)).toBeDefined();
+    expect(app.button(`Make it the default: ${BRAZIL}`)).toBeDefined();
   });
 
   it('shows the empty state after the last one, and the tray asks for a door again', async () => {
@@ -346,7 +346,7 @@ describe('45: the addresses', () => {
       tray: new TrayServer().holds(7, plate.id, 2),
       customer: new ProfileServer(withPhone),
     });
-    await app.press('Change');
+    await app.press('Change the address');
     await app.until(() => app.sheet());
     Array.from(app.sheet()?.querySelectorAll('label') ?? []).find((label) => app.text(label).includes('Brazil'))?.querySelector('input')?.click();
     await app.press('Deliver here');

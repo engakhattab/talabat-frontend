@@ -52,15 +52,20 @@ export class DeliveryAddressStore {
     await this.profile.updateProfile({ fullName: profile.fullName, age: profile.age, phoneNumber });
   }
 
-  /** Saves a door and chooses it. Only the first one of a customer becomes the default. */
+  /** Saves a door and chooses it for this order. */
   async saveAndChoose(door: Door): Promise<void> {
-    if (this.mustLook) await this.profile.refresh();
-    const saved = this.find(door) ?? (await this.save(door));
-    this.mustLook = false;
-    this.choose(saved.id);
+    this.choose((await this.save(door)).id);
   }
 
-  private async save(door: Door): Promise<AddressResponse> {
+  /** Saves a door, once: one that is there already stays as it is. Only the first one of a customer becomes the default. */
+  async save(door: Door): Promise<AddressResponse> {
+    if (this.mustLook) await this.profile.refresh();
+    const saved = this.find(door) ?? (await this.send(door));
+    this.mustLook = false;
+    return saved;
+  }
+
+  private async send(door: Door): Promise<AddressResponse> {
     try {
       return await this.profile.addAddress({ ...door, makeDefault: this.addresses().length === 0 });
     } catch (error: unknown) {
