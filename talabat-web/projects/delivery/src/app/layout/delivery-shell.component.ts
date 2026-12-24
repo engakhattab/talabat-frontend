@@ -6,9 +6,9 @@ import { ButtonComponent, LogoComponent } from '@talabat/shared-ui';
 import { BottomNavComponent } from './bottom-nav.component';
 
 /**
- * The Delivery shell (DESIGN.md section 8.1): a handset-width column, centred on wide screens, with a slim brand
- * bar holding Sign out (user story 3: from any screen), the routed page and the bottom navigation. The safe-area
- * insets are padded by the skin's classes.
+ * The Delivery shell (DESIGN.md section 8.1): a handset-width column, centred on wide screens, with the routed
+ * page, which brings its own dark header (boards 66 and 67), then a quiet foot with Sign out (specs/007 user story 3:
+ * from any screen), and the bottom navigation. The safe-area insets are padded by the skin's classes.
  */
 @Component({
   selector: 'tal-delivery-shell',
@@ -21,14 +21,13 @@ import { BottomNavComponent } from './bottom-nav.component';
       >
         Skip to main content
       </a>
-      <header class="tal-ops-header tal-on-night">
-        <tal-logo class="text-3xl" />
-        <span class="rounded-tal-xs bg-saffron px-2 py-0.5 text-sm font-semibold text-ink">Agent</span>
-        <tal-button class="ms-auto" variant="ghost" (pressed)="signOut()">Sign out</tal-button>
-      </header>
       <main id="main-content" class="tal-ops-main">
         <router-outlet />
       </main>
+      <footer class="tal-ops-foot">
+        <tal-logo class="text-2xl" />
+        <tal-button variant="ghost" (pressed)="signOut()">Sign out</tal-button>
+      </footer>
       <tal-bottom-nav />
     </div>
   `,

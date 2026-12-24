@@ -319,7 +319,7 @@ export class ActiveDeliveryPage {
    */
   private async leaveForQueue(message: string): Promise<void> {
     await this.availability.refresh();
-    this.queueNotice.leave(message);
+    this.queueNotice.leave({ heading: message });
     await this.router.navigateByUrl('/queue');
   }
 

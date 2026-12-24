@@ -86,6 +86,9 @@
   --tal-touch-target: 3.5rem;
   --tal-touch-target-lg: 4rem;
   /* A white gap, then plum: visible on every colour, hibiscus included (DESIGN.md §2.1). */
+  /* The rider's skin in the scooter drawing, the one colour outside the palette (DESIGN.md §10). */
+  --tal-rider-skin: #b9775a;
+  --tal-rider-skin-shade: #a8674b;
   --tal-focus-ring: 0 0 0 2px var(--color-canvas), 0 0 0 5px var(--color-ink);
   /* A work app: plum acts, so hibiscus always means trouble (DESIGN.md §2). */
   --tal-color-action: var(--color-ink);
@@ -203,15 +206,168 @@ a:focus-visible {
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    min-block-size: 4.5rem;
+    min-block-size: calc(5rem + env(safe-area-inset-top));
     padding-inline: 1rem;
     padding-block-start: env(safe-area-inset-top);
+    /* The dark ring of the page would disappear on the dark header. */
+    --tal-focus-ring: 0 0 0 2px var(--color-night), 0 0 0 5px var(--color-canvas);
   }
 
-  .tal-ops-main {
+  .tal-ops-header__title {
+    margin: 0;
+    outline: none;
+    overflow-wrap: anywhere;
+    font-family: var(--font-display);
+    font-size: 1.5rem;
+    font-weight: 800;
+    line-height: 1.1;
+  }
+
+  .tal-ops-header__small {
+    margin: 0;
+    color: var(--tal-color-text-muted);
+    font-size: 0.875rem;
+  }
+
+  .tal-ops-header__number {
+    flex: none;
+    color: var(--color-saffron);
+    font-size: 1.5rem;
+    font-weight: 700;
+  }
+
+  .tal-ops-header__tile {
+    display: grid;
+    flex: none;
+    inline-size: 3rem;
+    block-size: 3rem;
+    place-items: center;
+    border-radius: var(--radius-tal-md);
+    background: var(--color-saffron);
+    color: var(--color-ink);
+  }
+
+  /* The switch (DESIGN.md §5.3): 52 × 31px inside a full-size target, with the word beside it. */
+  .tal-ops-switch {
+    display: inline-flex;
+    flex: none;
+    min-block-size: var(--tal-touch-target);
+    min-inline-size: 6.5rem;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.75rem;
+    border-radius: var(--radius-tal-md);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .tal-ops-switch:disabled {
+    cursor: progress;
+  }
+
+  .tal-ops-switch__track {
+    display: flex;
+    inline-size: 3.25rem;
+    block-size: 1.9375rem;
+    align-items: center;
+    border: 1.5px solid var(--color-edge);
+    border-radius: 9999px;
+    background: var(--color-switch-off);
+    padding: 0.125rem;
+  }
+
+  .tal-ops-switch__track::before {
+    content: '';
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
+    border-radius: 9999px;
+    background: var(--color-canvas);
+  }
+
+  .tal-ops-switch[aria-checked='true'] .tal-ops-switch__track {
+    justify-content: flex-end;
+    border-color: transparent;
+    background: var(--color-mint);
+  }
+
+  .tal-ops-main,
+  .tal-ops-main > :not(router-outlet) {
+    display: flex;
+    min-inline-size: 0;
     flex: 1;
-    padding-block: 1.25rem;
-    padding-inline: 1rem;
+    flex-direction: column;
+  }
+
+  .tal-ops-main > router-outlet {
+    display: none;
+  }
+
+  /* Everything of a page below its header. It fills the screen, so the last block can sit in thumb reach. */
+  .tal-ops-body {
+    display: flex;
+    min-inline-size: 0;
+    flex: 1;
+    flex-direction: column;
+    padding: 1.25rem 1rem;
+  }
+
+  /* A page without a dark header starts below the notch by itself. */
+  .tal-ops-body--first {
+    padding-block-start: calc(1.25rem + env(safe-area-inset-top));
+  }
+
+  .tal-ops-title {
+    margin: 0;
+    outline: none;
+    overflow-wrap: anywhere;
+    font-family: var(--font-display);
+    font-size: 1.5rem;
+    font-weight: 800;
+    line-height: 1.1;
+  }
+
+  .tal-ops-list-head {
+    display: flex;
+    min-block-size: 4.5rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .tal-ops-state {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    padding-block: 1.5rem;
+    text-align: center;
+  }
+
+  /* Gone, or as it was before the connection dropped: grey, and still readable. */
+  .tal-ops-grey {
+    display: block;
+    color: var(--color-muted-ink);
+    filter: grayscale(1);
+  }
+
+  /* Stands where the button was, in the same height. */
+  .tal-ops-taken {
+    display: grid;
+    min-block-size: var(--tal-touch-target);
+    margin: 0.75rem 0 0;
+    place-items: center;
+    font-weight: 600;
+  }
+
+  /* The name of the app and Sign out: on every screen, below the work, so the header is free for the one question. */
+  .tal-ops-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-block-start: 1px solid var(--color-line);
+    padding-inline: 1rem 0;
   }
 
   .tal-ops-page-title {
