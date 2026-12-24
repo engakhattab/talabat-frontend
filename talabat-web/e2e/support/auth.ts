@@ -14,7 +14,15 @@ export async function signInViaIdentity(
   expectedPath: string,
 ): Promise<void> {
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await completeIdentitySignIn(page, credentials, expectedPath);
+}
 
+/** The part on the Identity page, however the customer got there. */
+export async function completeIdentitySignIn(
+  page: Page,
+  credentials: SignInCredentials,
+  expectedPath: string,
+): Promise<void> {
   await page.waitForURL(
     (url) => url.origin === E2E_IDENTITY_ORIGIN && url.pathname === '/auth/login',
   );
@@ -31,7 +39,9 @@ export async function signInViaIdentity(
   expect(new URL(page.url()).pathname).toBe(expectedPath);
 }
 
-export async function signOutViaHeader(page: Page): Promise<void> {
+/** "Sign out" is on the "You" page only (specs/008, board 63). */
+export async function signOutViaYou(page: Page): Promise<void> {
+  await page.getByRole('link', { name: 'You', exact: true }).click();
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
 
   await page.waitForURL(

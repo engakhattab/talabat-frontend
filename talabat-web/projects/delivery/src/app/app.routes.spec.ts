@@ -69,18 +69,18 @@ describe('Delivery routes and shell', () => {
     expect(router.url).toBe('/queue');
   });
 
-  it('shows the bottom navigation with Queue, Active and History in that order', async () => {
+  it('shows the bottom navigation with Work, Delivery and History in that order', async () => {
     await harness.navigateByUrl('/queue');
 
     const links = bottomNavLinks();
-    expect(links.map((link) => link.textContent?.trim())).toEqual(['Queue', 'Active', 'History']);
+    expect(links.map((link) => link.textContent?.trim())).toEqual(['Work', 'Delivery', 'History']);
     expect(links.map((link) => link.getAttribute('href'))).toEqual(['/queue', '/active', '/history']);
   });
 
   it.each([
-    ['/queue', 'Queue', 'Queue'],
-    ['/active', 'Active', 'Active delivery'],
-    ['/history', 'History', 'Your deliveries'],
+    ['/queue', 'Work', 'Work'],
+    ['/active', 'Delivery', 'Delivery'],
+    ['/history', 'History', 'History'],
   ])('renders %s inside the shell with the %s tab marked as current', async (url, tab, heading) => {
     await harness.navigateByUrl(url);
 
@@ -105,7 +105,7 @@ describe('Delivery routes and shell', () => {
     expect(router.url).toBe('/no-such-page');
     expect(root().querySelector('main')?.textContent).toContain('Page not found');
     const back = Array.from(root().querySelectorAll('main a')).find((link) => link.getAttribute('href') === '/queue');
-    expect(back?.textContent?.trim()).toBe('Back to the queue');
+    expect(back?.textContent?.trim()).toBe('Back to Work');
     expect(currentTab()).toEqual([]);
   });
 

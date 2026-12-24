@@ -1,8 +1,19 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 
-import { CustomerOrderStatus, OrdersApiService, OrderListResponse, OrderSummaryDto } from '@talabat/api-customer';
+import {
+  AddressesApiService,
+  CartApiService,
+  CatalogApiService,
+  CustomerApiService,
+  CustomerOrderStatus,
+  OrderListResponse,
+  OrderSummaryDto,
+  OrdersApiService,
+} from '@talabat/api-customer';
+import { AuthStore } from '@talabat/core-auth';
 import { APP_CONFIG, AppConfig } from '@talabat/core-config';
 
 import { CUSTOMER_POLL_INTERVALS, CustomerPollIntervals } from '../../../core/config/customer-poll-intervals';
@@ -79,6 +90,12 @@ describe('OrdersPage', () => {
       providers: [
         provideRouter([]),
         { provide: OrdersApiService, useValue: api },
+        // Nobody is signed in here: what "Order again" does with the tray is in after-the-order.spec.ts.
+        { provide: AuthStore, useValue: { isAuthenticated: signal(false), initialized: signal(true), user: signal(null) } },
+        { provide: AddressesApiService, useValue: {} },
+        { provide: CartApiService, useValue: {} },
+        { provide: CatalogApiService, useValue: {} },
+        { provide: CustomerApiService, useValue: {} },
         { provide: APP_CONFIG, useValue: config },
         { provide: CUSTOMER_POLL_INTERVALS, useValue: pollIntervals },
       ],
@@ -104,7 +121,7 @@ describe('OrdersPage', () => {
     await fixture.whenStable();
   });
 
-  it('renders order summary cards with id, date, item count, and total', async () => {
+  it('shows the number, the dishes and the total of each order, and the day of an earlier one', async () => {
     api.getOrders.mockReturnValue(of(pageOneResponse));
 
     fixture.detectChanges();
@@ -113,11 +130,11 @@ describe('OrdersPage', () => {
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('Order #7');
     expect(text).toContain('Order #8');
-    expect(text).toContain('2026');
-    expect(text).toContain('2 items');
-    expect(text).toContain('0 items');
-    expect(text).toContain('EGP\u00A0350.00');
-    expect(text).toContain('EGP\u00A050.00');
+    expect(text).toContain('5 August');
+    expect(text).toContain('2 dishes');
+    expect(text).toContain('0 dishes');
+    expect(text).toContain('EGP\u00A0350');
+    expect(text).toContain('EGP\u00A050');
   });
 
   it('shows the empty state with a browse action when there are no orders', async () => {
@@ -128,8 +145,8 @@ describe('OrdersPage', () => {
 
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('No orders yet');
-    expect(text).toContain('You have not placed any orders yet. Browse restaurants to get started.');
-    expect(text).toContain('Browse restaurants');
+    expect(text).toContain('Your first one will show up here.');
+    expect(text).toContain('See who’s open');
   });
 
   it('shows the typed, user-safe error and retries the request', async () => {
@@ -149,7 +166,7 @@ describe('OrdersPage', () => {
     expect(component.ordersError()).toMatchObject(networkError);
 
     const alert = fixture.nativeElement.querySelector('[role="alert"]') as HTMLElement;
-    expect(alert.textContent).toContain('Cannot reach the server');
+    expect(alert.textContent).toContain('We couldn’t load your orders');
     expect(alert.textContent).toContain('Check your connection and try again.');
 
     (alert.querySelector('button') as HTMLButtonElement).click();
@@ -175,7 +192,7 @@ describe('OrdersPage', () => {
     fixture.detectChanges();
 
     const alert = fixture.nativeElement.querySelector('[role="alert"]') as HTMLElement;
-    expect(alert.textContent).toContain('Your orders could not be loaded');
+    expect(alert.textContent).toContain('We couldn’t load your orders');
     expect(alert.textContent).toContain('Please try again in a moment.');
     expect(alert.textContent).not.toContain('Suspension');
     expect(alert.textContent).not.toContain('chain suspended');
@@ -327,31 +344,24 @@ describe('OrdersPage', () => {
       vi.useRealTimers();
     });
 
-    it('order card shows the restaurant name, status chip and progress dots', async () => {
+    it('an order says where it is in a sentence, with the ring beside it', async () => {
       api.getOrders.mockReturnValue(
         of({
           ...activeResponse,
-          items: [{ ...order7, status: CustomerOrderStatus.OnTheWay }, order8],
+          items: [{ ...order7, status: CustomerOrderStatus.OnTheWay }, order8, { ...order8, id: 6, status: CustomerOrderStatus.Cancelled }],
         }),
       );
       fixture.detectChanges();
       await advance(0);
 
-      const cards = Array.from(fixture.nativeElement.querySelectorAll('li a')) as HTMLElement[];
-      expect(cards).toHaveLength(2);
+      const cards = Array.from(fixture.nativeElement.querySelectorAll('li')) as HTMLElement[];
+      expect(cards).toHaveLength(3);
+      expect(nth(cards, 0).textContent).toContain('Your food is on its way');
       expect(nth(cards, 0).textContent).toContain('Koshary Corner');
-      expect(nth(cards, 0).querySelector('tal-status-chip')?.textContent?.trim()).toBe('On the way');
-      expect(nth(cards, 1).querySelector('tal-status-chip')?.textContent?.trim()).toBe('Delivered');
+      expect(nth(cards, 1).textContent).toContain('Koshary Corner');
 
-      const dots = (card: HTMLElement): string[] =>
-        Array.from(card.querySelectorAll('[data-testid="progress-dots"] [data-dot]')).map(
-          (dot) => dot.getAttribute('data-dot') ?? '',
-        );
-      expect(dots(nth(cards, 0))).toEqual(['done', 'done', 'done', 'done', 'done', 'todo']);
-      expect(dots(nth(cards, 1))).toEqual(['done', 'done', 'done', 'done', 'done', 'done']);
-      expect(
-        nth(cards, 0).querySelector('[data-testid="progress-dots"]')?.getAttribute('aria-label'),
-      ).toBe('Step 5 of 6');
+      const filled = (card: HTMLElement): number => card.querySelectorAll('[data-segment="filled"]').length;
+      expect(cards.map(filled)).toEqual([3, 4, 0]);
     });
 
     it('list polls the current page every orderListPollMs while a non-terminal order is shown', async () => {
@@ -397,7 +407,7 @@ describe('OrdersPage', () => {
       expect(api.getOrders).toHaveBeenCalledTimes(3);
     });
 
-    it('failed list poll keeps the orders, shows the refresh notice and backs off to 60s', async () => {
+    it('failed list poll keeps the orders, says since when they are old, and backs off to 60s', async () => {
       const networkError: AppError = {
         status: 0,
         code: AppErrorCode.Unknown,
@@ -413,7 +423,7 @@ describe('OrdersPage', () => {
       await advance(20000);
       expect(api.getOrders).toHaveBeenCalledTimes(2);
       expect(fixture.nativeElement.textContent).toContain('Order #7');
-      expect(fixture.nativeElement.textContent).toContain("Couldn't refresh");
+      expect(fixture.nativeElement.textContent).toMatch(/Not up to date since \d{1,2}:\d\d/);
       expect(fixture.nativeElement.querySelector('tal-error-state')).toBeNull();
 
       for (const [delay, calls] of [
@@ -451,7 +461,7 @@ describe('OrdersPage', () => {
   });
 
   describe('cart and checkout polish (T8)', () => {
-    it('item count reads "1 item" and "2 items"', async () => {
+    it('the number of dishes reads "1 dish" and "2 dishes"', async () => {
       api.getOrders.mockReturnValue(
         of({ ...pageOneResponse, items: [{ ...order7, itemCount: 1 }, { ...order8, id: 9, itemCount: 2 }] }),
       );
@@ -460,9 +470,9 @@ describe('OrdersPage', () => {
       await waitForLoadedPage(1);
 
       const text = fixture.nativeElement.textContent as string;
-      expect(text).toContain('1 item');
-      expect(text).not.toContain('1 items');
-      expect(text).toContain('2 items');
+      expect(text).toContain('1 dish');
+      expect(text).not.toContain('1 dishes');
+      expect(text).toContain('2 dishes');
     });
 
     it('every money value uses the Money pipe in one format', async () => {
@@ -472,8 +482,9 @@ describe('OrdersPage', () => {
       await waitForLoadedPage(1);
 
       const text = fixture.nativeElement.textContent as string;
-      expect(text).toContain('EGP 350.00');
+      expect(text).toContain('EGP 350');
       expect(text).not.toMatch(/EGP(?! \d)/);
+      expect(text).not.toContain('.00');
     });
   });
 });

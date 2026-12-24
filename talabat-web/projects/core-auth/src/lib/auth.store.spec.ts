@@ -21,6 +21,7 @@ class FakeOidcAdapter implements OidcAdapter {
   completeSignInCallback = vi
     .fn<(callbackUrl: string) => Promise<OidcSession>>()
     .mockResolvedValue(SESSION);
+  renew = vi.fn<() => Promise<OidcSession | null>>().mockResolvedValue(null);
   startSignOut = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
   completeSignOutCallback = vi.fn<(callbackUrl: string) => Promise<void>>().mockResolvedValue(undefined);
   clearSession = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
@@ -57,6 +58,28 @@ describe('AuthStore', () => {
     expect(store.isAuthenticated()).toBe(true);
     expect(store.user()?.displayName).toBe('Test Customer');
     expect(store.getAccessToken()).toBe('test-access-token');
+  });
+
+  it('renews the session, so a role given since the sign-in counts at once', async () => {
+    adapter.initialize.mockResolvedValue(SESSION);
+    await store.initialize();
+    store.handleForbidden();
+    adapter.renew.mockResolvedValue({ ...SESSION, accessToken: 'renewed', user: { ...SESSION.user, roles: ['Customer'] } });
+
+    await expect(store.renew()).resolves.toBe(true);
+    expect(store.getAccessToken()).toBe('renewed');
+    expect(store.user()?.roles).toEqual(['Customer']);
+    expect(store.error()).toBeNull();
+  });
+
+  it('keeps the session it has when the renewal fails', async () => {
+    adapter.initialize.mockResolvedValue(SESSION);
+    await store.initialize();
+    adapter.renew.mockResolvedValue(null);
+
+    await expect(store.renew()).resolves.toBe(false);
+    expect(store.getAccessToken()).toBe('test-access-token');
+    expect(store.error()).toBeNull();
   });
 
   it('restores anonymous state without an error', async () => {
@@ -98,6 +121,22 @@ describe('AuthStore', () => {
     adapter.startSignIn.mockResolvedValueOnce(undefined);
     await expect(store.signIn('/auth-check')).resolves.toBeUndefined();
     expect(adapter.startSignIn).toHaveBeenCalledTimes(2);
+  });
+
+  it('can start sign-in again after Back restored the page from the browser cache', async () => {
+    // The library's redirect never settles on a page that is left, and does so on `pageshow` on one that comes back.
+    adapter.startSignIn.mockImplementationOnce(
+      () => new Promise<void>((resolve) => window.addEventListener('pageshow', () => resolve(), { once: true })),
+    );
+    void store.signIn('/restaurants/7');
+    expect(store.busy()).toBe(true);
+
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+
+    expect(store.busy()).toBe(false);
+    await store.signIn('/orders');
+    expect(adapter.startSignIn).toHaveBeenCalledTimes(2);
+    expect(adapter.startSignIn).toHaveBeenLastCalledWith('/orders');
   });
 
   it('completes a successful callback exactly once', async () => {

@@ -1,13 +1,17 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
   CatalogApiService,
   RestaurantListResponse,
+  RestaurantOpenState,
   RestaurantSummaryDto,
 } from '@talabat/api-customer';
+import { AuthStore } from '@talabat/core-auth';
 import { of, Subject, throwError } from 'rxjs';
 
 import { provideRouter } from '@angular/router';
 
+import { ProfileStore } from '../../../core/profile/profile.store';
 import { RestaurantListPage } from './restaurant-list.page';
 import { AppError, AppErrorCode } from '../../../core/errors/app-error';
 
@@ -21,7 +25,16 @@ describe('RestaurantListPage', () => {
 
     await TestBed.configureTestingModule({
       imports: [RestaurantListPage],
-      providers: [provideRouter([]), { provide: CatalogApiService, useValue: api }],
+      providers: [
+        provideRouter([]),
+        { provide: CatalogApiService, useValue: api },
+        // A guest: the greeting is the only thing on this page that reads them.
+        {
+          provide: AuthStore,
+          useValue: { user: signal(null).asReadonly(), isAuthenticated: signal(false).asReadonly() },
+        },
+        { provide: ProfileStore, useValue: { profile: signal(null).asReadonly() } },
+      ],
     }).compileComponents();
   });
 
@@ -35,7 +48,7 @@ describe('RestaurantListPage', () => {
     await vi.waitFor(() => expect(api.getRestaurants).toHaveBeenCalledOnce());
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Loading restaurants');
+    expect(fixture.nativeElement.textContent).toContain('Loading the kitchens');
 
     response.next(emptyResponse);
     response.complete();
@@ -57,9 +70,9 @@ describe('RestaurantListPage', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.restaurantError()).toMatchObject(networkError);
-    expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain(
-      'Cannot reach the server',
-    );
+    const alert = fixture.nativeElement.querySelector('[role="alert"]') as HTMLElement;
+    expect(alert.textContent).toContain('We couldn’t load the kitchens');
+    expect(alert.textContent).toContain('Check your connection and try again.');
     expect(fixture.nativeElement.querySelector('button')?.textContent).toContain('Try again');
 
     (fixture.nativeElement.querySelector('button') as HTMLButtonElement).click();
@@ -82,7 +95,7 @@ describe('RestaurantListPage', () => {
     fixture.detectChanges();
 
     const alert = fixture.nativeElement.querySelector('[role="alert"]') as HTMLElement;
-    expect(alert.textContent).toContain('Restaurants could not be loaded');
+    expect(alert.textContent).toContain('We couldn’t load the kitchens');
     expect(alert.textContent).toContain('Please try again in a moment.');
     expect(alert.textContent).not.toContain('Inventory burst');
     expect(alert.textContent).not.toContain('7b2f');
@@ -97,7 +110,7 @@ describe('RestaurantListPage', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('No restaurants available');
+    expect(fixture.nativeElement.textContent).toContain('No kitchens here yet');
   });
 
   it('renders restaurant data returned by the generated client', async () => {
@@ -107,6 +120,9 @@ describe('RestaurantListPage', () => {
       description: 'Test Description',
       imageUrl: null,
       isActive: true,
+      opensAt: '10:00:00',
+      closesAt: '23:00:00',
+      openState: RestaurantOpenState.Open,
     };
     api.getRestaurants.mockReturnValue(
       of({ ...emptyResponse, items: [restaurant], totalCount: 1 }),

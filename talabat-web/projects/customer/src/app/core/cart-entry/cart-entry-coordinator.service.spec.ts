@@ -5,8 +5,8 @@ import { AuthStore } from '@talabat/core-auth';
 import { DialogService } from '@talabat/shared-ui';
 
 import { CartEntryCoordinator } from './cart-entry-coordinator.service';
-import { CartStore } from '../../features/cart/cart.store';
-import { CrossRestaurantDialogComponent } from '../../features/cart/components/cross-restaurant-dialog.component';
+import { CartStore } from '../cart/cart.store';
+import { CrossRestaurantDialogComponent } from './cross-restaurant-dialog.component';
 
 describe('CartEntryCoordinator', () => {
   let coordinator: CartEntryCoordinator;
@@ -14,7 +14,7 @@ describe('CartEntryCoordinator', () => {
     addItem: ReturnType<typeof vi.fn>;
     resolveConflict: ReturnType<typeof vi.fn>;
   };
-  let dialog: { openModal: ReturnType<typeof vi.fn> };
+  let dialog: { openSheet: ReturnType<typeof vi.fn> };
   let isAuthenticatedSignal: ReturnType<typeof signal<boolean>>;
 
   const request = { restaurantId: 5, productId: 101 };
@@ -24,7 +24,7 @@ describe('CartEntryCoordinator', () => {
       addItem: vi.fn(),
       resolveConflict: vi.fn().mockResolvedValue(undefined),
     };
-    dialog = { openModal: vi.fn() };
+    dialog = { openSheet: vi.fn() };
     isAuthenticatedSignal = signal(true);
 
     TestBed.configureTestingModule({
@@ -72,7 +72,7 @@ describe('CartEntryCoordinator', () => {
   it('keeps the current cart when the conflict dialog is dismissed with keep-current', async () => {
     cartStore.addItem.mockResolvedValue({ kind: 'conflict' });
     const closed = new Subject<'clear-and-add' | 'keep-current'>();
-    dialog.openModal.mockReturnValue({ closed: closed.asObservable() });
+    dialog.openSheet.mockReturnValue({ closed: closed.asObservable() });
 
     const resultPromise = coordinator.handle(request);
     await Promise.resolve();
@@ -80,9 +80,9 @@ describe('CartEntryCoordinator', () => {
     closed.complete();
     const result = await resultPromise;
 
-    expect(dialog.openModal).toHaveBeenCalledWith(
+    expect(dialog.openSheet).toHaveBeenCalledWith(
       CrossRestaurantDialogComponent,
-      expect.objectContaining({ ariaLabel: 'Cross-restaurant cart conflict' }),
+      expect.objectContaining({ ariaLabel: 'Start a new tray?' }),
     );
     expect(result).toBe('conflict-kept-current');
     expect(cartStore.resolveConflict).toHaveBeenCalledWith('keep-current');
@@ -91,7 +91,7 @@ describe('CartEntryCoordinator', () => {
   it('clears and adds when the conflict dialog resolves with clear-and-add', async () => {
     cartStore.addItem.mockResolvedValue({ kind: 'conflict' });
     const closed = new Subject<'clear-and-add' | 'keep-current'>();
-    dialog.openModal.mockReturnValue({ closed: closed.asObservable() });
+    dialog.openSheet.mockReturnValue({ closed: closed.asObservable() });
 
     const resultPromise = coordinator.handle(request);
     await Promise.resolve();
@@ -118,7 +118,7 @@ describe('CartEntryCoordinator', () => {
 
     expect(result).toBe('error');
     expect(coordinator.outcome()).toBe('error');
-    expect(dialog.openModal).not.toHaveBeenCalled();
+    expect(dialog.openSheet).not.toHaveBeenCalled();
   });
 
   it('resets the outcome', async () => {

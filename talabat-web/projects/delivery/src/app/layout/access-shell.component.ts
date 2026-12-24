@@ -1,7 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { ActivatedRoute, RouterOutlet } from '@angular/router';
 import { AuthStore } from '@talabat/core-auth';
-import { ButtonComponent } from '@talabat/shared-ui';
+import { ButtonComponent, LogoComponent } from '@talabat/shared-ui';
 
 /**
  * The frame for the screens a person sees before they are an agent at work: the sign-in and sign-out callbacks and
@@ -12,17 +12,17 @@ import { ButtonComponent } from '@talabat/shared-ui';
  */
 @Component({
   selector: 'tal-access-shell',
-  imports: [ButtonComponent, RouterOutlet],
+  imports: [ButtonComponent, LogoComponent, RouterOutlet],
   template: `
     <div class="tal-ops-shell">
-      <header class="tal-ops-header">
-        <span class="font-display text-2xl font-medium">Talabat</span>
-        <span class="rounded-tal-sm bg-ink px-2 text-sm font-semibold text-cream">Agent</span>
+      <header class="tal-ops-header tal-on-night">
+        <tal-logo class="text-3xl" />
+        <span class="rounded-tal-xs bg-saffron px-2 py-0.5 text-sm font-semibold text-ink">Agent</span>
         @if (showSignOut) {
           <tal-button class="ms-auto" variant="ghost" (pressed)="signOut()">Sign out</tal-button>
         }
       </header>
-      <main id="main-content" class="tal-ops-main">
+      <main id="main-content" class="tal-ops-main tal-ops-body">
         <router-outlet />
       </main>
     </div>

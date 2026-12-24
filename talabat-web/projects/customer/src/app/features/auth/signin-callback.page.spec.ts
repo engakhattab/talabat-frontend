@@ -57,6 +57,19 @@ describe('SigninCallbackPage', () => {
     expect(auth.signIn).toHaveBeenCalledWith('/restaurants');
   });
 
+  it('tries again for the kitchen whose dish the guest chose', async () => {
+    sessionStorage.setItem('talabat.rememberedDish', JSON.stringify({ restaurantId: 7, productId: 101, quantity: 1 }));
+    auth.completeSignInCallback.mockRejectedValue(new Error('expired'));
+    error.set({ code: 'callback_failed', message: 'Sign-in could not be completed.' });
+    fixture = TestBed.createComponent(SigninCallbackPage);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('button') as HTMLButtonElement).click();
+    sessionStorage.clear();
+    expect(auth.signIn).toHaveBeenCalledWith('/restaurants/7');
+  });
+
   it('never interpolates hostile error, error_description, or state query values', async () => {
     auth.completeSignInCallback.mockRejectedValue(
       new Error('error=access_denied&error_description=You are banned&state=attacker-state'),

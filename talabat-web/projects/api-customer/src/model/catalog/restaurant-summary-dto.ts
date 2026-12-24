@@ -7,6 +7,7 @@
  * https://openapi-generator.tech
  * Do not edit the class manually.
  */
+import { RestaurantOpenState } from './restaurant-open-state';
 
 
 export interface RestaurantSummaryDto { 
@@ -15,5 +16,10 @@ export interface RestaurantSummaryDto {
     description: string;
     imageUrl: string | null;
     isActive: boolean;
+    opensAt: string;
+    closesAt: string;
+    openState: RestaurantOpenState;
 }
+
+
 

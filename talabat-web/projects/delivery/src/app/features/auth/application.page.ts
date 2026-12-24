@@ -8,6 +8,7 @@ import { DELIVERY_AUTH_OPTIONS } from '../../core/auth/delivery-auth-options';
 import { DeliveryErrorCode } from '../../core/errors/delivery-error-code';
 import { isDeliveryError } from '../../core/errors/is-delivery-error';
 import { AccessUnavailableComponent } from '../../ui/access-unavailable.component';
+import { StatePanelComponent } from '../../ui/state-panel.component';
 
 type FailureView = 'no-application' | 'session-ended' | 'access-unavailable' | 'retryable';
 
@@ -18,27 +19,27 @@ type FailureView = 'no-application' | 'session-ended' | 'access-unavailable' | '
  * - `PendingApproval`: under review, with no time promised (an Admin decides, and the API gives no date).
  * - `Rejected`: not approved, with Sign out.
  * - `Approved` while the token still lacks the role: Continue signs in again, so Identity issues a token with it.
- * - 404 `DeliveryAgentApplicationNotFound`: this account has none, with Sign out only.
+ * - 404 `DeliveryAgentApplicationNotFound`: this account has none. It says how to apply (specs/008 D27), with Sign out only.
  * - `SessionExpired` (401): the auth interceptor has already cleared the session once; the person chooses to sign in
  *   again, so the page never starts a sign-in by itself. `AccessDenied` (403): Sign out only, no retry, no sign-in.
  */
 @Component({
   selector: 'tal-application-page',
-  imports: [AccessUnavailableComponent, ButtonComponent, ErrorStateComponent, SpinnerComponent],
+  imports: [AccessUnavailableComponent, ButtonComponent, ErrorStateComponent, SpinnerComponent, StatePanelComponent],
   template: `
     @if (application.isLoading()) {
       <tal-spinner label="Checking your application" />
     } @else if (failure(); as view) {
       @switch (view) {
         @case ('no-application') {
-          <h1 class="tal-ops-page-title">This account has no Delivery Agent Application</h1>
-          <p class="text-muted-ink">Sign out, then sign in with the account you applied with.</p>
-          <tal-button class="mt-6 w-full" variant="secondary" (pressed)="signOut()">Sign out</tal-button>
+          <tal-state-panel icon="person" heading="This isn’t an agent account" detail="To apply, sign out and choose “Create an account” with another email." [level]="1">
+            <tal-button class="tal-button--fluid mt-2" variant="secondary" (pressed)="signOut()">Sign out</tal-button>
+          </tal-state-panel>
         }
         @case ('session-ended') {
-          <h1 class="tal-ops-page-title">Your session has ended</h1>
-          <p class="text-muted-ink">Sign in again to see your application.</p>
-          <tal-button class="mt-6 w-full" size="lg" (pressed)="signInAgain()">Sign in again</tal-button>
+          <tal-state-panel icon="lock" heading="Your session has ended" detail="Sign in again to see your application." [level]="1">
+            <tal-button class="tal-button--fluid mt-2" (pressed)="signInAgain()">Sign in again</tal-button>
+          </tal-state-panel>
         }
         @case ('access-unavailable') {
           <tal-access-unavailable />
@@ -46,7 +47,7 @@ type FailureView = 'no-application' | 'session-ended' | 'access-unavailable' | '
         @default {
           <h1 class="tal-ops-page-title">Your application</h1>
           <tal-error-state
-            title="We could not load your application"
+            title="We couldn’t load your application"
             description="Check your connection and try again."
             (retry)="application.reload()"
           />
@@ -55,26 +56,24 @@ type FailureView = 'no-application' | 'session-ended' | 'access-unavailable' | '
     } @else {
       @switch (status()) {
         @case ('PendingApproval') {
-          <h1 class="tal-ops-page-title">Your application is under review</h1>
-          <p class="text-muted-ink">
-            An Admin is reviewing your Delivery Agent Application. You can start taking deliveries once it is approved.
-          </p>
-          <tal-button class="mt-6 w-full" variant="secondary" (pressed)="signOut()">Sign out</tal-button>
+          <tal-state-panel icon="clock" heading="We’re reading your application" detail="You can start when it’s approved." [level]="1">
+            <tal-button class="tal-button--fluid mt-2" variant="secondary" (pressed)="signOut()">Sign out</tal-button>
+          </tal-state-panel>
         }
         @case ('Rejected') {
-          <h1 class="tal-ops-page-title">Your application was not approved</h1>
-          <p class="text-muted-ink">This account cannot work as a Delivery Agent.</p>
-          <tal-button class="mt-6 w-full" variant="secondary" (pressed)="signOut()">Sign out</tal-button>
+          <tal-state-panel icon="cross" heading="Not approved" detail="This account can’t work as an agent." [level]="1">
+            <tal-button class="tal-button--fluid mt-2" variant="secondary" (pressed)="signOut()">Sign out</tal-button>
+          </tal-state-panel>
         }
         @case ('Approved') {
-          <h1 class="tal-ops-page-title">Your application was approved</h1>
-          <p class="text-muted-ink">Continue to sign in again with your new agent access.</p>
-          <tal-button class="mt-6 w-full" size="lg" (pressed)="signInAgain()">Continue</tal-button>
+          <tal-state-panel icon="tick" heading="You’re in!" detail="Sign in once more to start." [level]="1">
+            <tal-button class="tal-button--fluid mt-2" (pressed)="signInAgain()">Continue</tal-button>
+          </tal-state-panel>
         }
         @default {
           <h1 class="tal-ops-page-title">Your application</h1>
           <tal-error-state
-            title="We could not read your application"
+            title="We couldn’t read your application"
             description="Try again in a moment."
             (retry)="application.reload()"
           />

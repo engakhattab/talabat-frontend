@@ -5,7 +5,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { signal } from '@angular/core';
 import { AUTH_APP_OPTIONS, AuthStore } from '@talabat/core-auth';
 import { APP_CONFIG } from '@talabat/core-config';
-import { CatalogApiService } from '@talabat/api-customer';
+import { CatalogApiService, RestaurantOpenState } from '@talabat/api-customer';
 import { of } from 'rxjs';
 
 import { routes } from './app.routes';
@@ -13,9 +13,8 @@ import { CUSTOMER_AUTH_OPTIONS } from './core/auth/customer-auth-options';
 import { CUSTOMER_POLL_INTERVALS } from './core/config/customer-poll-intervals';
 import { ProfileStore } from './core/profile/profile.store';
 import { HeaderComponent } from './layout/header.component';
-import { CartEntryBarComponent } from './layout/cart-entry-bar.component';
 import { RestaurantCardComponent } from './features/catalog/components/restaurant-card.component';
-import { CartStore } from './features/cart/cart.store';
+import { CartStore } from './core/cart/cart.store';
 
 describe('Routing and Navigation Architecture', () => {
   let router: Router;
@@ -23,7 +22,19 @@ describe('Routing and Navigation Architecture', () => {
 
   const mockCatalogApi = {
     getRestaurants: vi.fn().mockReturnValue(of({ items: [], page: 1, pageSize: 20, totalCount: 0 })),
-    getRestaurantMenu: vi.fn().mockReturnValue(of({ restaurantId: 1, restaurantName: 'Test', products: [] })),
+    getRestaurantMenu: vi.fn().mockReturnValue(
+      of({
+        restaurantId: 1,
+        restaurantName: 'Test',
+        products: [],
+        description: 'Test description',
+        imageUrl: null,
+        isOpen: true,
+        opensAt: '10:00:00',
+        closesAt: '23:00:00',
+        openState: RestaurantOpenState.Open,
+      }),
+    ),
   };
 
   const mockProfileStore = {
@@ -60,10 +71,14 @@ describe('Routing and Navigation Architecture', () => {
     error: signal(null).asReadonly(),
     notice: signal(null).asReadonly(),
     isMutating: signal(false).asReadonly(),
-    mutatingProductId: signal(null).asReadonly(),
+    isReading: signal(false).asReadonly(),
+    outdated: signal(false).asReadonly(),
+    locked: signal(false).asReadonly(),
+    restaurantId: signal(null).asReadonly(),
+    dismissNotice: vi.fn(),
+    readAgain: vi.fn().mockResolvedValue(true),
     loadCart: vi.fn().mockResolvedValue(undefined),
     reload: vi.fn().mockResolvedValue(undefined),
-    updateQuantity: vi.fn().mockResolvedValue(undefined),
     removeItem: vi.fn().mockResolvedValue(undefined),
     clearCart: vi.fn().mockResolvedValue(undefined),
   };
@@ -104,7 +119,7 @@ describe('Routing and Navigation Architecture', () => {
   it('navigates to canonical /cart page when authenticated with profile', async () => {
     await harness.navigateByUrl('/cart');
     expect(router.url).toBe('/cart');
-    expect(harness.routeNativeElement?.querySelector('tal-cart-page')).toBeTruthy();
+    expect(harness.routeNativeElement?.querySelector('tal-tray-page')).toBeTruthy();
   });
 
   it('navigates to canonical /profile page when authenticated', async () => {
@@ -137,13 +152,11 @@ describe('Routing and Navigation Architecture', () => {
     expect(hrefs).toContain('/orders');
   });
 
-  it('CartEntryBar component renders absolute routerLink for /cart', () => {
-    const fixture = TestBed.createComponent(CartEntryBarComponent);
+  it('Header component renders the tray button as an absolute routerLink for /cart', () => {
+    const fixture = TestBed.createComponent(HeaderComponent);
     fixture.detectChanges();
 
-    const link = fixture.nativeElement.querySelector('a') as HTMLAnchorElement;
-    expect(link).toBeTruthy();
-    expect(link.getAttribute('href')).toBe('/cart');
+    expect((fixture.nativeElement as HTMLElement).querySelector('a[href="/cart"]')).toBeTruthy();
   });
 
   it('RestaurantCard component renders link to absolute /restaurants/:restaurantId', () => {
@@ -154,6 +167,9 @@ describe('Routing and Navigation Architecture', () => {
       description: 'Test',
       imageUrl: null,
       isActive: true,
+      opensAt: '10:00:00',
+      closesAt: '23:00:00',
+      openState: RestaurantOpenState.Open,
     });
     fixture.detectChanges();
 

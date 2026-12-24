@@ -1,154 +1,172 @@
-import { CdkTrapFocus } from '@angular/cdk/a11y';
-import { NgTemplateOutlet } from '@angular/common';
-import { BreakpointObserver } from '@angular/cdk/layout';
-import { Component, ElementRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
-import { filter, map } from 'rxjs';
+import { Component, computed, inject, input } from '@angular/core';
+import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthStore } from '@talabat/core-auth';
-import { ButtonComponent } from '@talabat/shared-ui';
-import { ProfileStore } from '../core/profile/profile.store';
+import { ButtonComponent, LogoComponent } from '@talabat/shared-ui';
 
-/** At and above this width the full navigation fits on one row; below it the header shows a menu button (D5). */
-const WIDE_LAYOUT_QUERY = '(min-width: 768px)';
+import { RememberedDishStore } from '../core/cart-entry/remembered-dish.store';
+import { doorOf } from '../core/delivery-address/address-copy';
+import { AddressSheetService } from '../core/delivery-address/address-sheet.service';
+import { DeliveryAddressStore } from '../core/delivery-address/delivery-address.store';
+import { injectWideLayout } from '../core/viewport/wide-layout';
+import { MAIN_LINKS } from './main-links';
+import { PageScene } from './page-scene';
+import { TrayButtonComponent } from './tray-button.component';
 
+/**
+ * The top row of every Customer page (DESIGN.md §5.4). A wide screen has the links here; a phone has them as tabs
+ * (`TabBarComponent`). A guest sees the logo and "Sign in", a customer where the next order goes and the tray,
+ * unless the tray already stands beside the page.
+ *
+ * On a phone the row lies on the picture of a market or kitchen page. The customer's name and "Sign out" are in "You".
+ */
 @Component({
   selector: 'tal-header',
-  imports: [CdkTrapFocus, ButtonComponent, NgTemplateOutlet, RouterLink, RouterLinkActive],
+  imports: [ButtonComponent, LogoComponent, RouterLink, RouterLinkActive, TrayButtonComponent],
   template: `
-    <header class="border-b border-line bg-cream">
-      <div class="mx-auto flex min-h-16 w-full max-w-6xl items-center justify-between gap-4 px-3 py-2 sm:px-6 lg:px-9">
-        <a
-          class="shrink-0 font-display text-2xl font-medium text-ink no-underline transition-colors hover:text-action focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action focus-visible:ring-offset-2"
-          routerLink="/restaurants"
-        >
-          Talabat
-        </a>
+    <header
+      class="pt-[env(safe-area-inset-top)]"
+      [class]="onPicture() ? 'absolute inset-x-0 top-0 z-30' : 'border-b border-line bg-canvas'"
+    >
+      <div
+        class="flex w-full items-center"
+        [class]="
+          onPicture()
+            ? 'gap-2.5 px-4 pt-3'
+            : besideTray()
+              ? 'min-h-16 gap-4 px-8.5 py-2'
+              : 'mx-auto min-h-16 max-w-6xl gap-3 px-5 py-2 md:gap-4'
+        "
+      >
+        @if (onPicture() && scene() === 'kitchen') {
+          <a
+            class="grid size-11.5 flex-none place-items-center rounded-tal-md bg-canvas text-ink no-underline ring-[1.5px] ring-line hover:bg-soft"
+            routerLink="/restaurants"
+            aria-label="Back to the market"
+          >
+            <svg
+              class="tal-icon-directional size-5.5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m15 5-7 7 7 7"></path>
+            </svg>
+          </a>
+        } @else if (!onPicture() || !address()) {
+          <a
+            class="flex min-h-[42px] shrink-0 items-center rounded-tal-xs no-underline"
+            [class]="onPicture() ? 'text-canvas' : 'text-hibiscus'"
+            routerLink="/restaurants"
+          >
+            <tal-logo class="text-[2.125rem]" />
+          </a>
+        }
+
+        @if (address(); as deliverTo) {
+          @if (isWide() || scene() === 'market') {
+            <button
+              type="button"
+              class="flex min-h-11.5 min-w-0 items-center gap-2 rounded-tal-md px-3 text-start"
+              [class]="onPicture() ? 'flex-1 bg-night/90 text-canvas hover:bg-night-card' : 'bg-soft text-ink hover:bg-line'"
+              aria-haspopup="dialog"
+              (click)="sheet.open()"
+            >
+              <svg
+                class="size-5.5 flex-none"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21zM14.5 9.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z"></path>
+              </svg>
+              <span class="flex min-w-0 flex-col leading-tight" [class]="onPicture() ? '' : 'lg:flex-row lg:items-baseline lg:gap-2'">
+                <span class="flex-none text-xs" [class]="onPicture() ? 'text-(--tal-color-on-night-muted)' : 'text-muted-ink'"
+                  >Deliver to&ngsp;</span
+                >
+                <span class="truncate font-semibold" [title]="deliverTo"><bdi>{{ deliverTo }}</bdi></span>
+              </span>
+              <svg
+                class="ms-auto size-5 flex-none"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="m6 9 6 6 6-6"></path>
+              </svg>
+            </button>
+          }
+        }
 
         @if (isWide()) {
-          <nav class="flex min-w-0 items-center gap-2" aria-label="Main navigation">
-            <ng-container [ngTemplateOutlet]="links" />
-          </nav>
-          <div class="flex min-w-0 items-center gap-2">
-            <ng-container [ngTemplateOutlet]="session" />
-          </div>
-        } @else {
-          <button
-            #menuButton
-            type="button"
-            class="inline-flex min-h-[42px] items-center gap-2 rounded-tal-md px-3 text-sm font-medium text-ink transition-colors hover:bg-sand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action"
-            aria-controls="tal-mobile-menu"
-            [attr.aria-expanded]="menuOpen()"
-            (click)="toggleMenu()"
-          >
-            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-              @if (menuOpen()) {
-                <path d="M6 6l12 12M18 6L6 18"></path>
-              } @else {
-                <path d="M4 7h16M4 12h16M4 17h16"></path>
+          <nav class="ms-auto flex-none" aria-label="Main navigation">
+            <ul class="m-0 flex list-none items-center gap-1 p-0" role="list">
+              @for (link of links; track link.path) {
+                <li>
+                  <a
+                    class="inline-flex min-h-[42px] items-center rounded-tal-sm px-3 text-base text-ink no-underline hover:bg-soft"
+                    [routerLink]="link.path"
+                    routerLinkActive="font-bold"
+                    ariaCurrentWhenActive="page"
+                    >{{ link.label }}</a
+                  >
+                </li>
               }
-            </svg>
-            Menu
-          </button>
-        }
-      </div>
-
-      @if (!isWide() && menuOpen()) {
-        <div
-          id="tal-mobile-menu"
-          class="border-t border-line bg-cream px-3 pb-4 pt-2"
-          #mobileMenu
-          cdkTrapFocus
-          (keydown.escape)="closeMenu()"
-        >
-          <nav class="flex flex-col" aria-label="Main navigation">
-            <ng-container [ngTemplateOutlet]="links" />
+            </ul>
           </nav>
-          <div class="mt-2 flex flex-col items-start gap-2 border-t border-line pt-3">
-            <ng-container [ngTemplateOutlet]="session" />
-          </div>
+        }
+
+        <div class="flex flex-none items-center gap-2.5" [class.ms-auto]="!isWide()">
+          @if (signedIn()) {
+            @if (!besideTray()) {
+              <tal-tray-button />
+            }
+          } @else {
+            <tal-button [variant]="onPicture() ? 'secondary' : 'primary'" [busy]="auth.busy()" (pressed)="signIn()"
+              >Sign in</tal-button
+            >
+          }
         </div>
-      }
+      </div>
     </header>
-
-    <ng-template #links>
-      <a [class]="linkClass" routerLink="/restaurants" routerLinkActive="text-action font-semibold">Restaurants</a>
-      @if (signedIn()) {
-        <a [class]="linkClass" routerLink="/profile" routerLinkActive="text-action font-semibold">Profile</a>
-        <a [class]="linkClass" routerLink="/orders" routerLinkActive="text-action font-semibold">Orders</a>
-      }
-    </ng-template>
-
-    <ng-template #session>
-      @if (signedIn()) {
-        <span class="min-w-0 max-w-44 truncate text-sm text-muted-ink" [title]="greeting()">{{ greeting() }}</span>
-        <tal-button variant="ghost" [busy]="auth.busy()" (click)="signOut()">Sign out</tal-button>
-      } @else {
-        <span class="text-sm text-muted-ink">Browsing as guest</span>
-        <tal-button [busy]="auth.busy()" (click)="signIn()">Sign in</tal-button>
-      }
-    </ng-template>
   `,
 })
 export class HeaderComponent {
   protected readonly auth = inject(AuthStore);
-  private readonly profileStore = inject(ProfileStore);
+  private readonly deliveryAddress = inject(DeliveryAddressStore);
+  protected readonly sheet = inject(AddressSheetService);
+  private readonly rememberedDish = inject(RememberedDishStore);
   private readonly router = inject(Router);
 
-  protected readonly linkClass =
-    'inline-flex min-h-[42px] items-center rounded-tal-md px-3 text-sm font-medium text-ink no-underline transition-colors hover:text-action focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action focus-visible:ring-offset-2';
+  /** The picture the page starts with, if it has one. */
+  readonly scene = input<PageScene | null>(null);
+  /** Whether the tray stands beside the page, so nobody needs a way to it. */
+  readonly besideTray = input(false);
 
-  protected readonly isWide = toSignal(
-    inject(BreakpointObserver)
-      .observe(WIDE_LAYOUT_QUERY)
-      .pipe(map((state) => state.matches)),
-    { initialValue: false },
-  );
-  protected readonly menuOpen = signal(false);
-  private readonly menuButton = viewChild<ElementRef<HTMLButtonElement>>('menuButton');
-  private readonly mobileMenu = viewChild<ElementRef<HTMLElement>>('mobileMenu');
-  private readonly injector = inject(Injector);
-
+  protected readonly links = MAIN_LINKS;
+  protected readonly isWide = injectWideLayout();
+  protected readonly onPicture = computed(() => !this.isWide() && this.scene() !== null);
   protected readonly signedIn = computed(() => this.auth.initialized() && this.auth.isAuthenticated());
-
-  protected readonly greeting = computed(() => {
-    const profile = this.profileStore.profile();
-    if (profile?.fullName) return profile.fullName;
-    const user = this.auth.user();
-    if (user?.displayName) return user.displayName;
-    return 'Signed in';
+  /** Where the next order goes, as in "14, 26 July Street". */
+  protected readonly address = computed(() => {
+    const address = this.signedIn() ? this.deliveryAddress.selected() : null;
+    return address && doorOf(address);
   });
 
-  constructor() {
-    this.router.events
-      .pipe(
-        filter((event) => event instanceof NavigationEnd),
-        takeUntilDestroyed(),
-      )
-      .subscribe(() => this.menuOpen.set(false));
-  }
-
-  protected toggleMenu(): void {
-    const opening = !this.menuOpen();
-    this.menuOpen.set(opening);
-    if (opening) {
-      // Move focus into the panel once it is rendered; cdkTrapFocus then keeps Tab inside it.
-      afterNextRender(() => this.mobileMenu()?.nativeElement.querySelector<HTMLElement>('a, button')?.focus(), {
-        injector: this.injector,
-      });
-    }
-  }
-
-  protected closeMenu(): void {
-    this.menuOpen.set(false);
-    this.menuButton()?.nativeElement.focus();
-  }
-
   protected signIn(): void {
+    // Whoever signs in with this button isn't asking for the dish they tapped earlier.
+    this.rememberedDish.forget();
     void this.auth.signIn(this.router.url).catch(() => undefined);
-  }
-
-  protected signOut(): void {
-    void this.auth.signOut().catch(() => undefined);
   }
 }

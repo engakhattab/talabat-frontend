@@ -2,6 +2,8 @@ import { Component, inject } from '@angular/core';
 import { AuthStore } from '@talabat/core-auth';
 import { ButtonComponent } from '@talabat/shared-ui';
 
+import { StatePanelComponent } from './state-panel.component';
+
 /**
  * The access-unavailable view (design D23, catalogue #32): the server refused this account (403 `AccessDenied`).
  * Sign out is the only action. There is no retry, because asking again gets the same answer, and no automatic
@@ -9,11 +11,12 @@ import { ButtonComponent } from '@talabat/shared-ui';
  */
 @Component({
   selector: 'tal-access-unavailable',
-  imports: [ButtonComponent],
+  imports: [ButtonComponent, StatePanelComponent],
+  host: { class: 'flex flex-1 flex-col' },
   template: `
-    <h1 class="tal-ops-page-title">Access unavailable</h1>
-    <p class="text-muted-ink">This account cannot use the agent app. Sign out to switch accounts.</p>
-    <tal-button class="mt-6 w-full" variant="secondary" (pressed)="signOut()">Sign out</tal-button>
+    <tal-state-panel icon="lock" heading="Access unavailable" detail="This account can’t use the agent app. Sign out to use another one." [level]="1">
+      <tal-button class="tal-button--fluid mt-2" variant="secondary" (pressed)="signOut()">Sign out</tal-button>
+    </tal-state-panel>
   `,
 })
 export class AccessUnavailableComponent {

@@ -1,111 +1,88 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { DeliveriesApiService, DeliveryHistoryResponse } from '@talabat/api-delivery';
-import {
-  EmptyStateComponent,
-  ErrorStateComponent,
-  SpinnerComponent,
-  StatusChipComponent,
-} from '@talabat/shared-ui';
-import { formatDateTime } from '@talabat/shared-util';
+import { ErrorStateComponent, OrderRingComponent, SpinnerComponent } from '@talabat/shared-ui';
 import { firstValueFrom } from 'rxjs';
 
 import { isAccessDenied } from '../../core/errors/is-access-denied';
 import { AccessUnavailableComponent } from '../../ui/access-unavailable.component';
-import { addressLine } from '../../ui/address-line';
-import { DELIVERY_STATUS_COPY } from '../../ui/delivery-status-copy';
-import { FULFILLMENT_REASON_COPY } from '../../ui/fulfillment-reason-copy';
+import { StatePanelComponent } from '../../ui/state-panel.component';
+import { timeOfDay } from '../../ui/time-of-day';
+import { deliveryEnding } from './delivery-ending';
+import { historyDays } from './history-days';
 
 /** Where the read of the history stands. */
 type HistoryLoadState = 'loading' | 'failed' | 'denied' | 'loaded';
 
 /**
- * "Your deliveries" (design D19, user stories 51–56): every delivery the agent was assigned, from
- * `GET /api/agent/deliveries/history`, in the order the API returns it (newest first), active ones included. There
- * is no pagination and no client filter: the backend decides what belongs here. Status is written in words; a time
- * the API returns as null shows "—", never a guessed value; a reason is shown whenever the API returns one.
+ * History (board 67; specs/007 D19): every delivery the agent holds or finished, from
+ * `GET /api/agent/deliveries/history`, in the order the API returns it, under the day it was taken. There is no
+ * pagination and no client filter: the backend decides what belongs here. An order that was given back isn't in it
+ * (specs/008 D28), so no sentence here promises one.
  */
 @Component({
   selector: 'tal-history-page',
-  imports: [AccessUnavailableComponent, EmptyStateComponent, ErrorStateComponent, SpinnerComponent, StatusChipComponent],
+  imports: [AccessUnavailableComponent, ErrorStateComponent, OrderRingComponent, SpinnerComponent, StatePanelComponent],
   template: `
-    @if (accessDenied()) {
-      <tal-access-unavailable />
-    } @else {
-      <h1 class="tal-ops-page-title">Your deliveries</h1>
-      <section data-testid="history">
-        @if (loadState() === 'loaded') {
-          @if (deliveries().length === 0) {
-            <tal-empty-state
-              title="No deliveries yet"
-              description="Deliveries you claim from the queue appear here."
+    <div class="tal-ops-body tal-ops-body--first">
+      @if (accessDenied()) {
+        <tal-access-unavailable />
+      } @else {
+        <h1 class="tal-ops-page-title">History</h1>
+        <section class="flex flex-1 flex-col" data-testid="history">
+          @if (loadState() === 'loaded') {
+            @for (day of days(); track $index) {
+              <h2 class="mb-1 mt-4 font-semibold text-muted-ink">{{ day.title }}</h2>
+              <ul class="m-0 list-none p-0">
+                @for (row of day.rows; track row.delivery.id) {
+                  <li
+                    class="flex items-center gap-3 border-b border-line py-3"
+                    data-testid="history-record"
+                    [attr.data-delivery-id]="row.delivery.id"
+                  >
+                    <tal-order-ring class="shrink-0" [filled]="row.ending.filled" [state]="row.ending.state" [size]="44" />
+                    <div class="min-w-0 flex-1">
+                      <h3 class="m-0 break-words text-base font-semibold">
+                        <bdi>{{ row.delivery.buildingNumber }}, {{ row.delivery.street }}</bdi>
+                      </h3>
+                      <p class="m-0 text-muted-ink" data-testid="record-status">
+                        {{ row.ending.words }}@if (row.ending.at; as at) {&ngsp;at <time [attr.datetime]="at">{{ timeOf(at) }}</time>}
+                      </p>
+                    </div>
+                    <span class="font-semibold"><span class="sr-only">Order </span>#{{ row.delivery.orderId }}</span>
+                  </li>
+                }
+              </ul>
+            } @empty {
+              <tal-state-panel icon="list" heading="Nothing here yet" detail="Your deliveries show up here, with how they ended." />
+            }
+          } @else if (loadState() === 'failed') {
+            <tal-error-state
+              title="We couldn’t load your deliveries"
+              description="Check your connection and try again."
+              (retry)="load()"
             />
           } @else {
-            <ul class="flex flex-col gap-3">
-              @for (delivery of deliveries(); track delivery.id) {
-                <li data-testid="history-record" [attr.data-delivery-id]="delivery.id">
-                  <article class="tal-card p-4">
-                    <p class="mb-2 font-semibold" data-testid="record-status">
-                      <tal-status-chip [label]="statusCopy[delivery.status]" tone="neutral" />
-                    </p>
-                    <h2 class="text-sm font-semibold text-muted-ink">Deliver to</h2>
-                    <p class="mt-1">
-                      {{ address(delivery) }}
-                    </p>
-                    <dl class="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-                      <dt class="text-muted-ink">Assigned</dt>
-                      <dd class="m-0" data-testid="assigned-at">
-                        @if (delivery.assignedAt; as at) {
-                          <time [attr.datetime]="at">{{ localTime(at) }}</time>
-                        } @else {
-                          —
-                        }
-                      </dd>
-                      <dt class="text-muted-ink">Handed over</dt>
-                      <dd class="m-0" data-testid="delivered-at">
-                        @if (delivery.deliveredAt; as at) {
-                          <time [attr.datetime]="at">{{ localTime(at) }}</time>
-                        } @else {
-                          —
-                        }
-                      </dd>
-                    </dl>
-                    @if (delivery.reasonCode; as code) {
-                      <p class="mt-2 font-semibold text-clay-ink" data-testid="record-reason">
-                        Reason: {{ reasonCopy[code] }}
-                      </p>
-                    }
-                  </article>
-                </li>
-              }
-            </ul>
+            <tal-spinner label="Loading your deliveries" />
           }
-        } @else if (loadState() === 'failed') {
-          <tal-error-state
-            title="We could not load your deliveries"
-            description="Check your connection and try again."
-            (retry)="load()"
-          />
-        } @else {
-          <tal-spinner label="Loading your deliveries" />
-        }
-      </section>
-    }
+        </section>
+      }
+    </div>
   `,
 })
 export class HistoryPage {
   private readonly deliveriesApi = inject(DeliveriesApiService);
 
   protected readonly loadState = signal<HistoryLoadState>('loading');
-  /** The server refused this account (403): the access-unavailable view, with no retry (catalogue #32). */
+  /** The server refused this account (403): the access-unavailable view, with no retry (specs/007, test 32). */
   protected readonly accessDenied = computed(() => this.loadState() === 'denied');
-  protected readonly deliveries = signal<readonly DeliveryHistoryResponse[]>([]);
-  protected readonly statusCopy = DELIVERY_STATUS_COPY;
-  protected readonly reasonCopy = FULFILLMENT_REASON_COPY;
-
-  /** The API sends UTC instants; the agent reads them in the device's local time. */
-  protected readonly localTime = (instant: string): string => formatDateTime(instant);
-  protected readonly address = (delivery: DeliveryHistoryResponse): string =>
-    addressLine(delivery.street, delivery.buildingNumber, delivery.floor, delivery.city);
+  private readonly deliveries = signal<readonly DeliveryHistoryResponse[]>([]);
+  protected readonly days = computed(() =>
+    historyDays(this.deliveries(), new Date()).map((day) => ({
+      title: day.title,
+      rows: day.deliveries.map((delivery) => ({ delivery, ending: deliveryEnding(delivery) })),
+    })),
+  );
+  protected readonly timeOf = timeOfDay;
 
   constructor() {
     void this.load();

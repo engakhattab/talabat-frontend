@@ -13,7 +13,7 @@ Angular 22 SPAs for a Talabat-style food-delivery platform. Two apps exist: **Cu
 
 | Project | Path alias | Purpose |
 |---|---|---|
-| `customer` (app, port 4200) | — | Customer SPA: catalog, menu, onboarding, profile/addresses, cart, checkout, orders |
+| `customer` (app, port 4200) | — | Customer SPA: market, menu, onboarding, profile/addresses, tray (cart and checkout on one page), orders |
 | `delivery` (app, port 4300) | — | Delivery Agent SPA: sign-in + `/application` states, Availability, queue + claim, active delivery lifecycle, history; Delivery skin (`DESIGN.md` §8.1) |
 | `api-customer` | `@talabat/api-customer` | **Generated** client for the Customer API — never hand-edit |
 | `api-delivery` | `@talabat/api-delivery` | **Generated** client for the Delivery API — never hand-edit |
@@ -52,10 +52,9 @@ App layout: `projects/<app>/src/app/{core,layout,ui,features/<feature>}`, with l
   - `docs/design/otlob-design-report-2026-12.md` and its boards: what a screen looks like and what a state means. Look at
     the board before you build or change a screen.
   - `talabat-web/DESIGN.md`: the tokens, sizes, components and rules for code.
-  - Phase 6b builds boards 60–68, the first version; the decisions are in `specs/008-otlob-first-version/design.md`.
+  - The Customer and Delivery apps follow boards 60–68, the first version; the decisions are in `specs/008-otlob-first-version/design.md`.
   - A board isn't a feature list. `ROADMAP.md`, Design coverage, says which phase builds each part; leave out anything the
     API can't send.
-  - Until Phase 6b ships, `styles.css` still holds the old look (direction A): see `DESIGN.md` §11 before a UI fix.
   - Users see "Otlob"; code, packages and client ids stay "Talabat".
 - **Naming**: `*.page.ts`, `*.component.ts`, `*.store.ts`, `*.guard.ts`, `*.interceptor.ts`, `*.pipe.ts`; one public
   symbol per file; barrels only at library roots. Strict TS — no `any`, no non-null assertions on API data.

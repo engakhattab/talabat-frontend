@@ -22,11 +22,11 @@ export async function signInAsAgent(page: Page, email: string, password: string)
   for (const key of SENSITIVE_QUERY_KEYS) {
     expect(url.searchParams.has(key), `callback URL still contains '${key}'`).toBe(false);
   }
-  await expect(page.getByRole('heading', { name: 'Queue', level: 1 })).toBeVisible();
+  await expect(page.getByTestId('queue')).toBeVisible();
 }
 
 /** Moves with the app's bottom navigation (keeps the in-memory session). */
-export async function openTab(page: Page, label: 'Queue' | 'Active' | 'History', path: string): Promise<void> {
+export async function openTab(page: Page, label: 'Work' | 'Delivery' | 'History', path: string): Promise<void> {
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: label }).click();
   await page.waitForURL((url) => url.origin === DELIVERY_SPA_URL && url.pathname === path);
 }

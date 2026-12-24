@@ -1,7 +1,7 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { RestaurantSummaryDto } from '@talabat/api-customer';
+import { RestaurantOpenState, RestaurantSummaryDto } from '@talabat/api-customer';
 
 import { RestaurantCardComponent } from './restaurant-card.component';
 
@@ -28,10 +28,10 @@ describe('RestaurantCardComponent', () => {
     // The API owns the URL: the card renders it byte for byte, never building one.
     expect(image.getAttribute('src')).toBe(imageUrl);
     expect(image.getAttribute('alt')).toBe('');
-    expect(host.querySelector('h2')?.textContent?.trim()).toBe(restaurant.name);
+    expect(host.querySelector('h3')?.textContent?.trim()).toBe(restaurant.name);
   });
 
-  it('restaurant card renders the sand placeholder without an icon when imageUrl is null', () => {
+  it('restaurant card renders the soft placeholder without an icon when imageUrl is null', () => {
     const fixture = TestBed.createComponent(RestaurantCardComponent);
     fixture.componentRef.setInput('restaurant', restaurant);
     fixture.detectChanges();
@@ -40,8 +40,8 @@ describe('RestaurantCardComponent', () => {
     const placeholder = host.querySelector('[data-image-placeholder]');
     expect(host.querySelector('img')).toBeNull();
     expect(placeholder).toBeTruthy();
-    expect(placeholder?.classList.contains('bg-sand')).toBe(true);
-    expect(host.querySelector('svg')).toBeNull();
+    expect(placeholder?.classList.contains('bg-soft')).toBe(true);
+    expect(placeholder?.querySelector('svg')).toBeNull();
   });
 
   it('uses an accessible fallback when the restaurant has no image', () => {
@@ -104,4 +104,7 @@ const restaurant: RestaurantSummaryDto = {
   description: 'Test description',
   imageUrl: null,
   isActive: true,
+  opensAt: '10:00:00',
+  closesAt: '23:00:00',
+  openState: RestaurantOpenState.Open,
 };

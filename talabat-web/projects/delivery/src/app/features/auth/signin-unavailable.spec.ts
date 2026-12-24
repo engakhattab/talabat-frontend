@@ -33,6 +33,7 @@ describe('Delivery sign-in that cannot start', () => {
       initialize: vi.fn().mockResolvedValue(null),
       startSignIn: vi.fn().mockRejectedValue(new TypeError('Failed to fetch')),
       completeSignInCallback: vi.fn(),
+      renew: vi.fn().mockResolvedValue(null),
       startSignOut: vi.fn().mockResolvedValue(undefined),
       completeSignOutCallback: vi.fn().mockResolvedValue(undefined),
       clearSession: vi.fn().mockResolvedValue(undefined),
@@ -173,7 +174,7 @@ describe('Delivery sign-in that cannot start', () => {
       await open('/signin-unavailable');
 
       expect(router.url).toBe('/queue');
-      expect(heading()).toBe('Queue');
+      expect(heading()).toBe('You’re online');
       expect(oidc.startSignIn).not.toHaveBeenCalled();
     });
   });

@@ -25,20 +25,20 @@ function accessRoute(path: string, title: string, loadComponent: LoadComponent, 
  *   server says Busy, otherwise `/queue`).
  */
 export const routes: Routes = [
-  accessRoute('signin-callback', 'Signing in · Talabat Agent', () =>
+  accessRoute('signin-callback', 'Signing in · Otlob Agent', () =>
     import('./features/auth/signin-callback.page').then((m) => m.SigninCallbackPage),
   ),
-  accessRoute('signout-callback', 'Signed out · Talabat Agent', () =>
+  accessRoute('signout-callback', 'Signed out · Otlob Agent', () =>
     import('./features/auth/signout-callback.page').then((m) => m.SignoutCallbackPage),
   ),
   {
-    ...accessRoute('signin-unavailable', 'Sign-in is not available · Talabat Agent', () =>
+    ...accessRoute('signin-unavailable', 'Sign-in is not available · Otlob Agent', () =>
       import('./features/auth/signin-unavailable.page').then((m) => m.SigninUnavailablePage),
     ),
     canActivate: [signinUnavailableGuard],
   },
   {
-    ...accessRoute('application', 'Your application · Talabat Agent', () =>
+    ...accessRoute('application', 'Your application · Otlob Agent', () =>
       import('./features/auth/application.page').then((m) => m.ApplicationPage),
       true,
     ),
@@ -53,23 +53,23 @@ export const routes: Routes = [
       { path: '', pathMatch: 'full', canActivate: [availabilityHomeGuard], children: [] },
       {
         path: 'queue',
-        title: 'Queue · Talabat Agent',
+        title: 'Work · Otlob Agent',
         loadComponent: () => import('./features/queue/queue.page').then((m) => m.QueuePage),
       },
       {
         path: 'active',
-        title: 'Active delivery · Talabat Agent',
+        title: 'Delivery · Otlob Agent',
         loadComponent: () =>
           import('./features/active-delivery/active-delivery.page').then((m) => m.ActiveDeliveryPage),
       },
       {
         path: 'history',
-        title: 'Your deliveries · Talabat Agent',
+        title: 'History · Otlob Agent',
         loadComponent: () => import('./features/history/history.page').then((m) => m.HistoryPage),
       },
       {
         path: '**',
-        title: 'Page not found · Talabat Agent',
+        title: 'Page not found · Otlob Agent',
         loadComponent: () => import('./features/not-found/not-found.page').then((m) => m.NotFoundPage),
       },
     ],

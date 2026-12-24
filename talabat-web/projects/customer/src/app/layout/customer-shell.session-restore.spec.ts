@@ -13,7 +13,7 @@ import {
   provideAuthSessionRestore,
 } from '@talabat/core-auth';
 import { CUSTOMER_AUTH_OPTIONS } from '../core/auth/customer-auth-options';
-import { CartStore } from '../features/cart/cart.store';
+import { CartStore } from '../core/cart/cart.store';
 import { ProfileStore } from '../core/profile/profile.store';
 
 import { CustomerShellComponent } from './customer-shell.component';
@@ -32,6 +32,7 @@ class FakeOidcAdapter implements OidcAdapter {
   initialize = vi.fn<() => Promise<OidcSession | null>>().mockResolvedValue(null);
   startSignIn = vi.fn<(returnUrl: string) => Promise<void>>().mockResolvedValue(undefined);
   completeSignInCallback = vi.fn<(url: string) => Promise<OidcSession>>().mockResolvedValue(SESSION);
+  renew = vi.fn<() => Promise<OidcSession | null>>().mockResolvedValue(null);
   startSignOut = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
   completeSignOutCallback = vi.fn<(url: string) => Promise<void>>().mockResolvedValue(undefined);
   clearSession = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
@@ -53,9 +54,9 @@ describe('CustomerShellComponent session restore (D12)', () => {
         { provide: AUTH_CONFIG_READY, useValue: Promise.resolve() },
         { provide: AUTH_APP_OPTIONS, useValue: CUSTOMER_AUTH_OPTIONS },
         provideAuthSessionRestore(),
-        // Wide layout, so the session area is in the header row rather than behind the menu button.
+        // Wide layout, so the session area is in the header row with the customer's name.
         { provide: BreakpointObserver, useValue: { observe: () => of({ matches: true, breakpoints: {} }) } },
-        { provide: CartStore, useValue: { totalItemCount: signal(0).asReadonly() } },
+        { provide: CartStore, useValue: { totalItemCount: signal(0).asReadonly(), status: signal('idle').asReadonly(), isEmpty: signal(true).asReadonly() } },
         { provide: ProfileStore, useValue: { profile: signal(null).asReadonly() } },
       ],
     });
@@ -66,6 +67,10 @@ describe('CustomerShellComponent session restore (D12)', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
+  function buttons(page: HTMLElement): string[] {
+    return Array.from(page.querySelectorAll('button')).map((button) => button.textContent.trim());
+  }
+
   beforeEach(() => {
     adapter = new FakeOidcAdapter();
   });
@@ -74,16 +79,17 @@ describe('CustomerShellComponent session restore (D12)', () => {
     adapter.initialize.mockResolvedValue(SESSION);
     const page = await openPublicRoute();
 
-    expect(page.textContent).toContain('Mona Customer');
-    expect(page.textContent).toContain('Sign out');
-    expect(page.textContent).not.toContain('Browsing as guest');
+    expect(page.querySelector('header a[href="/cart"]')).not.toBeNull();
+    expect(page.querySelector('header a[href="/profile"]')).not.toBeNull();
+    expect(buttons(page)).not.toContain('Sign in');
   });
 
   it('public route stays a guest without error when no Identity session exists', async () => {
     adapter.initialize.mockResolvedValue(null);
     const page = await openPublicRoute();
 
-    expect(page.textContent).toContain('Browsing as guest');
+    expect(buttons(page)).toContain('Sign in');
+    expect(buttons(page)).not.toContain('Sign out');
     expect(page.querySelector('[role="alert"]')).toBeNull();
     expect(adapter.initialize).toHaveBeenCalledTimes(1);
   });

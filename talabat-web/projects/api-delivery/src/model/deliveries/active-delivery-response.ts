@@ -28,6 +28,9 @@ export interface ActiveDeliveryResponse {
     customerPhoneNumber: string | null;
     assignedAt: string | null;
     fulfillmentStatus: OrderFulfillmentStatus;
+    orderTotal: number;
+    dishCount: number;
+    customerFirstName: string;
 }
 export namespace ActiveDeliveryResponse {
 }

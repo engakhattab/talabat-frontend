@@ -2,24 +2,23 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
-import { CatalogApiService, MenuResponse } from '@talabat/api-customer';
+import {
+  CartApiService,
+  CartResponse,
+  CatalogApiService,
+  MenuResponse,
+  RestaurantOpenState,
+} from '@talabat/api-customer';
 import { AuthStore } from '@talabat/core-auth';
 
 import { RestaurantMenuPage } from './restaurant-menu.page';
-import { CartStore } from '../../cart/cart.store';
-import { CartEntryCoordinator } from '../../../core/cart-entry/cart-entry-coordinator.service';
+import { ProfileStore } from '../../../core/profile/profile.store';
 import { AppError, AppErrorCode } from '../../../core/errors/app-error';
 
 describe('RestaurantMenuPage', () => {
-  let component: RestaurantMenuPage;
   let fixture: ComponentFixture<RestaurantMenuPage>;
   let api: { getRestaurantMenu: ReturnType<typeof vi.fn> };
-  let coordinator: { handle: ReturnType<typeof vi.fn> };
-  let cartStore: {
-    isMutating: import('@angular/core').Signal<boolean>;
-    mutatingProductId: import('@angular/core').Signal<number | null>;
-    totalItemCount: import('@angular/core').Signal<number>;
-  };
+  let cartApi: { getCart: ReturnType<typeof vi.fn>; addCartItem: ReturnType<typeof vi.fn>; clearCart: ReturnType<typeof vi.fn> };
   let isAuthenticatedSignal: ReturnType<typeof signal<boolean>>;
   let signInSpy: ReturnType<typeof vi.fn>;
 
@@ -44,19 +43,56 @@ describe('RestaurantMenuPage', () => {
         imageUrl: null,
       },
     ],
+    description: 'Test description',
+    imageUrl: null,
+    isOpen: true,
+    opensAt: '10:00:00',
+    closesAt: '23:00:00',
+    openState: RestaurantOpenState.Open,
   };
 
+  const emptyCart: CartResponse = {
+    id: null,
+    customerId: 12,
+    restaurantId: null,
+    restaurantName: null,
+    status: 'Empty',
+    items: [],
+    total: { amount: 0, currency: 'EGP' },
+  };
+  const cartWithBurger: CartResponse = {
+    ...emptyCart,
+    id: 1,
+    restaurantId: 1,
+    restaurantName: 'Test Restaurant',
+    status: 'Active',
+    items: [
+      {
+        productId: 1,
+        productName: 'Burger',
+        unitPrice: { amount: 50, currency: 'EGP' },
+        quantity: 1,
+        lineTotal: { amount: 50, currency: 'EGP' },
+      },
+    ],
+    total: { amount: 50, currency: 'EGP' },
+  };
+  const refusal = (code: AppErrorCode): AppError => ({ status: 409, code, title: 'Refused', isNetworkError: false });
+
   beforeEach(() => {
+    sessionStorage.clear();
     api = { getRestaurantMenu: vi.fn() };
-    coordinator = { handle: vi.fn().mockResolvedValue('added') };
-    cartStore = {
-      isMutating: signal(false).asReadonly(),
-      mutatingProductId: signal(null).asReadonly(),
-      totalItemCount: signal(0).asReadonly(),
+    cartApi = {
+      getCart: vi.fn().mockReturnValue(of(emptyCart)),
+      addCartItem: vi.fn().mockReturnValue(of(cartWithBurger)),
+      clearCart: vi.fn().mockReturnValue(of(null)),
     };
     isAuthenticatedSignal = signal(true);
     signInSpy = vi.fn().mockResolvedValue(undefined);
   });
+
+  const addButton = (): HTMLButtonElement =>
+    (fixture.nativeElement as HTMLElement).querySelector('button[aria-label="Add Burger to your tray"]') as HTMLButtonElement;
 
   function createPage(restaurantId: string) {
     TestBed.configureTestingModule({
@@ -64,8 +100,14 @@ describe('RestaurantMenuPage', () => {
       providers: [
         provideRouter([]),
         { provide: CatalogApiService, useValue: api },
-        { provide: CartEntryCoordinator, useValue: coordinator },
-        { provide: CartStore, useValue: cartStore },
+        { provide: CartApiService, useValue: cartApi },
+        {
+          provide: ProfileStore,
+          useValue: {
+            profile: signal(null).asReadonly(),
+            ensureLoaded: vi.fn().mockResolvedValue({ kind: 'loaded' }),
+          },
+        },
         {
           provide: AuthStore,
           useValue: {
@@ -82,7 +124,6 @@ describe('RestaurantMenuPage', () => {
 
     fixture = TestBed.createComponent(RestaurantMenuPage);
     fixture.componentRef.setInput('restaurantId', restaurantId);
-    component = fixture.componentInstance;
     fixture.detectChanges();
   }
 
@@ -92,7 +133,7 @@ describe('RestaurantMenuPage', () => {
 
     createPage('1');
 
-    expect(fixture.nativeElement.textContent).toContain('Loading menu');
+    expect(fixture.nativeElement.textContent).toContain('Loading the menu');
   });
 
   it('renders populated menu', async () => {
@@ -104,7 +145,7 @@ describe('RestaurantMenuPage', () => {
 
     expect(fixture.nativeElement.textContent).toContain('Test Restaurant');
     expect(fixture.nativeElement.textContent).toContain('Burger');
-    expect(fixture.nativeElement.textContent).toContain('Unavailable');
+    expect(fixture.nativeElement.textContent).toContain('Ran out');
   });
 
   it('shows not-found for invalid restaurant ID', async () => {
@@ -112,7 +153,7 @@ describe('RestaurantMenuPage', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Restaurant not found');
+    expect(fixture.nativeElement.textContent).toContain('We can’t find this kitchen');
     expect(api.getRestaurantMenu).not.toHaveBeenCalled();
   });
 
@@ -124,17 +165,17 @@ describe('RestaurantMenuPage', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Restaurant not found');
+    expect(fixture.nativeElement.textContent).toContain('We can’t find this kitchen');
   });
 
   it('shows empty state when no products', async () => {
-    api.getRestaurantMenu.mockReturnValue(of({ restaurantId: 1, restaurantName: 'Empty', products: [] }));
+    api.getRestaurantMenu.mockReturnValue(of({ ...menuResponse, restaurantName: 'Empty', products: [] }));
 
     createPage('1');
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('No items available');
+    expect(fixture.nativeElement.textContent).toContain('No dishes yet');
   });
 
   it('shows retryable error for network failure', async () => {
@@ -148,102 +189,98 @@ describe('RestaurantMenuPage', () => {
     expect(fixture.nativeElement.textContent).toContain('Try again');
   });
 
-  it('delegates an add-to-cart click to the cart coordinator', async () => {
+  it('sends one of the dish when the customer taps "+"', async () => {
     api.getRestaurantMenu.mockReturnValue(of(menuResponse));
 
     createPage('1');
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const addButton = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll('button'),
-    ).find((el: Element) => el.textContent?.includes('Add to cart')) as HTMLButtonElement;
-    addButton.click();
+    addButton().click();
 
-    expect(coordinator.handle).toHaveBeenCalledWith({ restaurantId: 1, productId: 1 });
+    await fixture.whenStable();
+
+    expect(cartApi.addCartItem).toHaveBeenCalledExactlyOnceWith({
+      addCartItemRequest: { restaurantId: 1, productId: 1, quantity: 1 },
+    });
   });
 
   it('shows success feedback after a confirmed add', async () => {
     api.getRestaurantMenu.mockReturnValue(of(menuResponse));
-    coordinator.handle.mockResolvedValue('added');
 
     createPage('1');
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const addButton = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll('button'),
-    ).find((el: Element) => el.textContent?.includes('Add to cart')) as HTMLButtonElement;
-    addButton.click();
+    addButton().click();
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Added to your cart');
+    expect(fixture.nativeElement.textContent).toContain('On your tray: 1');
   });
 
   it('shows success feedback after a cross-restaurant clear-and-add resolution', async () => {
     api.getRestaurantMenu.mockReturnValue(of(menuResponse));
-    coordinator.handle.mockResolvedValue('conflict-resolved');
+    cartApi.addCartItem.mockReturnValueOnce(throwError(() => refusal(AppErrorCode.CrossRestaurantCart)));
 
     createPage('1');
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const addButton = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll('button'),
-    ).find((el: Element) => el.textContent?.includes('Add to cart')) as HTMLButtonElement;
-    addButton.click();
+    addButton().click();
+    const answer = await vi.waitFor(() => {
+      const button = Array.from(document.querySelectorAll('button')).find((b) => b.textContent.includes('Start a'));
+      if (!button) throw new Error('the question is not open');
+      return button;
+    });
+    answer.click();
+    await vi.waitFor(() => expect(cartApi.addCartItem).toHaveBeenCalledTimes(2));
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Added to your cart');
+    expect(fixture.nativeElement.textContent).toContain('On your tray: 1');
   });
 
   it('does not show success feedback when the addition fails', async () => {
     api.getRestaurantMenu.mockReturnValue(of(menuResponse));
-    coordinator.handle.mockResolvedValue('error');
+    cartApi.addCartItem.mockReturnValue(throwError(() => refusal(AppErrorCode.ProductUnavailable)));
 
     createPage('1');
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const addButton = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll('button'),
-    ).find((el: Element) => el.textContent?.includes('Add to cart')) as HTMLButtonElement;
-    addButton.click();
+    addButton().click();
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).not.toContain('Added to your cart');
+    expect(fixture.nativeElement.textContent).not.toContain('On your tray: 1');
   });
 
   it('starts authentication when an anonymous customer adds to cart', async () => {
     api.getRestaurantMenu.mockReturnValue(of(menuResponse));
     isAuthenticatedSignal.set(false);
-    coordinator.handle.mockResolvedValue('authentication-started');
 
     createPage('1');
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const addButton = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll('button'),
-    ).find((el: Element) => el.textContent?.includes('Add to cart')) as HTMLButtonElement;
-    addButton.click();
+    addButton().click();
     await fixture.whenStable();
 
     expect(signInSpy).toHaveBeenCalled();
   });
 
-  it('disables the add control for unavailable products', async () => {
+  it('has no add control for a dish that ran out', async () => {
     api.getRestaurantMenu.mockReturnValue(of(menuResponse));
 
     createPage('1');
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const buttons = fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>;
-    const unavailable = Array.from(buttons).find((b) => b.textContent?.includes('Unavailable'));
-    expect(unavailable?.disabled).toBe(true);
+    const pizza = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('article')).find((card) =>
+      card.textContent.includes('Pizza'),
+    );
+    expect(pizza?.textContent).toContain('Ran out');
+    expect(pizza?.querySelector('button')).toBeNull();
   });
 });

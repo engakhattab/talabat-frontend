@@ -21,6 +21,8 @@ export interface PendingDeliveryResponse {
     pickupCity: string;
     createdAt: string;
     fulfillmentStatus: OrderFulfillmentStatus;
+    orderTotal: number;
+    dishCount: number;
 }
 export namespace PendingDeliveryResponse {
 }

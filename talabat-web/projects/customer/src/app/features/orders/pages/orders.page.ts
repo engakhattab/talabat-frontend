@@ -1,130 +1,110 @@
-import { Component, computed, inject, resource, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
-import { OrdersApiService, OrderListResponse, OrderSummaryDto } from '@talabat/api-customer';
-import {
-  ButtonComponent,
-  EmptyStateComponent,
-  ErrorStateComponent,
-  SpinnerComponent,
-  StatusChipComponent,
-} from '@talabat/shared-ui';
-import { CountPipe, formatDateTime, MoneyPipe } from '@talabat/shared-util';
+import { Component, DestroyRef, computed, effect, inject, resource, signal, untracked } from '@angular/core';
+import { Router } from '@angular/router';
+import { OrdersApiService, OrderListResponse } from '@talabat/api-customer';
+import { ButtonComponent, EmptyStateComponent, ErrorStateComponent, OrderRingComponent } from '@talabat/shared-ui';
+import { formatStageTime } from '@talabat/shared-util';
 import { firstValueFrom } from 'rxjs';
 
 import { CUSTOMER_POLL_INTERVALS } from '../../../core/config/customer-poll-intervals';
-import { OrderProgressDotsComponent } from '../components/order-progress-dots.component';
-import { ORDER_STATUS_COPY } from '../copy/order-status-copy';
-import { createPollScheduler } from '../polling/poll-scheduler';
-import { AppError, AppErrorCode } from '../../../core/errors/app-error';
+import { AppError, AppErrorCode, isAppError } from '../../../core/errors/app-error';
+import { adviceFor } from '../../../core/errors/error-advice';
+import { ActiveOrdersStore } from '../../../core/orders/active-orders.store';
+import { orderStage } from '../../../core/orders/order-stage';
+import { UnansweredOrderStore } from '../../../core/placed-order/unanswered-order.store';
+import { createPollScheduler } from '../../../core/polling/poll-scheduler';
+import { ActiveOrderCardComponent } from '../components/active-order-card.component';
+import { EarlierOrderRowComponent } from '../components/earlier-order-row.component';
 
+/** The customer's orders (board 63): what is on its way first, then the rest, a page at a time. */
 @Component({
   selector: 'tal-orders-page',
   imports: [
+    ActiveOrderCardComponent,
     ButtonComponent,
-    CountPipe,
+    EarlierOrderRowComponent,
     EmptyStateComponent,
     ErrorStateComponent,
-    MoneyPipe,
-    OrderProgressDotsComponent,
-    RouterLink,
-    SpinnerComponent,
-    StatusChipComponent,
+    OrderRingComponent,
   ],
   template: `
     <div class="mx-auto w-full max-w-2xl">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <h1 class="font-display text-[1.75rem] leading-[2.125rem] font-bold text-ink">
-          Your Orders
-        </h1>
+      <div class="flex min-h-11 flex-wrap items-center justify-between gap-x-3">
+        <h1 class="tal-display m-0 text-[2.125rem]">Your orders</h1>
         @if (orders.hasValue()) {
-          <tal-button
-            ariaLabel="Refresh orders"
-            [disabled]="orders.isLoading()"
-            variant="secondary"
-            (pressed)="refresh()"
-          >
+          <tal-button ariaLabel="Refresh orders" [disabled]="orders.isLoading()" variant="ghost" (pressed)="refresh()">
             Refresh
           </tal-button>
         }
       </div>
 
-      @if (refreshFailed() && orders.hasValue()) {
-        <p role="status" class="mt-4 rounded-tal-md border border-line bg-sand px-3 py-2 text-sm text-ink">
-          Couldn't refresh your orders. We'll keep trying.
-        </p>
-      }
-
-      @if (showSpinner()) {
-        <div class="mt-6 grid min-h-56 place-items-center rounded-tal-md bg-white shadow-tal-sm">
-          <tal-spinner label="Loading your orders" />
-        </div>
-      } @else if (ordersError()) {
-        <div class="mt-6">
-          <tal-error-state
-            [description]="ordersErrorDescription()"
-            [title]="ordersErrorTitle()"
-            (retry)="retryOrders()"
-          />
-        </div>
-      } @else if (orders.value(); as response) {
-        @if (response.items.length === 0) {
-          <div class="mt-6">
-            <tal-empty-state
-              actionLabel="Browse restaurants"
-              description="You have not placed any orders yet. Browse restaurants to get started."
-              title="No orders yet"
-              (action)="browseRestaurants()"
-            />
-          </div>
-        } @else {
-          <ul class="mt-6 flex list-none flex-col gap-3 p-0" role="list">
-            @for (order of response.items; track order.id) {
-              <li>
-                <a
-                  routerLink="/orders/{{ order.id }}"
-                  class="block rounded-tal-md border border-line bg-white p-4 shadow-tal-sm no-underline transition-shadow hover:shadow-tal-md"
-                >
-                  <div class="flex items-center justify-between gap-3">
-                    <span class="font-display text-[1.125rem] leading-6 font-semibold text-ink">
-                      Order <span class="font-mono">#{{ order.id }}</span>
-                    </span>
-                    <span class="text-sm leading-5 text-muted-ink">{{ formatDateTime(order.placedAt) }}</span>
-                  </div>
-                  <p class="mt-1 break-words text-sm font-medium text-ink">{{ order.restaurantName }}</p>
-                  <div class="mt-2 flex flex-wrap items-center gap-3">
-                    <tal-status-chip
-                      [label]="statusCopy[order.status].label"
-                      [tone]="statusCopy[order.status].tone"
-                    />
-                    <tal-order-progress-dots [status]="order.status" />
-                    <span aria-hidden="true" class="tal-icon-directional ms-auto text-lg text-muted-ink">›</span>
-                  </div>
-                  <div class="mt-2 flex items-center justify-between gap-3">
-                    <span class="text-sm leading-5 text-muted-ink">{{ order.itemCount | talCount: 'item' }}</span>
-                    <span class="text-base font-semibold text-ink">{{ order.total | talMoney }}</span>
-                  </div>
-                </a>
-              </li>
-            }
-          </ul>
-
-          <nav aria-label="Order history pagination" class="mt-6 flex items-center justify-between">
-            <tal-button
-              ariaLabel="Previous page"
-              [disabled]="currentPage() === 1"
-              size="lg"
-              variant="secondary"
-              (pressed)="previousPage()"
+      <div class="empty:hidden" role="status">
+        @if (orders.hasValue() && staleSince(); as time) {
+          <div class="mt-3 flex items-center gap-3 rounded-tal-md bg-saffron-tint px-4 py-3">
+            <svg
+              class="size-6.5 flex-none"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
             >
+              <path d="M12 4 21 20H3zM12 10v4.5M12 17v.3"></path>
+            </svg>
+            <div>
+              <p class="m-0 font-semibold">Not up to date since {{ time }}</p>
+              <p class="m-0 text-[0.8125rem]">{{ active().length > 0 ? 'Trying again by itself.' : 'Press Refresh to try again.' }}</p>
+            </div>
+          </div>
+        }
+      </div>
+
+      @if (showShapes()) {
+        <p class="tal-visually-hidden" role="status">Loading your orders</p>
+        <div class="mt-4 grid gap-3" aria-hidden="true">
+          @for (shape of [1, 2, 3, 4]; track shape) {
+            <div class="flex items-center gap-3.5 rounded-tal-lg bg-soft px-4 py-3">
+              <span class="size-10 flex-none rounded-full bg-line"></span>
+              <span class="grid min-h-13 flex-1 content-center gap-2">
+                <span class="h-4 w-2/5 rounded-tal-xs bg-line"></span>
+                <span class="h-3 w-3/5 rounded-tal-xs bg-line"></span>
+              </span>
+            </div>
+          }
+        </div>
+      } @else if (ordersError(); as error) {
+        <div class="mt-6">
+          <tal-error-state title="We couldn’t load your orders" [description]="adviceFor(error)" (retry)="refresh()" />
+        </div>
+      } @else if (orders.value()?.items?.length) {
+        <div [class.grayscale]="staleSince() !== null">
+          @if (active().length > 0) {
+            <ul class="m-0 mt-4 grid list-none gap-3 p-0" role="list" aria-label="On their way">
+              @for (order of active(); track order.id) {
+                <li><tal-active-order-card [order]="order" /></li>
+              }
+            </ul>
+          }
+          @if (earlier().length > 0) {
+            <h2 class="m-0 mt-6 mb-2.5 text-[0.9375rem] font-semibold">Earlier</h2>
+            <ul class="m-0 grid list-none gap-3 p-0" role="list">
+              @for (order of earlier(); track order.id) {
+                <li><tal-earlier-order-row [order]="order" /></li>
+              }
+            </ul>
+          }
+        </div>
+
+        @if (totalPages() > 1) {
+          <nav aria-label="Order history pagination" class="mt-6 flex items-center justify-between gap-3">
+            <tal-button ariaLabel="Previous page" [disabled]="currentPage() === 1" variant="secondary" (pressed)="previousPage()">
               Previous
             </tal-button>
-            <span class="text-sm leading-5 text-muted-ink">
-              Page {{ currentPage() }} of {{ totalPages() }}
-            </span>
+            <span class="text-sm text-muted-ink">Page {{ currentPage() }} of {{ totalPages() }}</span>
             <tal-button
               ariaLabel="Next page"
               [disabled]="currentPage() >= totalPages()"
-              size="lg"
               variant="secondary"
               (pressed)="nextPage()"
             >
@@ -135,11 +115,13 @@ import { AppError, AppErrorCode } from '../../../core/errors/app-error';
       } @else {
         <div class="mt-6">
           <tal-empty-state
-            actionLabel="Browse restaurants"
-            description="You have not placed any orders yet. Browse restaurants to get started."
+            actionLabel="See who’s open"
+            description="Your first one will show up here."
             title="No orders yet"
-            (action)="browseRestaurants()"
-          />
+            (action)="openMarket()"
+          >
+            <tal-order-ring state-drawing [filled]="0" [size]="72" />
+          </tal-empty-state>
         </div>
       }
     </div>
@@ -151,14 +133,15 @@ export class OrdersPage {
 
   readonly pageSize = 10;
   readonly currentPage = signal(1);
-  protected readonly formatDateTime = formatDateTime;
+  protected readonly adviceFor = adviceFor;
 
+  private readonly activeOrders = inject(ActiveOrdersStore);
+  private readonly unanswered = inject(UnansweredOrderStore);
   private readonly pollIntervals = inject(CUSTOMER_POLL_INTERVALS);
-  protected readonly statusCopy = ORDER_STATUS_COPY;
 
-  private readonly refreshFailedState = signal(false);
-  /** True while the shown page is stale because the last poll or refresh failed (spec D13). */
-  readonly refreshFailed = this.refreshFailedState.asReadonly();
+  /** Since when the shown page is old, because the last poll or refresh failed (specs/008, D34). */
+  protected readonly staleSince = signal<string | null>(null);
+  private lastAnswer: Date | null = null;
   /** Last page that loaded successfully; a failed poll keeps showing it. */
   private lastLoaded: OrderListResponse | null = null;
 
@@ -167,13 +150,32 @@ export class OrdersPage {
     poll: () => this.orders.reload(),
   });
 
+  private isGone = false;
+
+  constructor() {
+    // An order without an answer turned out to have arrived: the list on the screen may be older than it.
+    let waitingFor: number | null = null;
+    effect(() => {
+      const customer = this.unanswered.exists() ? this.activeOrders.customerId() : null;
+      const isSettled = customer === null && waitingFor !== null && waitingFor === this.activeOrders.customerId();
+      waitingFor = customer;
+      if (isSettled) untracked(() => this.orders.reload());
+    });
+    // A late answer is for nobody: the strip has asked for itself by then.
+    inject(DestroyRef).onDestroy(() => (this.isGone = true));
+  }
+
   readonly orders = resource({
     params: () => this.currentPage(),
     loader: ({ params: page }) => this.loadOrders(page),
   });
 
-  /** Spinner only for a first load or a page change; a poll or refresh keeps the shown list. */
-  protected readonly showSpinner = computed(
+  protected readonly active = computed(() => this.shown().filter((order) => !orderStage(order).isOver));
+  protected readonly earlier = computed(() => this.shown().filter((order) => orderStage(order).isOver));
+  private readonly shown = computed(() => (this.orders.hasValue() ? this.orders.value().items : []));
+
+  /** Only for a first load or a page change; a poll or refresh keeps the shown list. */
+  protected readonly showShapes = computed(
     () => this.orders.status() === 'loading' || (this.orders.isLoading() && !this.orders.hasValue()),
   );
 
@@ -197,22 +199,6 @@ export class OrdersPage {
         };
   });
 
-  protected readonly ordersErrorTitle = computed(() =>
-    this.ordersError()?.isNetworkError
-      ? 'Cannot reach the server'
-      : 'Your orders could not be loaded',
-  );
-
-  protected readonly ordersErrorDescription = computed(() =>
-    this.ordersError()?.isNetworkError
-      ? 'Check your connection and try again.'
-      : 'Please try again in a moment.',
-  );
-
-  protected retryOrders(): void {
-    this.orders.reload();
-  }
-
   protected refresh(): void {
     this.orders.reload();
   }
@@ -225,18 +211,21 @@ export class OrdersPage {
     this.currentPage.set(this.currentPage() + 1);
   }
 
-  protected browseRestaurants(): void {
+  protected openMarket(): void {
     void this.router.navigateByUrl('/restaurants');
   }
 
   private async loadOrders(page: number): Promise<OrderListResponse> {
+    const customer = this.activeOrders.customerId();
     try {
       const response = await firstValueFrom(this.api.getOrders({ page, pageSize: this.pageSize }));
       if (page > 1 && response.items.length === 0) {
         this.currentPage.set(1);
       }
       this.lastLoaded = response;
-      this.refreshFailedState.set(false);
+      this.lastAnswer = new Date();
+      this.staleSince.set(null);
+      if (page === 1 && !this.isGone) this.activeOrders.heardAll(customer, response.items);
       // One request for the current page, and only while it shows a non-terminal order (spec D13).
       this.poller.settled({ ok: true, keepPolling: hasActiveOrder(response) });
       return response;
@@ -244,7 +233,7 @@ export class OrdersPage {
       const shown = this.lastLoaded;
       if (shown !== null && shown.page === page) {
         // A failed poll or refresh keeps the shown orders and backs off (spec D13).
-        this.refreshFailedState.set(true);
+        this.staleSince.set(formatStageTime(this.lastAnswer?.toISOString()));
         this.poller.settled({ ok: false, keepPolling: hasActiveOrder(shown) });
         return shown;
       }
@@ -255,23 +244,11 @@ export class OrdersPage {
 }
 
 function hasActiveOrder(response: OrderListResponse): boolean {
-  return response.items.some((order) => !ORDER_STATUS_COPY[order.status].terminal);
+  return response.items.some((order) => !orderStage(order).isOver);
 }
 
 function toResourceError(error: unknown): Error {
   if (!isAppError(error)) return new Error('Something went wrong');
 
   return Object.assign(new Error(error.title), error);
-}
-
-function isAppError(error: unknown): error is AppError {
-  if (typeof error !== 'object' || error === null) return false;
-
-  const candidate = error as Partial<AppError>;
-  return (
-    typeof candidate.status === 'number' &&
-    typeof candidate.code === 'string' &&
-    typeof candidate.title === 'string' &&
-    typeof candidate.isNetworkError === 'boolean'
-  );
 }

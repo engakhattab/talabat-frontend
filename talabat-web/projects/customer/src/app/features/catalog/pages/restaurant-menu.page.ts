@@ -1,191 +1,311 @@
-import { Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
-import { CatalogApiService, MenuResponse } from '@talabat/api-customer';
-import { EmptyStateComponent, ErrorStateComponent, SpinnerComponent } from '@talabat/shared-ui';
+import { Component, computed, effect, inject, input, linkedSignal, resource, untracked } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import { CatalogApiService, MenuProductDto, MenuResponse } from '@talabat/api-customer';
 import { AuthStore } from '@talabat/core-auth';
-import { Subject, switchMap, of, catchError, map } from 'rxjs';
+import { EmptyStateComponent, ErrorStateComponent, PlateComponent, StripComponent } from '@talabat/shared-ui';
+import { MoneyPipe } from '@talabat/shared-util';
+import { firstValueFrom } from 'rxjs';
 
-import { MenuHeaderComponent } from '../components/menu-header.component';
-import { MenuProductCardComponent, CartEntryRequest } from '../components/menu-product-card.component';
-import { CartEntryCoordinator } from '../../../core/cart-entry/cart-entry-coordinator.service';
-import { CartStore } from '../../cart/cart.store';
-import { AppError, AppErrorCode } from '../../../core/errors/app-error';
+import { CartStore } from '../../../core/cart/cart.store';
+import { AppErrorCode } from '../../../core/errors/app-error';
+import { adviceFor } from '../../../core/errors/error-advice';
+import { isClosed, openStateWords } from '../../../core/kitchen/open-state-copy';
+import { injectTrayColumnRoom } from '../../../core/viewport/wide-layout';
+import { MenuProductCardComponent } from '../components/menu-product-card.component';
+import { KitchenTrayStore, TrayChange } from '../kitchen-tray.store';
+import { fromResourceError, toResourceError } from '../resource-error';
 
-type MenuViewState =
-  | 'invalid-parameter'
-  | 'loading'
-  | 'error-retryable'
-  | 'not-found'
-  | 'empty'
-  | 'populated';
+/** The dishes on the first screen: the browser fetches their photos at once. */
+const EAGER_PHOTOS = 4;
 
+/**
+ * A kitchen (boards 60 and 65): its photo, hours and dishes, with the counters of the tray on them. Whether it is open
+ * comes from the menu itself, so a direct link is as right as a tap in the market (#59). The area at the bottom is
+ * sticky and in the normal flow: it takes its own room and never covers the last dish.
+ */
 @Component({
   selector: 'tal-restaurant-menu-page',
   imports: [
     EmptyStateComponent,
     ErrorStateComponent,
-    MenuHeaderComponent,
     MenuProductCardComponent,
-    SpinnerComponent,
+    MoneyPipe,
+    PlateComponent,
+    RouterLink,
+    StripComponent,
   ],
+  providers: [KitchenTrayStore],
+  host: { class: 'flex flex-1 flex-col' },
   template: `
-    @if (viewState() === 'loading') {
-      <div class="grid min-h-56 place-items-center rounded-tal-md bg-white shadow-tal-sm">
-        <tal-spinner label="Loading menu" />
-      </div>
-    } @else if (viewState() === 'error-retryable') {
-      <tal-error-state
-        [description]="errorDetail()"
-        [title]="errorTitle()"
-        (retry)="reload()"
-      />
-    } @else if (viewState() === 'invalid-parameter' || viewState() === 'not-found') {
-      <tal-error-state
-        description="We couldn't find this restaurant. It may have moved or is no longer available."
-        title="Restaurant not found"
-        (retry)="goBack()"
-      />
-    } @else if (viewState() === 'empty') {
-      <tal-empty-state
-        description="This restaurant has no items available right now."
-        title="No items available"
-        actionLabel="Back to restaurants"
-        (action)="goBack()"
-      />
-    } @else if (menu(); as m) {
-      <tal-menu-header [restaurantName]="m.restaurantName" />
-      <ul class="grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3" role="list">
-        @for (product of m.products; track product.id) {
-          <li>
-            <tal-menu-product-card
-              [product]="product"
-              [restaurantId]="m.restaurantId"
-              [busy]="cartStore.isMutating() && cartStore.mutatingProductId() === product.id"
-              [justAdded]="recentlyAddedProductId() === product.id"
-              (cartEntry)="onCartEntry($event)"
+    @if (menu(); as kitchen) {
+      <div class="relative isolate flex-none md:flex md:min-h-68 md:flex-col md:justify-end">
+        <div class="relative h-[12.875rem] overflow-hidden bg-night-card md:absolute md:inset-0 md:-z-10 md:h-full">
+          @if (photo(); as url) {
+            <img
+              alt=""
+              [src]="url"
+              class="size-full object-cover"
+              [class]="closed() ? 'brightness-80 grayscale-80' : ''"
+              decoding="async"
+              loading="eager"
+              fetchpriority="high"
+              (error)="photo.set(null)"
             />
-          </li>
+          }
+          <!-- The photo is dark where words or buttons stand on it: at the top on a phone, at the bottom on a wide screen. -->
+          <div
+            class="absolute inset-0 bg-linear-to-b from-night/80 to-night/0 to-50% md:bg-linear-to-t md:from-night/90 md:via-night/70 md:via-45% md:to-100%"
+          ></div>
+        </div>
+        <div
+          class="tal-page-width relative -mt-[1.875rem] rounded-t-tal-xl bg-canvas pt-[1.125rem] md:mt-0 md:flex md:items-center md:gap-5 md:rounded-none md:bg-transparent md:pt-24 md:pb-6 md:text-canvas"
+        >
+          @if (words(); as label) {
+            <div
+              class="absolute end-6 -top-[2.125rem] grid size-19 place-items-center rounded-full bg-canvas text-ink md:static md:size-24 md:flex-none"
+              aria-hidden="true"
+            >
+              <tal-plate [open]="!closed()" [size]="60" [label]="label" labelHidden />
+            </div>
+          }
+          <div class="min-w-0 break-words">
+            <!-- The first line of a long name turns before it reaches the plate. -->
+            <span class="float-end h-6 w-24 md:hidden" aria-hidden="true"></span>
+            <h1 class="tal-display text-[2.125rem] md:text-[2.625rem]">{{ kitchen.restaurantName }}</h1>
+            <p class="mt-1 md:mt-2">
+              @if (words(); as label) {
+                <b class="font-semibold">{{ label }}</b>
+                <span class="hidden md:inline" aria-hidden="true">&ngsp;·&ngsp;</span>
+              }
+              <span class="mt-0.5 block text-muted-ink md:mt-0 md:inline md:text-canvas">{{ kitchen.description }}</span>
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="tal-page-width flex-1 pb-6 md:pt-6 md:pb-10">
+        @if (closed()) {
+          <div class="mt-3 flex items-center gap-3 rounded-tal-lg bg-soft px-4 py-3 md:mt-0 md:mb-5">
+            <svg
+              class="size-6 flex-none"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM12 7v5.5l3.5 2"></path>
+            </svg>
+            <p>
+              <b class="block font-semibold">You can look around</b>
+              <span class="text-[0.8125rem]">Adding dishes starts when it opens.</span>
+            </p>
+          </div>
         }
-      </ul>
+
+        <h2 class="tal-visually-hidden">Menu</h2>
+        @if (kitchen.products.length > 0) {
+          <ul class="mt-1.5 grid list-none p-0 md:mt-0 md:grid-cols-2 md:gap-4" role="list">
+            @for (dish of kitchen.products; track dish.id) {
+              <li>
+                <tal-menu-product-card
+                  [product]="dish"
+                  [restaurantId]="kitchen.restaurantId"
+                  [quantity]="tray.quantityOf(dish.id)"
+                  [orderable]="!closed() && !cart.locked()"
+                  [eager]="$index < eagerPhotos"
+                  (cartEntry)="add(kitchen, dish)"
+                  (takeOff)="takeOff(dish)"
+                />
+              </li>
+            }
+          </ul>
+        } @else {
+          <tal-empty-state title="No dishes yet" description="This kitchen hasn’t put anything on its menu." />
+        }
+      </div>
+
+      <div class="sticky bottom-0 z-20 flex-none">
+        <!-- Always on the page, so a screen reader hears what appears in it. -->
+        <div role="status" class="mx-auto w-full max-w-xl px-3">
+          @if (tray.news(); as news) {
+            <tal-strip class="mb-3" [heading]="news.heading" [detail]="news.detail">
+              <span
+                strip-start
+                class="grid size-9 flex-none place-items-center rounded-tal-sm"
+                [class]="news.good ? 'bg-mint' : 'bg-night-card'"
+              >
+                <svg
+                  class="size-5"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path [attr.d]="news.good ? 'm5 12.5 4.5 4.5L19 7.5' : 'M12 4 21 20H3zM12 10v4.5M12 17v.3'"></path>
+                </svg>
+              </span>
+            </tal-strip>
+          } @else {
+            <span class="tal-visually-hidden">{{ tray.spoken() }}</span>
+          }
+        </div>
+        @if (dishesFromHere() || closed()) {
+          <div class="border-t border-line bg-canvas pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+            <div class="tal-page-width">
+              @if (dishesFromHere(); as count) {
+                <a
+                  class="flex min-h-15 items-center gap-3 rounded-tal-md bg-action px-4 py-2 text-[1.0625rem] font-semibold text-canvas no-underline hover:bg-action-hover"
+                  routerLink="/cart"
+                >
+                  <span class="grid size-8 flex-none place-items-center rounded-[0.625rem] bg-canvas/20 font-bold">{{ count }}</span>
+                  <span class="flex-1">
+                    <span class="tal-visually-hidden">{{ count === 1 ? 'dish' : 'dishes' }}.&ngsp;</span>See your tray
+                  </span>
+                  <span class="flex-none font-bold">{{ cart.total() | talMoney }}</span>
+                </a>
+              } @else {
+                <a
+                  class="flex min-h-14 items-center justify-center rounded-tal-md border-[1.5px] border-ink bg-canvas px-4 py-2 text-[1.0625rem] font-semibold text-ink no-underline hover:bg-soft"
+                  routerLink="/restaurants"
+                  >See who’s open now</a
+                >
+              }
+            </div>
+          </div>
+        }
+      </div>
+    } @else if (notFound()) {
+      <div class="tal-page-width pt-24 pb-8">
+        <tal-empty-state
+          title="We can’t find this kitchen"
+          description="The link may be old."
+          actionLabel="See who’s open"
+          (action)="openMarket()"
+        />
+      </div>
+    } @else if (error()) {
+      <div class="tal-page-width pt-24 pb-8">
+        <tal-error-state title="We couldn’t load this kitchen" [description]="errorAdvice()" (retry)="menuResource.reload()" />
+      </div>
+    } @else {
+      <div role="status">
+        <span class="tal-visually-hidden">Loading the menu</span>
+        <div class="motion-safe:animate-pulse" aria-hidden="true">
+          <div class="h-[12.875rem] bg-line md:h-68"></div>
+          <div class="tal-page-width relative -mt-[1.875rem] rounded-t-tal-xl bg-canvas pt-5 md:mt-0">
+            <div class="h-8 w-1/2 rounded-tal-xs bg-line md:hidden"></div>
+            <div class="mt-3 h-4 w-1/3 rounded-tal-xs bg-line md:hidden"></div>
+            <div class="mt-3 grid md:grid-cols-2 md:gap-4">
+              @for (shape of [1, 2, 3, 4]; track shape) {
+                <div class="flex h-33 gap-3 border-b border-line py-3.5 md:rounded-tal-lg md:border-0 md:p-4 md:shadow-tal-sm">
+                  <div class="flex-1">
+                    <div class="h-4 w-1/2 rounded-tal-xs bg-line"></div>
+                    <div class="mt-2.5 h-3.5 w-4/5 rounded-tal-xs bg-line"></div>
+                    <div class="mt-2.5 h-3.5 w-1/4 rounded-tal-xs bg-line"></div>
+                  </div>
+                  <div class="h-21 w-28 flex-none rounded-tal-lg bg-line"></div>
+                </div>
+              }
+            </div>
+          </div>
+        </div>
+      </div>
     }
   `,
 })
-export class RestaurantMenuPage implements OnInit {
+export class RestaurantMenuPage {
   private readonly api = inject(CatalogApiService);
-  private readonly destroyRef = inject(DestroyRef);
-  private readonly cartEntryCoordinator = inject(CartEntryCoordinator);
-  protected readonly cartStore = inject(CartStore);
   private readonly auth = inject(AuthStore);
   private readonly router = inject(Router);
+  protected readonly cart = inject(CartStore);
+  protected readonly tray = inject(KitchenTrayStore);
+
+  protected readonly eagerPhotos = EAGER_PHOTOS;
 
   readonly restaurantId = input.required<string>();
 
-  private readonly stateSignal = signal<MenuViewState>('loading');
-  private readonly menuSignal = signal<MenuResponse | null>(null);
-  private readonly errorSignal = signal<AppError | null>(null);
-  private readonly reload$ = new Subject<void>();
-  private readonly recentlyAddedProductIdState = signal<number | null>(null);
-  private recentlyAddedTimer: number | undefined;
-
-  protected readonly recentlyAddedProductId = this.recentlyAddedProductIdState.asReadonly();
-
   private readonly parsedId = computed<number | undefined>(() => parseRestaurantId(this.restaurantId()));
 
-  protected readonly viewState = computed<MenuViewState>(() => {
-    if (this.parsedId() === undefined) return 'invalid-parameter';
-    return this.stateSignal();
+  protected readonly menuResource = resource({
+    params: () => this.parsedId(),
+    loader: ({ params }) => this.loadMenu(params),
   });
 
-  protected readonly menu = computed<MenuResponse | null>(() => this.menuSignal());
+  /**
+   * The menu on the screen. It stays there while it is read again, and also when that fails: a menu that is a minute old
+   * is worth more than an error page. The menu of another kitchen never stays.
+   */
+  protected readonly menu = linkedSignal<
+    { readonly id: number | undefined; readonly fresh: MenuResponse | undefined },
+    MenuResponse | undefined
+  >({
+    source: () => ({
+      id: this.parsedId(),
+      fresh: this.menuResource.hasValue() ? this.menuResource.value() : undefined,
+    }),
+    computation: ({ id, fresh }, previous) => fresh ?? (previous?.source.id === id ? previous?.value : undefined),
+  });
 
-  protected errorTitle(): string {
-    return this.errorSignal()?.title ?? 'Something went wrong';
+  protected readonly error = computed(() => fromResourceError(this.menuResource.error()));
+  protected readonly errorAdvice = computed(() => adviceFor(this.error()));
+  protected readonly notFound = computed(() => this.parsedId() === undefined || this.error()?.code === AppErrorCode.RestaurantNotFound,
+  );
+
+  protected readonly closed = computed(() => {
+    const menu = this.menu();
+    return menu !== undefined && isClosed(menu);
+  });
+  protected readonly words = computed(() => {
+    const menu = this.menu();
+    return menu ? openStateWords(menu) : null;
+  });
+  /** The kitchen's photo, or `null` when it has none or it did not load. */
+  protected readonly photo = linkedSignal(() => this.menu()?.imageUrl ?? null);
+
+  /** The tray stands beside this page, so nothing at the bottom has to lead to it (D11). */
+  private readonly isBesideTray = injectTrayColumnRoom();
+  /** How many dishes of this kitchen the bar at the bottom counts. Those of another kitchen are behind the button on top. */
+  protected readonly dishesFromHere = computed(() =>
+    !this.isBesideTray() && this.cart.restaurantId() === this.menu()?.restaurantId ? this.cart.totalItemCount() : 0,
+  );
+
+  constructor() {
+    effect(() => {
+      const menu = this.menu();
+      if (!menu || !this.auth.initialized() || !this.auth.isAuthenticated()) return;
+      untracked(() => void this.tray.receiveRememberedDish(menu).then((change) => this.readAgainIf(change)));
+    });
   }
 
-  protected errorDetail(): string {
-    return this.errorSignal()?.detail ?? 'Check your connection and try again.';
+  protected add(menu: MenuResponse, dish: MenuProductDto): void {
+    void this.tray.add(menu, dish).then((change) => this.readAgainIf(change));
   }
 
-  protected reload(): void {
-    this.reload$.next();
+  protected takeOff(dish: MenuProductDto): void {
+    void this.tray.takeOff(dish).then((change) => this.readAgainIf(change));
   }
 
-  protected goBack(): void {
+  protected openMarket(): void {
     void this.router.navigateByUrl('/restaurants');
   }
 
-  protected onCartEntry(request: CartEntryRequest): void {
-    void this.runCartEntry(request);
+  /** The server knows something this menu doesn't: a dish ran out, or the kitchen closed. */
+  private readAgainIf(change: TrayChange): void {
+    if (change === 'refused') this.menuResource.reload();
   }
 
-  private async runCartEntry(request: CartEntryRequest): Promise<void> {
-    const outcome = await this.cartEntryCoordinator.handle(request);
-
-    if (outcome === 'authentication-started') {
-      void this.auth.signIn(this.router.url).catch(() => undefined);
-      return;
+  private async loadMenu(restaurantId: number): Promise<MenuResponse> {
+    try {
+      return await firstValueFrom(this.api.getRestaurantMenu({ restaurantId }));
+    } catch (error: unknown) {
+      throw toResourceError(error);
     }
-
-    if (outcome === 'added' || outcome === 'conflict-resolved') {
-      this.markRecentlyAdded(request.productId);
-    }
-  }
-
-  private markRecentlyAdded(productId: number): void {
-    this.recentlyAddedProductIdState.set(productId);
-    window.clearTimeout(this.recentlyAddedTimer);
-    this.recentlyAddedTimer = window.setTimeout(() => {
-      this.recentlyAddedProductIdState.set(null);
-    }, 2000);
-  }
-
-  ngOnInit(): void {
-    this.reload$
-      .pipe(
-        map(() => this.parsedId()),
-        switchMap((id) => {
-          if (id === undefined) {
-            return of({ kind: 'invalid' as const });
-          }
-          return this.api.getRestaurantMenu({ restaurantId: id }).pipe(
-            map((response) => ({ kind: 'success' as const, response })),
-            catchError((error: unknown) => of({ kind: 'error' as const, error: error as AppError })),
-          );
-        }),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe((result) => {
-        if (result.kind === 'invalid') {
-          this.stateSignal.set('invalid-parameter');
-          this.menuSignal.set(null);
-          this.errorSignal.set(null);
-          return;
-        }
-
-        if (result.kind === 'error') {
-          const appError = result.error;
-          if (appError.code === AppErrorCode.RestaurantNotFound || appError.status === 404) {
-            this.stateSignal.set('not-found');
-          } else {
-            this.stateSignal.set('error-retryable');
-          }
-          this.menuSignal.set(null);
-          this.errorSignal.set(appError);
-          return;
-        }
-
-        const menu = result.response;
-        if (menu.products.length === 0) {
-          this.stateSignal.set('empty');
-        } else {
-          this.stateSignal.set('populated');
-        }
-        this.menuSignal.set(menu);
-        this.errorSignal.set(null);
-      });
-
-    this.reload$.next();
   }
 }
 

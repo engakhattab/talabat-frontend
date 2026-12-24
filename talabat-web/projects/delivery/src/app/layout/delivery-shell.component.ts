@@ -1,34 +1,33 @@
 import { Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { AuthStore } from '@talabat/core-auth';
-import { ButtonComponent } from '@talabat/shared-ui';
+import { ButtonComponent, LogoComponent } from '@talabat/shared-ui';
 
 import { BottomNavComponent } from './bottom-nav.component';
 
 /**
- * The Delivery shell (DESIGN.md section 8.1): a handset-width column, centred on wide screens, with a slim brand
- * bar holding Sign out (user story 3: from any screen), the routed page and the bottom navigation. The safe-area
- * insets are padded by the skin's classes.
+ * The Delivery shell (DESIGN.md section 8.1): a handset-width column, centred on wide screens, with the routed
+ * page, which brings its own dark header (boards 66 and 67), then a quiet foot with Sign out (specs/007 user story 3:
+ * from any screen), and the bottom navigation. The safe-area insets are padded by the skin's classes.
  */
 @Component({
   selector: 'tal-delivery-shell',
-  imports: [BottomNavComponent, ButtonComponent, RouterOutlet],
+  imports: [BottomNavComponent, ButtonComponent, LogoComponent, RouterOutlet],
   template: `
     <div class="tal-ops-shell">
       <a
         href="#main-content"
-        class="sr-only focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:rounded-tal-sm focus:bg-action focus:px-3 focus:py-2 focus:text-white"
+        class="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:start-2 focus:top-2 focus:rounded-tal-sm focus:bg-action focus:px-3 focus:py-2 focus:text-white"
       >
         Skip to main content
       </a>
-      <header class="tal-ops-header">
-        <span class="font-display text-2xl font-medium">Talabat</span>
-        <span class="rounded-tal-sm bg-ink px-2 text-sm font-semibold text-cream">Agent</span>
-        <tal-button class="ms-auto" variant="ghost" (pressed)="signOut()">Sign out</tal-button>
-      </header>
       <main id="main-content" class="tal-ops-main">
         <router-outlet />
       </main>
+      <footer class="tal-ops-foot">
+        <tal-logo class="text-2xl" />
+        <tal-button variant="ghost" (pressed)="signOut()">Sign out</tal-button>
+      </footer>
       <tal-bottom-nav />
     </div>
   `,

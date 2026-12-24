@@ -242,7 +242,7 @@ delivery.
 - **`shared-ui`** gets the order ring, the stage line, the restaurant plate, the slide, the ticket and the strip. They
   know segments, colours and words, never orders or restaurants. Each app maps its own backend status to them.
 - **Both apps** change their tokens together, as
-  [`DESIGN.md` §11](../../talabat-web/DESIGN.md#11-moving-the-code-from-direction-a) describes. Guards, stores and polling keep their shape. One route changes: see Customer.
+  `DESIGN.md` §11 (deleted at the gate) described. Guards, stores and polling keep their shape. One route changes: see Customer.
 - **Customer:** cart and checkout become one page. `/checkout` redirects to it, so old links work.
 - **Contracts:** B1 and B2 are merged first. Then T1 copies both contracts and regenerates both clients in its own
   commit.

@@ -11,10 +11,14 @@ export const AppErrorCode = {
   CartExpired: 'CartExpired',
   CartNotActive: 'CartNotActive',
   CartItemNotFound: 'CartItemNotFound',
+  CartNotFound: 'CartNotFound',
+  ProductNotFound: 'ProductNotFound',
   ProductUnavailable: 'ProductUnavailable',
   RestaurantClosed: 'RestaurantClosed',
   RestaurantInactive: 'RestaurantInactive',
   InvalidQuantity: 'InvalidQuantity',
+  AddressNotFound: 'AddressNotFound',
+  DuplicateAddress: 'DuplicateAddress',
   OrderNotFound: 'OrderNotFound',
   OrderNoLongerCancellable: 'OrderNoLongerCancellable',
   ConcurrencyConflict: 'ConcurrencyConflict',
@@ -33,6 +37,14 @@ export function isAppError(error: unknown): error is AppError {
   );
 }
 
+/**
+ * Whether a request may have worked although it failed here: no answer came back, the server broke, or nobody could
+ * read the answer. A 4xx is the opposite: the server said no.
+ */
+export function isUnclear(error: unknown): boolean {
+  return !(isAppError(error) && error.status >= 400 && error.status < 500);
+}
+
 export interface AppError {
   readonly status: number;
   readonly code: AppErrorCode;
@@ -40,4 +52,9 @@ export interface AppError {
   readonly detail?: string;
   readonly isNetworkError: boolean;
   readonly rawError?: unknown;
+}
+
+/** Every failed request is an `AppError` already. Anything else is a fault of our own, and reads like any other failure. */
+export function asAppError(error: unknown): AppError {
+  return isAppError(error) ? error : { status: 0, code: AppErrorCode.Unknown, title: '', isNetworkError: false };
 }

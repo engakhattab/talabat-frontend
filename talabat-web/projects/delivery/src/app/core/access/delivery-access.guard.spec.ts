@@ -46,6 +46,7 @@ describe('Delivery access while the session is being restored', () => {
       initialize: vi.fn().mockReturnValue(restore),
       startSignIn: vi.fn().mockResolvedValue(undefined),
       completeSignInCallback: vi.fn(),
+      renew: vi.fn().mockResolvedValue(null),
       startSignOut: vi.fn().mockResolvedValue(undefined),
       completeSignOutCallback: vi.fn().mockResolvedValue(undefined),
       clearSession: vi.fn().mockResolvedValue(undefined),

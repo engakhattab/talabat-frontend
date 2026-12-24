@@ -9,6 +9,7 @@
  */
 import { CancelOrderRequestReasonCode } from './cancel-order-request-reason-code';
 import { MoneyDto } from '../shared/money-dto';
+import { OrderTimelineDto } from './order-timeline-dto';
 import { OrderDetailResponseCancelledBy } from './order-detail-response-cancelled-by';
 import { OrderLineItemDto } from './order-line-item-dto';
 import { CustomerOrderStatus } from './customer-order-status';
@@ -28,6 +29,8 @@ export interface OrderDetailResponse {
     deliveryAgentAssigned: boolean;
     cancelledBy: OrderDetailResponseCancelledBy | null;
     reasonCode: CancelOrderRequestReasonCode | null;
+    timeline: OrderTimelineDto;
+    deliveryAgentFirstName: string | null;
 }
 
 

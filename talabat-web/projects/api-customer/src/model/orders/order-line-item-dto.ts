@@ -15,5 +15,6 @@ export interface OrderLineItemDto {
     unitPrice: MoneyDto;
     quantity: number;
     lineTotal: MoneyDto;
+    productId: number;
 }
 

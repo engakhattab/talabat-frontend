@@ -22,6 +22,13 @@ const primitiveRoots = [
   'tal-dialog-panel',
   'tal-sheet-panel',
   'tal-visually-hidden',
+  'tal-order-ring',
+  'tal-stage-line',
+  'tal-plate',
+  'tal-slide',
+  'tal-ticket',
+  'tal-strip',
+  'tal-logo',
 ];
 
 function withoutComments(css: string): string {
@@ -42,6 +49,12 @@ describe('Customer use of the shared-ui primitives stylesheet', () => {
     const redefined = primitiveRoots.filter((root) => new RegExp(`\\.${root}(?![\\w])(?:[-_]{1,2}[\\w-]+)?[^{]*\\{`).test(customerCss));
 
     expect(redefined).toEqual([]);
+  });
+
+  it('leaves the text of buttons and fields to the shared sheet, which a rule outside a layer would override', () => {
+    const unlayered = /^(?:button|input|select|textarea)\b[^{]*\{[^}]*\bfont(?:-size|-weight)?\s*:/m;
+
+    expect(unlayered.test(customerCss)).toBe(false);
   });
 
   it('sets every semantic variable the shared stylesheet reads', () => {

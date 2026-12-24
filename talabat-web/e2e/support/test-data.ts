@@ -115,7 +115,7 @@ export async function runProvisioner(
 
   const { stdout, stderr, exitCode } = await runProvisionerProcess(
     contract.projectPath,
-    operation,
+    [operation],
     options.email,
     options.password,
   );
@@ -135,9 +135,37 @@ export async function runProvisioner(
   return metadata;
 }
 
+/**
+ * Moves an order on through the backend's own use cases, as the kitchen and the agent would (`advance-order`). Resolves
+ * to the *Customer Order Status* it has now.
+ */
+export async function advanceOrder(
+  orderId: number,
+  to: 'Accepted' | 'Preparing' | 'ReadyForPickup' | 'OutForDelivery' | 'Delivered',
+  { email, password }: { email: string; password: string },
+): Promise<string> {
+  const { projectPath } = resolveProvisionerContract();
+  const { stdout, stderr, exitCode } = await runProvisionerProcess(
+    projectPath,
+    ['advance-order', '--order', String(orderId), '--to', to],
+    email,
+    password,
+  );
+  if (exitCode !== 0) {
+    // Its error lines carry a safe code: "E2E provisioning failed [code]: …".
+    const code = /\[([a-z_]+)\]/u.exec(stderr)?.[1] ?? 'no_code';
+    throw new BlockedPreflightError(`blocked-preflight: backend provisioner 'advance-order' exited ${exitCode} [${code}]`);
+  }
+  const result = lastJsonLine(stdout) as { orderId?: unknown; status?: unknown };
+  if (result.orderId !== orderId || typeof result.status !== 'string') {
+    throw new BlockedPreflightError('blocked-preflight: advance-order output does not match contract version 1');
+  }
+  return result.status;
+}
+
 async function runProvisionerProcess(
   projectPath: string,
-  operation: ProvisionOperation,
+  args: readonly string[],
   email: string,
   password: string,
 ): Promise<{ stdout: string; stderr: string; exitCode: number | null }> {
@@ -150,7 +178,7 @@ async function runProvisionerProcess(
       '--no-launch-profile',
       '--',
       '--e2e-provision',
-      operation,
+      ...args,
       '--output',
       'json',
     ],
@@ -183,19 +211,23 @@ async function runProvisionerProcess(
 }
 
 function parseProvisionMetadata(stdout: string): ProvisionMetadata {
-  const lastJsonLine = stdout
+  return lastJsonLine(stdout) as ProvisionMetadata;
+}
+
+function lastJsonLine(stdout: string): unknown {
+  const line = stdout
     .split(/\r?\n/u)
     .map((line) => line.trim())
     .filter(Boolean)
     .reverse()
     .find((line) => line.startsWith('{') && line.endsWith('}'));
-  if (!lastJsonLine) {
+  if (!line) {
     throw new BlockedPreflightError(
       'blocked-preflight: backend provisioner produced no versioned JSON metadata on stdout',
     );
   }
   try {
-    return JSON.parse(lastJsonLine) as ProvisionMetadata;
+    return JSON.parse(line);
   } catch {
     throw new BlockedPreflightError(
       'blocked-preflight: backend provisioner metadata was not valid JSON',

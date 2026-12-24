@@ -22,6 +22,7 @@ model/cart/update-cart-item-request.ts
 model/catalog/menu-product-dto.ts
 model/catalog/menu-response.ts
 model/catalog/restaurant-list-response.ts
+model/catalog/restaurant-open-state.ts
 model/catalog/restaurant-summary-dto.ts
 model/checkout/checkout-request.ts
 model/checkout/checkout-success-response.ts
@@ -43,6 +44,7 @@ model/orders/order-detail-response.ts
 model/orders/order-line-item-dto.ts
 model/orders/order-list-response.ts
 model/orders/order-summary-dto.ts
+model/orders/order-timeline-dto.ts
 model/shared/address-dto.ts
 model/shared/money-dto.ts
 model/shared/problem-details.ts

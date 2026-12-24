@@ -7,6 +7,7 @@
  * https://openapi-generator.tech
  * Do not edit the class manually.
  */
+import { RestaurantOpenState } from './restaurant-open-state';
 import { MenuProductDto } from './menu-product-dto';
 
 
@@ -14,5 +15,13 @@ export interface MenuResponse {
     restaurantId: number;
     restaurantName: string;
     products: Array<MenuProductDto>;
+    description: string;
+    imageUrl: string | null;
+    isOpen: boolean;
+    opensAt: string;
+    closesAt: string;
+    openState: RestaurantOpenState;
 }
+
+
 
