@@ -7,6 +7,7 @@ export const routes: Routes = [
   },
   {
     path: ':orderId',
+    data: { scene: 'order' },
     loadComponent: () =>
       import('./pages/order-details.page').then((m) => m.OrderDetailsPage),
   },

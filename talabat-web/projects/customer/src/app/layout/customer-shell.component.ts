@@ -15,7 +15,7 @@ import { injectTrayColumn } from './tray-column-room';
  * The Customer shell (DESIGN.md §5.4): the header, the page and, on a phone, the tabs. The bottom area is sticky and in
  * the normal flow, so it takes its own height and never covers the end of a page. The order strip (T5) goes into it,
  * above the tabs. A kitchen and the tray on a phone have their own bar there instead of the tabs, and a way back on top
- * (boards 60 and 61). From 1280px the tray can stand beside the page (board 65); its code loads with it.
+ * (boards 60 and 61). One order fills a phone too, with a way back to the others (board 62). From 1280px the tray can stand beside the page (board 65); its code loads with it.
  */
 @Component({
   selector: 'tal-customer-shell',
@@ -25,7 +25,7 @@ import { injectTrayColumn } from './tray-column-room';
       <a href="#main-content" class="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:start-2 focus:top-2 focus:rounded-tal-sm focus:bg-action focus:px-3 focus:py-2 focus:text-white">
         Skip to main content
       </a>
-      @if (isWide() || scene() !== 'tray') {
+      @if (isWide() || !hasOwnTopRow()) {
         <tal-header [scene]="scene()" [besideTray]="hasTrayColumn()" />
       }
       <div class="flex flex-1">
@@ -67,7 +67,8 @@ export class CustomerShellComponent {
   protected readonly isWide = injectWideLayout();
   protected readonly scene = injectPageScene();
   protected readonly hasTrayColumn = injectTrayColumn(this.scene);
-  protected readonly showTabs = computed(() => !this.isWide() && this.scene() !== 'kitchen' && this.scene() !== 'tray');
+  protected readonly hasOwnTopRow = computed(() => this.scene() === 'tray' || this.scene() === 'order');
+  protected readonly showTabs = computed(() => !this.isWide() && !this.hasOwnTopRow() && this.scene() !== 'kitchen');
 
   constructor() {
     forgetAbandonedDish();
