@@ -138,7 +138,7 @@ describe('History screen', () => {
     it('shows a retryable error, and Try again reads the history again', async () => {
       await open(historyReads(networkFailure, [delivered]));
 
-      expect(screen().textContent).toContain('We could not load your deliveries');
+      expect(screen().textContent).toContain('We couldn’t load your deliveries');
       expect(records()).toHaveLength(0);
 
       button('Try again')?.click();
@@ -146,7 +146,7 @@ describe('History screen', () => {
 
       expect(deliveriesApi.getDeliveryHistory).toHaveBeenCalledTimes(2);
       expect(records()).toHaveLength(1);
-      expect(screen().textContent).not.toContain('We could not load your deliveries');
+      expect(screen().textContent).not.toContain('We couldn’t load your deliveries');
     });
 
     it('shows an empty state when the agent has no deliveries', async () => {
@@ -170,84 +170,79 @@ describe('History screen', () => {
       return record.querySelector<HTMLElement>(`[data-testid="${testId}"]`);
     }
 
-    it('shows the status in words, the drop-off address and both times in local time', async () => {
+    it('shows where it went, how it ended with its local time, and the order number', async () => {
       await open(historyReads([delivered]));
+      const [record] = records();
+      if (!record) throw new Error('no record rendered');
+
+      expect(record.textContent).toContain('16, Maarouf Street');
+      expect(record.textContent).toContain('#' + delivered.orderId);
+      expect(part(record, 'record-status')?.textContent?.trim()).toMatch(/^Delivered at \d{1,2}:\d{2}\s[AP]M$/);
+      // The machine-readable value is the API's UTC instant; the visible text is the time on the phone.
+      const time = part(record, 'record-status')?.querySelector('time');
+      expect(time?.getAttribute('datetime')).toBe('2026-12-10T09:05:00Z');
+      expect(time?.textContent).not.toContain('T0');
+    });
+
+    it('guesses no time when the API sends none', async () => {
+      await open(historyReads([{ ...delivered, deliveredAt: null }]));
       const [record] = records();
       if (!record) throw new Error('no record rendered');
 
       expect(part(record, 'record-status')?.textContent?.trim()).toBe('Delivered');
-      expect(record.textContent).toContain('Maarouf Street, Building 16, Floor 3, Cairo');
-
-      const assigned = part(record, 'assigned-at')?.querySelector('time');
-      const deliveredAt = part(record, 'delivered-at')?.querySelector('time');
-      // The machine-readable value is the API's UTC instant; the visible text is a local date and time
-      // (Dec 10 in every time zone from UTC−8 to UTC+14 for these instants), never the raw ISO string.
-      expect(assigned?.getAttribute('datetime')).toBe('2026-12-10T08:30:00Z');
-      expect(deliveredAt?.getAttribute('datetime')).toBe('2026-12-10T09:05:00Z');
-      for (const time of [assigned, deliveredAt]) {
-        expect(time?.textContent).toMatch(/Dec 1[01], 2026/);
-        expect(time?.textContent).toMatch(/\d{1,2}:\d{2}\s?[AP]M/);
-        expect(time?.textContent).not.toContain('T0');
-      }
+      expect(record.querySelector('time')).toBeNull();
     });
 
-    it('shows "—" for a time the API returns as null, and leaves out a missing floor', async () => {
-      const underway: DeliveryHistoryResponse = {
-        ...delivered,
-        status: 'OutForDelivery',
-        floor: null,
-        deliveredAt: null,
-      };
-      await open(historyReads([underway]));
-      const [record] = records();
-      if (!record) throw new Error('no record rendered');
+    it('puts the records under the day they were taken, today first', async () => {
+      const now = new Date();
+      const today = { ...delivered, id: 50, assignedAt: now.toISOString(), deliveredAt: now.toISOString() };
+      await open(historyReads([today, delivered, { ...delivered, id: 29 }]));
 
-      expect(part(record, 'delivered-at')?.textContent).toContain('—');
-      expect(part(record, 'delivered-at')?.querySelector('time')).toBeNull();
-      expect(part(record, 'assigned-at')?.querySelector('time')).not.toBeNull();
-      expect(record.textContent).toContain('Maarouf Street, Building 16, Cairo');
-      expect(part(record, 'record-status')?.textContent?.trim()).toBe('On the way to the customer');
+      const days = Array.from(screen().querySelectorAll('h2')).map((day) => day.textContent?.trim());
+      expect(days).toHaveLength(2);
+      expect(days[0]).toBe('Today');
+      expect(days[1]).toMatch(/^1[01] December( 2026)?$/);
+      expect(records()).toHaveLength(3);
+    });
+
+    it('leaves the ring empty for an order that ended early, because nobody says how far it got', async () => {
+      await open(historyReads([{ ...delivered, status: 'Cancelled', deliveredAt: null }, delivered]));
+
+      expect(records().map((record) => record.querySelectorAll('[data-segment="filled"]').length)).toEqual([0, 4]);
+    });
+
+    it('writes no code for a status it does not know', async () => {
+      const status = 'SomethingNew' as DeliveryHistoryResponse['status'];
+      await open(historyReads([{ ...delivered, status, deliveredAt: null }]));
+
+      expect(records()[0]?.textContent).not.toContain('SomethingNew');
+      expect(records()[0]?.querySelector('[data-testid="record-status"]')?.textContent?.trim()).not.toBe('');
     });
   });
 
   describe('#64 reason', () => {
-    function reason(record: HTMLElement | undefined): string | undefined {
-      return record?.querySelector('[data-testid="record-reason"]')?.textContent?.trim();
+    function ending(record: HTMLElement | undefined): string | undefined {
+      return record?.querySelector('[data-testid="record-status"]')?.textContent?.trim();
     }
 
-    it('shows the reason of a failed delivery in words', async () => {
-      const failed: DeliveryHistoryResponse = {
-        ...delivered,
-        status: 'Failed',
-        deliveredAt: null,
-        reasonCode: 'CustomerUnreachable',
-      };
-      await open(historyReads([failed]));
+    it.each([
+      ['Failed', 'CustomerUnreachable', 'Not delivered: nobody answered'],
+      ['Cancelled', 'KitchenIssue', 'Cancelled: a problem in the kitchen'],
+      ['Cancelled', null, 'Cancelled'],
+      ['Failed', 'SomethingNew', 'Not delivered'],
+    ])('a %s delivery with the reason %s reads "%s"', async (status, reasonCode, words) => {
+      const record = { ...delivered, status, reasonCode, deliveredAt: null } as DeliveryHistoryResponse;
+      await open(historyReads([record]));
 
-      expect(reason(records()[0])).toBe('Reason: Customer unreachable');
-    });
-
-    it('shows whatever reason the API returns, for a cancelled delivery too, and none when it is null', async () => {
-      const cancelled: DeliveryHistoryResponse = {
-        ...delivered,
-        id: 40,
-        status: 'Cancelled',
-        deliveredAt: null,
-        reasonCode: 'SuspectedFraud',
-      };
-      await open(historyReads([cancelled, delivered]));
-      const [first, second] = records();
-
-      expect(reason(first)).toBe('Reason: Suspected fraud');
-      expect(reason(second)).toBeUndefined();
+      expect(ending(records()[0])).toBe(words);
     });
   });
 
   describe('#65 active records and title', () => {
-    it('is titled "Your deliveries"', async () => {
+    it('is titled "History"', async () => {
       await open(historyReads([delivered]));
 
-      expect(root().querySelector('h1')?.textContent?.trim()).toBe('Your deliveries');
+      expect(root().querySelector('h1')?.textContent?.trim()).toBe('History');
     });
 
     it.each(['Assigned', 'ArrivedAtRestaurant', 'PickedUp', 'OutForDelivery'] as const)(
@@ -274,7 +269,7 @@ describe('History screen', () => {
 
       expect(deliveriesApi.getDeliveryHistory).toHaveBeenCalledTimes(2);
       expect(records()).toHaveLength(1);
-      expect(records()[0]?.querySelector('[data-testid="record-status"]')?.textContent?.trim()).toBe('Delivered');
+      expect(records()[0]?.querySelector('[data-testid="record-status"]')?.textContent?.trim()).toMatch(/^Delivered at/);
     });
   });
 

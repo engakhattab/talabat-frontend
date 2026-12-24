@@ -78,9 +78,9 @@ describe('Delivery routes and shell', () => {
   });
 
   it.each([
-    ['/queue', 'Work', 'Queue'],
-    ['/active', 'Delivery', 'Active delivery'],
-    ['/history', 'History', 'Your deliveries'],
+    ['/queue', 'Work', 'Work'],
+    ['/active', 'Delivery', 'Delivery'],
+    ['/history', 'History', 'History'],
   ])('renders %s inside the shell with the %s tab marked as current', async (url, tab, heading) => {
     await harness.navigateByUrl(url);
 
@@ -105,7 +105,7 @@ describe('Delivery routes and shell', () => {
     expect(router.url).toBe('/no-such-page');
     expect(root().querySelector('main')?.textContent).toContain('Page not found');
     const back = Array.from(root().querySelectorAll('main a')).find((link) => link.getAttribute('href') === '/queue');
-    expect(back?.textContent?.trim()).toBe('Back to the queue');
+    expect(back?.textContent?.trim()).toBe('Back to Work');
     expect(currentTab()).toEqual([]);
   });
 
