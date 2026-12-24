@@ -448,11 +448,14 @@ export class ActiveDeliveryPage {
   protected confirmRelease(): void {
     const current = this.delivery();
     if (current === null || this.pending() !== null) return;
-    const ref = this.dialog.openModal<boolean, number, ReleaseDialogComponent>(ReleaseDialogComponent, {
+    const config = {
       ariaLabel: `Give order #${current.orderId} back`,
-      autoFocus: 'marked',
+      autoFocus: 'marked' as const,
       data: current.orderId,
-    });
+    };
+    const ref = this.breakpoints.isMatched(WIDE_SCREEN)
+      ? this.dialog.openModal<boolean, number, ReleaseDialogComponent>(ReleaseDialogComponent, config)
+      : this.dialog.openSheet<boolean, number, ReleaseDialogComponent>(ReleaseDialogComponent, config);
     this.openDialog = ref;
     ref.closed.subscribe((release) => {
       if (release === true) void this.release();

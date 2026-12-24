@@ -37,7 +37,10 @@ interface ReportModel {
   template: `
     <div class="tal-dialog-card" data-testid="failure-dialog">
       <h2 class="tal-ops-title">Why can’t you deliver #{{ data.orderId }}?</h2>
-      <p class="mb-0 mt-2 text-muted-ink">This ends the order. {{ customer }} sees the reason.</p>
+      <p class="mb-0 mt-2 text-muted-ink">
+        This ends the order.
+        {{ otherSelected() ? customer + ' doesn’t see your note.' : customer + ' sees the reason.' }}
+      </p>
 
       <form class="mt-4" novalidate (submit)="$event.preventDefault(); send()">
         <fieldset class="m-0 flex flex-col gap-3 border-0 p-0" [disabled]="submitting()">
