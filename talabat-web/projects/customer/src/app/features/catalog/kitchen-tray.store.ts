@@ -4,12 +4,13 @@ import { MenuProductDto, MenuResponse } from '@talabat/api-customer';
 import { AuthStore } from '@talabat/core-auth';
 
 import { CartStore } from '../../core/cart/cart.store';
+import { DishWords } from '../../core/cart-entry/cart-entry-request';
 import { CartEntryCoordinator } from '../../core/cart-entry/cart-entry-coordinator.service';
 import { RememberedDishStore } from '../../core/cart-entry/remembered-dish.store';
 import { AppError, AppErrorCode } from '../../core/errors/app-error';
+import { isClosed } from '../../core/kitchen/open-state-copy';
 import { firstNameOf } from '../../core/profile/first-name';
 import { ProfileStore } from '../../core/profile/profile.store';
-import { isClosed } from './copy/open-state-copy';
 
 /** What the page tells the customer about the last tap, above the tray bar. */
 export interface TrayNews {
@@ -57,8 +58,9 @@ export class KitchenTrayStore {
       this.clear();
       if (!this.auth.initialized()) await this.auth.initialize();
 
-      const quantity = this.quantityOf(dish.id);
-      if (quantity > 0) return this.changeQuantity(dish, quantity + 1);
+      // A change made in the tray beside this menu may still be on its way.
+      await this.cart.settled();
+      if (this.quantityOf(dish.id) > 0) return this.changeQuantity(dish, 1);
 
       const request = { restaurantId: menu.restaurantId, productId: dish.id, quantity: 1 };
       if (this.auth.isAuthenticated() && (await this.needsProfile())) {
@@ -69,7 +71,7 @@ export class KitchenTrayStore {
         return 'done';
       }
 
-      const outcome = await this.coordinator.handle(request);
+      const outcome = await this.coordinator.handle(request, wordsFor(menu, dish));
       if (outcome === 'authentication-started') await this.openSignIn();
       if (outcome === 'error') return this.refused(menu, dish);
       if (outcome === 'added' || outcome === 'conflict-resolved') this.speakQuantity(dish);
@@ -83,7 +85,7 @@ export class KitchenTrayStore {
       // The tap before this one took the last.
       if (this.quantityOf(dish.id) === 0) return 'done';
       this.clear();
-      return this.changeQuantity(dish, this.quantityOf(dish.id) - 1);
+      return this.changeQuantity(dish, -1);
     });
   }
 
@@ -108,7 +110,7 @@ export class KitchenTrayStore {
       if (isClosed(menu)) return this.tell(`${menu.restaurantName} has closed`, NOT_ADDED);
       if (!dish.isAvailable) return this.tell(`${dish.name} ran out`, NOT_ADDED);
 
-      const outcome = await this.coordinator.handle(chosen);
+      const outcome = await this.coordinator.handle(chosen, wordsFor(menu, dish));
       if (outcome === 'error') return this.refused(menu, dish);
       if (outcome === 'added' || outcome === 'conflict-resolved') this.welcomeBack(dish);
       return 'done';
@@ -122,14 +124,13 @@ export class KitchenTrayStore {
     return turn;
   }
 
-  private async changeQuantity(dish: MenuProductDto, quantity: number): Promise<TrayChange> {
-    await this.cart.updateQuantity(dish.id, quantity);
-    // The cart store clears its notice with every change that worked.
-    if (this.cart.notice() === null) {
+  private async changeQuantity(dish: MenuProductDto, step: 1 | -1): Promise<TrayChange> {
+    if (await this.cart.changeQuantityBy(dish.id, step)) {
       this.speakQuantity(dish);
       return 'done';
     }
 
+    this.cart.dismissNotice();
     this.tell('We couldn’t change your tray', 'Please try again in a moment.');
     return 'refused';
   }
@@ -177,19 +178,20 @@ export class KitchenTrayStore {
 
   private refused(menu: MenuResponse, dish: MenuProductDto): TrayChange {
     const error = this.coordinator.error();
+    // This page says it in its own words, with the name of the dish.
+    this.cart.dismissNotice();
     this.tell(...whyNot(error, menu, dish));
-    if (error?.isNetworkError) {
-      // The answer got lost, and maybe only the answer: ask what is on the tray.
-      void this.cart.reload(true);
-      return 'done';
-    }
-    return 'refused';
+    return error?.isNetworkError ? 'done' : 'refused';
   }
 
   private tell(heading: string, detail: string): TrayChange {
     this.newsState.set({ good: false, heading, detail });
     return 'done';
   }
+}
+
+function wordsFor(menu: MenuResponse, dish: MenuProductDto): DishWords {
+  return { dishName: dish.name, kitchenName: menu.restaurantName, imageUrl: dish.imageUrl };
 }
 
 const NOT_ADDED = 'It isn’t on your tray.';

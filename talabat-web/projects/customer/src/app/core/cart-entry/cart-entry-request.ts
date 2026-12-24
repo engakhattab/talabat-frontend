@@ -4,3 +4,10 @@ export interface CartEntryRequest {
   readonly productId: number;
   readonly quantity?: number;
 }
+
+/** How to talk about that dish in the question about two kitchens. It is shown, and never sent or stored. */
+export interface DishWords {
+  readonly dishName: string;
+  readonly kitchenName: string;
+  readonly imageUrl: string | null;
+}
