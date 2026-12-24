@@ -619,6 +619,23 @@ describe('Delivery screen', () => {
       expect(queueNotice()).toContain('#9001 is delivered');
     });
 
+    it('says it on Work when the agent went there before the answer', async () => {
+      await open(activeReads(onTheWay));
+      await goToTheDoor();
+      const answer = new Subject<DeliveryIdResponse>();
+      deliveriesApi.deliverOrder.mockReturnValue(answer);
+      await slide('Cash in, food out');
+      await router.navigateByUrl('/queue');
+      await settle();
+      expect(queueNotice()).toBe('');
+
+      answer.next({ id: 501 });
+      answer.complete();
+      await settle();
+
+      expect(queueNotice()).toContain('#9001 is delivered');
+    });
+
     it('stays at the door and reads the delivery again when the server refuses it', async () => {
       await open(activeReads(onTheWay));
       await goToTheDoor();
@@ -862,6 +879,25 @@ describe('Delivery screen', () => {
       expect(deliveriesApi.failDelivery).toHaveBeenCalledOnce();
     });
 
+    it('cannot be closed while the reason is on its way, so a refusal is always seen', async () => {
+      await openReport();
+      const answer = new Subject<DeliveryIdResponse>();
+      deliveriesApi.failDelivery.mockReturnValue(answer);
+      await choose('WrongAddress');
+      await submit();
+
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }));
+      await settle();
+      answer.error(failure(DeliveryErrorCode.ReasonCodeNotAllowedException, 400));
+      await settle();
+
+      expect(failureDialog()?.querySelector('[role="alert"]')?.textContent).toMatch(/couldn’t save this reason/i);
+
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }));
+      await settle();
+      expect(failureDialog()).toBeNull();
+    });
+
     it('closes the dialog, explains and re-reads when the delivery changed meanwhile', async () => {
       await open(
         activeReads(
@@ -925,6 +961,21 @@ describe('Delivery screen', () => {
 
       await advance(10_000);
       expect(deliveriesApi.getActiveDelivery).toHaveBeenCalledTimes(3);
+    });
+
+    it('drops an old connection error when a poll shows that the step was saved', async () => {
+      const assigned = activeDelivery({ status: 'Assigned', fulfillmentStatus: 'Preparing' });
+      await open(activeReads(assigned, lostAnswer(), { ...assigned, status: 'ArrivedAtRestaurant' }));
+      deliveriesApi.arrivedAtRestaurant.mockReturnValue(throwError(lostAnswer));
+      button(/^I’m at /)?.click();
+      await settle();
+      expect(screen()?.textContent).toMatch(/couldn’t reach the server/i);
+
+      await vi.advanceTimersByTimeAsync(20_000);
+      await settle();
+
+      expect(heading()?.textContent).not.toBe('Koshary Abou Tarek');
+      expect(screen()?.textContent).not.toMatch(/couldn’t reach the server/i);
     });
 
     it('pauses while the tab is hidden and re-reads at once when it is visible again', async () => {
@@ -1016,6 +1067,36 @@ describe('Delivery screen', () => {
 
       const work = Array.from(screen()?.querySelectorAll('a') ?? []).find((link) => /see what’s waiting/i.test(link.textContent ?? ''));
       expect(work?.getAttribute('href')).toBe('/queue');
+    });
+
+    it.each([
+      ['on another screen', false],
+      ['closed, and the page loads again', true],
+    ])('says what became of it when it was cancelled while Delivery was %s', async (_case, reload) => {
+      await open(activeReads(activeDelivery({ status: 'Assigned' }), noActive()));
+      if (reload) {
+        TestBed.resetTestingModule();
+        await open(activeReads(noActive()));
+        expect(heading()?.textContent).toMatch(/order #9001 isn’t with you any more/i);
+        return;
+      }
+      deliveriesApi.getDeliveryHistory.mockReturnValue(of([ended({ status: 'Cancelled', reasonCode: 'KitchenIssue' })]));
+      await router.navigateByUrl('/queue');
+      await router.navigateByUrl('/active');
+      await settle();
+
+      expect(heading()?.textContent).toMatch(/order #9001\s+was cancelled/i);
+      expect(screen()?.textContent).toContain('A problem in the kitchen.');
+      expect(localStorage.length).toBe(0);
+    });
+
+    it('never tells another agent on the same phone about it', async () => {
+      await open(activeReads(activeDelivery({ status: 'Assigned' })));
+      TestBed.resetTestingModule();
+
+      await open(activeReads(noActive()), 'agent-2');
+
+      expect(screen()?.textContent).toMatch(/you have no order right now/i);
     });
 
     it('leaves out a reason it does not know, and never shows its code', async () => {

@@ -16,6 +16,7 @@ import { Observable, of, throwError } from 'rxjs';
 
 import { routes } from '../../app.routes';
 import { DELIVERY_AUTH_OPTIONS } from '../../core/auth/delivery-auth-options';
+import { AvailabilityStore } from '../../core/availability/availability.store';
 import { DELIVERY_POLL_INTERVALS } from '../../core/config/delivery-poll-intervals';
 import { DeliveryError } from '../../core/errors/delivery-error';
 import { DeliveryErrorCode } from '../../core/errors/delivery-error-code';
@@ -188,6 +189,23 @@ describe('Work screen', () => {
       expect(root().querySelector('main')?.textContent).toMatch(/suspended/i);
       expect(workSwitch()).toBeNull();
     });
+
+    it.each<DeliveryAgentStatus>(['Offline', 'Busy'])(
+      'says that "%s" may be old when a re-read fails, and lets the agent try again',
+      async (status) => {
+        await open(statusReads(status, failure(DeliveryErrorCode.Unknown, 0, true), 'Available'));
+        await TestBed.inject(AvailabilityStore).refresh();
+        await settle();
+
+        expect(availability()?.querySelector('[role="alert"]')?.textContent).toMatch(/may be old/i);
+
+        button('Try again', availability() ?? root())?.click();
+        await settle();
+
+        expect(availability()?.querySelector('[role="alert"]')).toBeNull();
+        expect(workSwitch()?.getAttribute('aria-checked')).toBe('true');
+      },
+    );
 
     it('shows a retryable error when the Availability cannot be read', async () => {
       await open(statusReads(failure(DeliveryErrorCode.Unknown, 0, true), 'Offline'));
@@ -384,6 +402,43 @@ describe('Work screen', () => {
       expect(root().querySelector('[data-delivery-id="502"]')).not.toBeNull();
     });
 
+    it('says another agent took it when both tapped at the same moment', async () => {
+      let reads = 0;
+      await open(statusReads('Available'), () => of(reads++ === 0 ? [pendingDelivery()] : []));
+      deliveriesApi.assignDelivery.mockReturnValue(throwError(() => failure(DeliveryErrorCode.ConcurrencyConflict, 409)));
+
+      claimButtons()[0]?.click();
+      await settle();
+
+      expect(notice()).toMatch(/another agent took it/i);
+      expect(root().querySelector('[data-delivery-id="501"]')?.textContent).toContain('Someone took it');
+      expect(claimButtons()).toHaveLength(0);
+    });
+
+    it('does not name another agent when the delivery changed but is still waiting', async () => {
+      await open(statusReads('Available'), () => of([pendingDelivery()]));
+      deliveriesApi.assignDelivery.mockReturnValue(throwError(() => failure(DeliveryErrorCode.ConcurrencyConflict, 409)));
+
+      claimButtons()[0]?.click();
+      await settle();
+
+      expect(notice()).toMatch(/you didn’t get it/i);
+      expect(claimButtons()).toHaveLength(1);
+    });
+
+    it('leaves nothing to tap on a refused delivery that is gone from the list', async () => {
+      let reads = 0;
+      await open(statusReads('Available'), () => of(reads++ === 0 ? [pendingDelivery()] : []));
+      deliveriesApi.assignDelivery.mockReturnValue(
+        throwError(() => failure(DeliveryErrorCode.DeliveryTerminalStateException, 409)),
+      );
+
+      claimButtons()[0]?.click();
+      await settle();
+
+      expect(claimButtons()).toHaveLength(0);
+    });
+
     it('opens the delivery when the answer to the claim got lost but the server gave it to this agent', async () => {
       await open(statusReads('Available', 'Busy'), () => of([pendingDelivery({ id: 501 })]));
       deliveriesApi.assignDelivery.mockReturnValue(throwError(() => failure(DeliveryErrorCode.Unknown, 0, true)));
@@ -562,6 +617,39 @@ describe('Work screen', () => {
       await advance(20_000);
 
       expect(root().querySelector('[data-delivery-id="1"]')?.textContent).not.toContain('Someone took it');
+    });
+
+    describe('after a claim nobody could follow up', () => {
+      const lost = failure(DeliveryErrorCode.Unknown, 0, true);
+
+      async function loseTheClaim(...reads: PendingDeliveryResponse[][]): Promise<void> {
+        await open(statusReads('Available'), queueReads(...reads));
+        deliveriesApi.assignDelivery.mockReturnValue(throwError(() => lost));
+        deliveriesApi.getActiveDelivery.mockReturnValue(throwError(() => lost));
+        button('Take it')?.click();
+        await settle();
+      }
+
+      it('opens the delivery as soon as the server says this agent has it', async () => {
+        await loseTheClaim([pendingDelivery({ id: 501 })], []);
+        expect(root().querySelector('[data-delivery-id="501"]')?.textContent).not.toContain('Someone took it');
+
+        deliveriesApi.getActiveDelivery.mockReturnValue(of(claimed));
+        await advance(20_000);
+
+        expect(router.url).toBe('/active');
+        expect(deliveriesApi.assignDelivery).toHaveBeenCalledOnce();
+      });
+
+      it('says another agent took it once the server says this agent has nothing', async () => {
+        await loseTheClaim([pendingDelivery({ id: 501 })], []);
+
+        deliveriesApi.getActiveDelivery.mockReturnValue(throwError(() => failure(DeliveryErrorCode.DeliveryNotFound, 404)));
+        await advance(20_000);
+
+        expect(notice()).toMatch(/another agent took it/i);
+        expect(root().querySelector('[data-delivery-id="501"]')?.textContent).toContain('Someone took it');
+      });
     });
 
     it('pauses while the tab is hidden and re-reads at once when it is visible again', async () => {
