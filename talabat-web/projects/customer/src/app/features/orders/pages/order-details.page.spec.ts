@@ -810,6 +810,17 @@ describe('OrderDetailsPage', () => {
         expect(confirmButton()?.disabled).toBe(false);
       });
 
+      it('stops wondering once the order is read again and still waits', async () => {
+        answers(offline);
+        await confirm();
+        expect(textOf(inSheet())).toContain('We don’t know yet if it was cancelled.');
+        answers(orderIn(Placed));
+        await advance(20_000);
+
+        expect(textOf(inSheet())).toContain('It isn’t cancelled yet. Please try again.');
+        expect(textOf(inSheet())).not.toContain('We don’t know yet');
+      });
+
       it('doesn’t call it failed when the order can’t be read either', async () => {
         answers(offline, cancelledByMe);
         await confirm();

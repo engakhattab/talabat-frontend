@@ -12,6 +12,7 @@ export const AppErrorCode = {
   CartNotActive: 'CartNotActive',
   CartItemNotFound: 'CartItemNotFound',
   CartNotFound: 'CartNotFound',
+  ProductNotFound: 'ProductNotFound',
   ProductUnavailable: 'ProductUnavailable',
   RestaurantClosed: 'RestaurantClosed',
   RestaurantInactive: 'RestaurantInactive',

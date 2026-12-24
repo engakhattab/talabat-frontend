@@ -11,8 +11,8 @@ const scannedRoots = ['projects/customer/src', 'projects/shared-ui/src'];
 const scannedExtensions = ['.css', '.ts', '.html'];
 
 const bannedPatterns: readonly { readonly rule: string; readonly pattern: RegExp }[] = [
-  // Matches both `food-*` tokens and the bare `rounded-food` / `--radius-food` token.
-  { rule: 'FoodDash token', pattern: /\bfood(-[a-z]|\b)/ },
+  // Matches `food-*` tokens and the bare `rounded-food` / `--radius-food`, not the word "food" in a sentence (board 62).
+  { rule: 'FoodDash token', pattern: /-food\b|\bfood-[a-z]/ },
   { rule: 'Poppins', pattern: /Poppins/i },
   { rule: 'DM Sans', pattern: /DM[\s+]Sans/i },
   { rule: 'Roboto Mono (FoodDash mono font)', pattern: /Roboto[\s+]Mono/i },

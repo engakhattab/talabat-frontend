@@ -193,6 +193,18 @@ describe('41: "Order again"', () => {
       expect(app.tray.quantityOf(501)).toBe(0);
     });
 
+    it('keeps the other tray when everything ran out while the question was open', async () => {
+      const app = await openOrder({ tray: elsewhere() });
+      await app.press(AGAIN);
+      const products = openMenu.products.map((dish) => ({ ...dish, isAvailable: false }));
+      app.catalog.getRestaurantMenu.mockReturnValue(of({ ...openMenu, products }));
+      await app.press('Start a Cairo Grill tray');
+      await app.until(() => page(app).includes('Nothing from this order is on today'));
+
+      expect(app.tray.api.clearCart).not.toHaveBeenCalled();
+      expect(app.tray.quantityOf(501)).toBe(2);
+    });
+
     it('changes nothing when the customer keeps the tray, or presses Escape', async () => {
       const app = await openOrder({ tray: elsewhere() });
       const answers = [
@@ -249,6 +261,59 @@ describe('41: "Order again"', () => {
       expect(app.tray.quantityOf(plate.id)).toBe(3);
       expect(app.tray.quantityOf(shawarma.id)).toBe(1);
     });
+  });
+
+  it('doubles nothing when the lost dish arrives on an empty tray later', async () => {
+    const app = await openOrder();
+    app.tray.api.addCartItem.mockImplementationOnce(() => throwError(() => lostAnswer));
+    await app.press(AGAIN);
+    expect(page(app)).toContain('We couldn’t finish your tray');
+
+    // The server was still working on it while the tray was read again.
+    app.tray.holds(7, plate.id, 2);
+    await app.press(AGAIN);
+
+    expect(app.url()).toBe('/cart');
+    expect(app.tray.quantityOf(plate.id)).toBe(2);
+    expect(app.tray.quantityOf(shawarma.id)).toBe(1);
+  });
+
+  it('takes only a missing dish for one that isn’t on today, not every 404', async () => {
+    const app = await openOrder();
+    app.tray.addFailure = failure(404, AppErrorCode.ProfileNotCreated);
+    await app.press(AGAIN);
+    expect(page(app)).toContain('We couldn’t finish your tray');
+
+    app.tray.addFailure = failure(404, AppErrorCode.ProductNotFound);
+    await app.press(AGAIN);
+    expect(page(app)).toContain('Nothing from this order is on today');
+  });
+
+  it('still says what is missing when the customer opens the tray before it is full', async () => {
+    const first = new Subject<CartResponse>();
+    const app = await openOrder({ order: past(Delivered, { items: [line(plate, 2), line(tawook, 1)] }) });
+    app.tray.api.addCartItem.mockReturnValueOnce(first);
+    await app.press(AGAIN);
+    await app.goTo('/cart');
+    app.tray.holds(7, plate.id, 2);
+    first.next(app.tray.cart());
+    first.complete();
+    await app.settle();
+
+    expect(app.url()).toBe('/cart');
+    expect(page(app)).toContain('Shish Tawook & Rice isn’t on today');
+  });
+
+  it('says on the tray too that it could not be finished', async () => {
+    const first = new Subject<CartResponse>();
+    const app = await openOrder();
+    app.tray.api.addCartItem.mockReturnValueOnce(first);
+    await app.press(AGAIN);
+    await app.goTo('/cart');
+    first.error(lostAnswer);
+    await app.settle();
+
+    expect(page(app)).toContain('We couldn’t finish your tray');
   });
 
   it('says so when today’s menu can’t be read, and works the next time', async () => {
@@ -343,6 +408,16 @@ describe('42: when there is no "Order again"', () => {
     expect(page(app)).toContain(why);
     await app.press(AGAIN);
     expect(app.tray.adds).toEqual([]);
+  });
+
+  it('notices at the tap that the kitchen has opened since', async () => {
+    const app = await openOrder({ menu: of(closedMenu) });
+    expect(isOff(again(app))).toBe(true);
+    app.catalog.getRestaurantMenu.mockReturnValue(of(openMenu));
+    await app.press(AGAIN);
+    await app.until(() => app.url() === '/cart');
+
+    expect(app.tray.quantityOf(plate.id)).toBe(2);
   });
 
   it('notices at the tap that the kitchen has closed since', async () => {
@@ -486,7 +561,21 @@ describe('43: the strip', () => {
     expect(app.orders.getOrders).toHaveBeenCalledTimes(asked);
   });
 
-  it('keeps the last state quietly when asking fails', async () => {
+  it('isn’t brought back by an answer for a page that was left', async () => {
+    const late = new Subject<OrderDetailResponse>();
+    const app = await openApp('/restaurants', { signedIn: true, history: () => [] });
+    app.orders.getOrderDetails.mockReturnValue(late);
+    await app.goTo('/orders/35');
+    await app.goTo('/restaurants');
+    late.next(past(Preparing));
+    late.complete();
+    await app.settle();
+
+    expect(strip(app)).toBeNull();
+    expect(dot(app)).toBeNull();
+  });
+
+  it('keeps the last state when asking fails, with its time, until the next answer (D34)', async () => {
     const app = await inMarket(() => [row(35, Preparing)], { pollMs: 20 });
     await app.until(() => strip(app));
     const before = app.orders.getOrders.mock.calls.length;
@@ -494,6 +583,10 @@ describe('43: the strip', () => {
     await app.until(() => app.orders.getOrders.mock.calls.length > before);
 
     expect(app.text(strip(app))).toContain('Cairo Grill is cooking');
+    expect(app.text(strip(app))).toMatch(/Not up to date since \d{1,2}:\d{2}/);
+
+    app.orders.getOrders.mockReturnValue(of({ items: [row(35, Preparing)], page: 1, pageSize: 10, totalCount: 1 }));
+    await app.until(() => !app.text(strip(app)).includes('Not up to date'));
   });
 
   it('asks nothing for a guest, or for a customer without a profile', async () => {
