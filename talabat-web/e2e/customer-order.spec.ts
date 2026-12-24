@@ -129,7 +129,7 @@ test('anonymous-to-order happy path uses live OIDC, follows the order to the doo
     await expect(page.getByRole('heading', { level: 1, name: 'has your order' })).toBeVisible();
     expect(await advanceOrder(orderId, 'Delivered', credentials)).toBe('Delivered');
     await expect(page.getByRole('heading', { level: 1, name: 'Bel hana wel shefa!' })).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText(/brought it at \d{1,2}:\d{2}/u)).toBeVisible();
+    await expect(page.getByTestId('order-detail')).toHaveText(/brought it at \d{1,2}:\d{2}/u);
     await assertAccessiblePage(page, testInfo, 'authenticated-delivered');
 
     const ordersBefore = await readOrderIds(page);
