@@ -119,13 +119,14 @@ export class CartStore {
     await this.mutationQueue;
   }
 
-  /** Runs `send` while nobody can change the tray. */
+  /** Runs `send` while nobody can change the tray. The tray of the next customer is another one, and never locked by it. */
   async whileLocked<T>(send: () => Promise<T>): Promise<T> {
+    const session = this.session;
     this.lockedState.set(true);
     try {
       return await send();
     } finally {
-      this.lockedState.set(false);
+      if (session === this.session) this.lockedState.set(false);
     }
   }
 
@@ -196,7 +197,7 @@ export class CartStore {
 
     const error = await this.change(async () => {
       await firstValueFrom(this.cartApi.clearCart());
-      this.applyEmptyCartInternal();
+      this.applyEmptyCart();
       return firstValueFrom(this.cartApi.addCartItem({ addCartItemRequest: pending }));
     });
     return error ? { kind: 'error', error } : { kind: 'added' };
@@ -214,20 +215,8 @@ export class CartStore {
     return error === null;
   }
 
-  async updateQuantity(productId: number, quantity: number): Promise<void> {
-    await this.change(() => this.putQuantity(productId, quantity));
-  }
-
   async removeItem(productId: number): Promise<void> {
     await this.change(() => this.putQuantity(productId, 0));
-  }
-
-  async clearCart(): Promise<void> {
-    await this.change(async () => {
-      await firstValueFrom(this.cartApi.clearCart());
-      this.applyEmptyCartInternal();
-      return null;
-    });
   }
 
   private putQuantity(productId: number, quantity: number): Promise<CartResponse> {
@@ -246,6 +235,7 @@ export class CartStore {
     ask: () => Promise<CartResponse | null>,
     isHandled: (error: AppError) => boolean = () => false,
   ): Promise<AppError | null> {
+    if (this.lockedState()) return refusal(409, 'The tray is being sent');
     const session = this.session;
     const inTime = (): boolean => session === this.session;
 
@@ -276,12 +266,9 @@ export class CartStore {
     this.errorState.set(null);
     this.noticeState.set(null);
     this.changesState.set(0);
+    this.lockedState.set(false);
     this.outdatedState.set(false);
     this.conflictAddRequestState.set(null);
-  }
-
-  applyEmptyCart(): void {
-    this.applyEmptyCartInternal();
   }
 
   /** For whoever tells the customer about the last change in their own words. */
@@ -314,7 +301,8 @@ export class CartStore {
     }
   }
 
-  private applyEmptyCartInternal(): void {
+  /** The order was sent, or the server let go of the tray: nothing is on it any more. */
+  applyEmptyCart(): void {
     this.loadGeneration += 1;
     const current = this.cartState();
     this.cartState.set({
@@ -349,7 +337,7 @@ export class CartStore {
       case AppErrorCode.CartExpired:
       case AppErrorCode.CartNotActive:
       case AppErrorCode.CartNotFound:
-        this.applyEmptyCartInternal();
+        this.applyEmptyCart();
         this.noticeState.set({
           kind: error.code === AppErrorCode.CartExpired ? 'cart-expired' : 'cart-not-active',
           title: error.code === AppErrorCode.CartExpired ? 'Your tray was open too long' : 'That tray is closed',

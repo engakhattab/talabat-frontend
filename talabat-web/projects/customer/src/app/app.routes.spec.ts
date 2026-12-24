@@ -79,7 +79,6 @@ describe('Routing and Navigation Architecture', () => {
     readAgain: vi.fn().mockResolvedValue(true),
     loadCart: vi.fn().mockResolvedValue(undefined),
     reload: vi.fn().mockResolvedValue(undefined),
-    updateQuantity: vi.fn().mockResolvedValue(undefined),
     removeItem: vi.fn().mockResolvedValue(undefined),
     clearCart: vi.fn().mockResolvedValue(undefined),
   };
