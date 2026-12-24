@@ -210,7 +210,6 @@ describe('CartStore', () => {
     expect(store.cart()).toEqual(updated);
     expect(store.totalItemCount()).toBe(4);
     expect(store.isMutating()).toBe(false);
-    expect(store.mutatingProductId()).toBeNull();
   });
 
   it('exposes a cross-restaurant conflict and keeps the prior cart intact', async () => {
@@ -341,7 +340,7 @@ describe('CartStore', () => {
     };
     api.updateCartItemQuantity.mockReturnValue(of(updated));
 
-    await store.updateQuantity(101, 3);
+    await store.changeQuantityBy(101, 1);
 
     expect(api.updateCartItemQuantity).toHaveBeenCalledWith({
       productId: 101,
@@ -375,27 +374,24 @@ describe('CartStore', () => {
 
     const updated: CartResponse = {
       ...populatedCart,
-      items: populatedCart.items.filter((item) => item.productId !== 101),
-      total: money(50),
+      items: populatedCart.items.filter((item) => item.productId !== 102),
+      total: money(300),
     };
     api.removeCartItem.mockReturnValue(of(updated));
 
-    await store.updateQuantity(101, 0);
+    await store.changeQuantityBy(102, -1);
 
     expect(api.updateCartItemQuantity).not.toHaveBeenCalled();
-    expect(api.removeCartItem).toHaveBeenCalledWith({ productId: 101 });
+    expect(api.removeCartItem).toHaveBeenCalledWith({ productId: 102 });
     expect(store.items()).toHaveLength(1);
   });
 
-  it('handles a 204 clear cart by transitioning to the empty state', async () => {
+  it('is empty at once after the order was sent', async () => {
     api.getCart.mockReturnValue(of(populatedCart));
     await store.loadCart();
 
-    api.clearCart.mockReturnValue(of(undefined));
+    store.applyEmptyCart();
 
-    await store.clearCart();
-
-    expect(api.clearCart).toHaveBeenCalled();
     expect(store.status()).toBe('loaded');
     expect(store.isEmpty()).toBe(true);
     expect(store.totalItemCount()).toBe(0);
@@ -456,11 +452,11 @@ describe('CartStore', () => {
 
     api.updateCartItemQuantity.mockReturnValueOnce(slow).mockReturnValueOnce(of(newer));
 
-    const first = store.updateQuantity(101, 3);
+    const first = store.changeQuantityBy(101, 1);
     await Promise.resolve();
     expect(api.updateCartItemQuantity).toHaveBeenCalledTimes(1);
 
-    const second = store.updateQuantity(102, 2);
+    const second = store.changeQuantityBy(102, 1);
     await Promise.resolve();
     expect(api.updateCartItemQuantity).toHaveBeenCalledTimes(1);
 

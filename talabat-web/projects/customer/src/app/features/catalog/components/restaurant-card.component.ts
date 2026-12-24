@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import { RestaurantSummaryDto } from '@talabat/api-customer';
 import { PlateComponent } from '@talabat/shared-ui';
 
-import { isClosed, openStateWords } from '../copy/open-state-copy';
+import { isClosed, openStateWords } from '../../../core/kitchen/open-state-copy';
 
 /**
  * A kitchen in the market (board 60): a photo with the plate and the hours on its corner while it is open, and a small

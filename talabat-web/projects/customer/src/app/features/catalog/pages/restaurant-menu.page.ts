@@ -8,10 +8,12 @@ import { firstValueFrom } from 'rxjs';
 
 import { CartStore } from '../../../core/cart/cart.store';
 import { AppErrorCode } from '../../../core/errors/app-error';
+import { adviceFor } from '../../../core/errors/error-advice';
+import { isClosed, openStateWords } from '../../../core/kitchen/open-state-copy';
+import { injectTrayColumnRoom } from '../../../core/viewport/wide-layout';
 import { MenuProductCardComponent } from '../components/menu-product-card.component';
-import { isClosed, openStateWords } from '../copy/open-state-copy';
 import { KitchenTrayStore, TrayChange } from '../kitchen-tray.store';
-import { fromResourceError, loadErrorAdvice, toResourceError } from '../resource-error';
+import { fromResourceError, toResourceError } from '../resource-error';
 
 /** The dishes on the first screen: the browser fetches their photos at once. */
 const EAGER_PHOTOS = 4;
@@ -56,7 +58,7 @@ const EAGER_PHOTOS = 4;
           ></div>
         </div>
         <div
-          class="relative -mt-[1.875rem] rounded-t-tal-xl bg-canvas px-5 pt-[1.125rem] md:mx-auto md:mt-0 md:flex md:w-full md:max-w-6xl md:items-center md:gap-5 md:rounded-none md:bg-transparent md:pt-24 md:pb-6 md:text-canvas"
+          class="tal-page-width relative -mt-[1.875rem] rounded-t-tal-xl bg-canvas pt-[1.125rem] md:mt-0 md:flex md:items-center md:gap-5 md:rounded-none md:bg-transparent md:pt-24 md:pb-6 md:text-canvas"
         >
           @if (words(); as label) {
             <div
@@ -81,7 +83,7 @@ const EAGER_PHOTOS = 4;
         </div>
       </div>
 
-      <div class="mx-auto w-full max-w-6xl flex-1 px-5 pb-6 md:pt-6 md:pb-10">
+      <div class="tal-page-width flex-1 pb-6 md:pt-6 md:pb-10">
         @if (closed()) {
           <div class="mt-3 flex items-center gap-3 rounded-tal-lg bg-soft px-4 py-3 md:mt-0 md:mb-5">
             <svg
@@ -112,7 +114,7 @@ const EAGER_PHOTOS = 4;
                   [product]="dish"
                   [restaurantId]="kitchen.restaurantId"
                   [quantity]="tray.quantityOf(dish.id)"
-                  [orderable]="!closed()"
+                  [orderable]="!closed() && !cart.locked()"
                   [eager]="$index < eagerPhotos"
                   (cartEntry)="add(kitchen, dish)"
                   (takeOff)="takeOff(dish)"
@@ -155,7 +157,7 @@ const EAGER_PHOTOS = 4;
         </div>
         @if (dishesFromHere() || closed()) {
           <div class="border-t border-line bg-canvas pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
-            <div class="mx-auto w-full max-w-6xl px-5">
+            <div class="tal-page-width">
               @if (dishesFromHere(); as count) {
                 <a
                   class="flex min-h-15 items-center gap-3 rounded-tal-md bg-action px-4 py-2 text-[1.0625rem] font-semibold text-canvas no-underline hover:bg-action-hover"
@@ -179,7 +181,7 @@ const EAGER_PHOTOS = 4;
         }
       </div>
     } @else if (notFound()) {
-      <div class="mx-auto w-full max-w-6xl px-5 pt-24 pb-8">
+      <div class="tal-page-width pt-24 pb-8">
         <tal-empty-state
           title="We can’t find this kitchen"
           description="The link may be old."
@@ -188,7 +190,7 @@ const EAGER_PHOTOS = 4;
         />
       </div>
     } @else if (error()) {
-      <div class="mx-auto w-full max-w-6xl px-5 pt-24 pb-8">
+      <div class="tal-page-width pt-24 pb-8">
         <tal-error-state title="We couldn’t load this kitchen" [description]="errorAdvice()" (retry)="menuResource.reload()" />
       </div>
     } @else {
@@ -196,7 +198,7 @@ const EAGER_PHOTOS = 4;
         <span class="tal-visually-hidden">Loading the menu</span>
         <div class="motion-safe:animate-pulse" aria-hidden="true">
           <div class="h-[12.875rem] bg-line md:h-68"></div>
-          <div class="relative mx-auto -mt-[1.875rem] w-full max-w-6xl rounded-t-tal-xl bg-canvas px-5 pt-5 md:mt-0">
+          <div class="tal-page-width relative -mt-[1.875rem] rounded-t-tal-xl bg-canvas pt-5 md:mt-0">
             <div class="h-8 w-1/2 rounded-tal-xs bg-line md:hidden"></div>
             <div class="mt-3 h-4 w-1/3 rounded-tal-xs bg-line md:hidden"></div>
             <div class="mt-3 grid md:grid-cols-2 md:gap-4">
@@ -251,7 +253,7 @@ export class RestaurantMenuPage {
   });
 
   protected readonly error = computed(() => fromResourceError(this.menuResource.error()));
-  protected readonly errorAdvice = computed(() => loadErrorAdvice(this.error()));
+  protected readonly errorAdvice = computed(() => adviceFor(this.error()));
   protected readonly notFound = computed(() => this.parsedId() === undefined || this.error()?.code === AppErrorCode.RestaurantNotFound,
   );
 
@@ -266,9 +268,11 @@ export class RestaurantMenuPage {
   /** The kitchen's photo, or `null` when it has none or it did not load. */
   protected readonly photo = linkedSignal(() => this.menu()?.imageUrl ?? null);
 
-  /** How many dishes of this kitchen are on the tray. Those of another kitchen are behind the button on top. */
+  /** The tray stands beside this page, so nothing at the bottom has to lead to it (D11). */
+  private readonly isBesideTray = injectTrayColumnRoom();
+  /** How many dishes of this kitchen the bar at the bottom counts. Those of another kitchen are behind the button on top. */
   protected readonly dishesFromHere = computed(() =>
-    this.cart.restaurantId() === this.menu()?.restaurantId ? this.cart.totalItemCount() : 0,
+    !this.isBesideTray() && this.cart.restaurantId() === this.menu()?.restaurantId ? this.cart.totalItemCount() : 0,
   );
 
   constructor() {

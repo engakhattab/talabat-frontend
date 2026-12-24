@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { assertAccessiblePage } from './support/accessibility';
 import { completeIdentitySignIn, signInViaIdentity, signOutViaHeader, type SignInCredentials } from './support/auth';
@@ -70,21 +70,28 @@ test('anonymous-to-order happy path uses live OIDC and dynamic order verificatio
 
     await addProductToCart(page, menuPath, happyProduct.name);
     await page.goto(`${E2E_SPA_URL}/cart`);
-    await expect(page.getByRole('heading', { name: 'Your Cart' })).toBeVisible();
-    await expect(page.getByText(happyProduct.name, { exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Proceed to Checkout' })).toBeVisible();
+    const main = page.getByRole('main');
+    await expect(main.getByRole('heading', { name: 'Your tray', exact: true })).toBeVisible();
+    await expect(main.getByRole('heading', { name: happyProduct.name, exact: true })).toBeVisible();
+    // The default address is used at once, and it is the one the question marks as the default.
+    const door = await main.locator('bdi').first().innerText();
+    await main.getByRole('button', { name: 'Change the address' }).click();
+    const question = page.getByRole('dialog');
+    const chosen = question.locator('label').filter({ has: page.getByRole('radio', { checked: true }) });
+    await expect(chosen.getByText(door, { exact: true })).toBeVisible();
+    await expect(chosen.getByText('Default', { exact: true })).toBeVisible();
+    await assertAccessiblePage(page, testInfo, 'authenticated-address-question');
+    await page.keyboard.press('Escape');
+    await expect(question).toHaveCount(0);
+    await expect(sendButton(page)).toBeEnabled();
 
-    await page.getByRole('button', { name: 'Proceed to Checkout' }).click();
-    await page.waitForURL((url) => url.origin === E2E_SPA_URL && url.pathname === '/checkout');
-    await expect(page.getByRole('heading', { name: 'Checkout' })).toBeVisible();
-    await expect(page.getByRole('main').getByText(prepared.addresses.default.label)).toBeVisible();
-    await expect(page.getByText('Default', { exact: true })).toBeVisible();
-    await expect(page.getByText(happyProduct.name, { exact: true })).toBeVisible();
-
-    await assertAccessiblePage(page, testInfo, 'authenticated-checkout');
+    await assertAccessiblePage(page, testInfo, 'authenticated-tray');
     await assertKeyboardAndResponsiveOrderingControls(page);
 
-    await page.getByRole('button', { name: 'Place Order', exact: true }).click();
+    // The old address of the checkout still arrives at the same page.
+    await page.goto(`${E2E_SPA_URL}/checkout`);
+    await page.waitForURL((url) => url.origin === E2E_SPA_URL && url.pathname === '/cart');
+    await sendButton(page).click();
     await page.waitForURL(
       (url) => url.origin === E2E_SPA_URL && /^\/orders\/\d+$/u.test(url.pathname),
     );
@@ -97,7 +104,7 @@ test('anonymous-to-order happy path uses live OIDC and dynamic order verificatio
     await expect(page.getByRole('main').getByText(prepared.addresses.default.label)).toBeVisible();
 
     await page.goto(`${E2E_SPA_URL}/cart`);
-    await expect(page.getByText('Your cart is empty', { exact: true })).toBeVisible();
+    await expect(page.getByText('Your tray is empty', { exact: true })).toBeVisible();
 
     await page.goto(`${E2E_SPA_URL}/orders/${orderId}`);
     await expect(page.getByText(`Order #${orderId}`, { exact: true })).toBeVisible();
@@ -150,7 +157,7 @@ test('the dish a guest chose is on the tray once after sign-in, also after a rel
   }
 });
 
-test('unavailable-item checkout recovers to a preserved cart with a safe notice', async ({
+test('a dish that runs out while the tray is open is refused, stays on the tray and is easy to take off', async ({
   page,
 }, testInfo) => {
   const audit = new NetworkAudit(page);
@@ -168,30 +175,36 @@ test('unavailable-item checkout recovers to a preserved cart with a safe notice'
 
     await addProductToCart(page, menuPath, negativeProduct.name);
     await page.goto(`${E2E_SPA_URL}/cart`);
-    await expect(page.getByText(negativeProduct.name, { exact: true })).toBeVisible();
+    const main = page.getByRole('main');
+    await expect(main.getByRole('heading', { name: negativeProduct.name, exact: true })).toBeVisible();
+    await expect(sendButton(page)).toBeEnabled();
 
     const unavailable = await runProvisioner('make-negative-product-unavailable', credentials);
     madeUnavailable = true;
     expect(unavailable.catalog.negativeProduct.available).toBe(false);
 
-    await page.goto(`${E2E_SPA_URL}/checkout`);
-    await expect(page.getByText(negativeProduct.name, { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Place Order', exact: true }).click();
-    await page.waitForURL((url) => url.origin === E2E_SPA_URL && url.pathname === '/cart');
+    // The page was read before the dish ran out, so the server has to refuse it.
+    const refusal = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/me/checkout');
+    await sendButton(page).click();
+    expect((await refusal).status()).toBe(422);
 
-    await expect(page.getByRole('heading', { name: 'Your Cart' })).toBeVisible();
-    await expect(page.getByText(negativeProduct.name, { exact: true })).toBeVisible();
+    await expect(main.getByText('Ran out', { exact: true })).toBeVisible();
+    await expect(main.getByRole('heading', { name: negativeProduct.name, exact: true })).toBeVisible();
+    await expect(sendButton(page)).toHaveCount(0);
+    await expect(main.getByRole('button', { name: `Take off ${negativeProduct.name} to go on` })).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
+    await assertAccessiblePage(page, testInfo, 'authenticated-tray-ran-out');
 
-    await page.getByRole('button', { name: 'Proceed to Checkout' }).click();
-    await page.waitForURL((url) => url.origin === E2E_SPA_URL && url.pathname === '/checkout');
-    const notice = page.getByRole('alert');
-    await expect(notice).toBeVisible();
-    await expect(notice.getByText('Some items are no longer available')).toBeVisible();
-    await expect(notice.getByText(negativeProduct.name)).toBeVisible();
-    await expect(page.getByText(negativeProduct.name, { exact: true })).toBeVisible();
+    // The menu says so by itself when the tray is opened again.
+    await page.reload();
+    await expect(main.getByText('Ran out', { exact: true })).toBeVisible();
+    await expect(sendButton(page)).toHaveCount(0);
 
     expect(await readOrderIds(page)).toEqual(baselineOrders);
+
+    await page.goto(`${E2E_SPA_URL}/cart`);
+    await main.getByRole('button', { name: `Take it off: ${negativeProduct.name}`, exact: true }).click();
+    await expect(page.getByText('Your tray is empty', { exact: true })).toBeVisible();
 
     assertNoBearerLeakage(audit);
     await assertNoPersistedSensitiveState(page);
@@ -204,6 +217,10 @@ test('unavailable-item checkout recovers to a preserved cart with a safe notice'
     }
   }
 });
+
+function sendButton(page: Page): Locator {
+  return page.getByRole('main').getByRole('button', { name: /^Send to the kitchen .*\d/u });
+}
 
 function orderIdFromUrl(url: string): number {
   const match = /^\/orders\/(\d+)$/u.exec(new URL(url).pathname);
@@ -242,16 +259,16 @@ async function readOrderIds(page: Page): Promise<string[]> {
 async function assertKeyboardAndResponsiveOrderingControls(page: Page): Promise<void> {
   const originalViewport = page.viewportSize();
   await page.setViewportSize({ width: 320, height: 720 });
-  await expect(page.getByRole('button', { name: 'Place Order', exact: true })).toBeVisible();
+  await expect(sendButton(page)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
-  const placeOrder = page.getByRole('button', { name: 'Place Order', exact: true });
-  await placeOrder.focus();
-  await expect(placeOrder).toBeFocused();
-  expect(await placeOrder.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(42);
+  const send = sendButton(page);
+  await send.focus();
+  await expect(send).toBeFocused();
+  expect(await send.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(42);
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await expect(placeOrder).toBeEnabled();
+  await expect(send).toBeEnabled();
 
   // Below 768px the links are tabs and the header has no customer name (P6b-T2), so the rest of the
   // journey runs at the original desktop size again.

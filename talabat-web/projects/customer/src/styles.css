@@ -188,6 +188,20 @@ a:focus-visible {
 }
 
 @layer components {
+  /* The width of a page that is drawn from edge to edge. Beside the tray it starts where the header does (board 65). */
+  .tal-page-width {
+    width: 100%;
+    max-width: 72rem;
+    margin-inline: auto;
+    padding-inline: 1.25rem;
+  }
+
+  .tal-beside-tray .tal-page-width {
+    max-width: 90rem;
+    margin-inline-start: 0;
+    padding-inline: 2.125rem;
+  }
+
   /* Order status stepper (spec D14): vertical, so the rail sits on the inline-start side and
      follows the writing direction without a flip. */
   .tal-stepper__step {

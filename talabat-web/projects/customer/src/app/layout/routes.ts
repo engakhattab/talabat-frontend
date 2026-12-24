@@ -3,7 +3,6 @@ import { CustomerShellComponent } from './customer-shell.component';
 import { authGuard } from '@talabat/core-auth';
 import { profileGuard } from '../core/guards/profile.guard';
 import { onboardingGuard } from '../core/guards/onboarding.guard';
-import { checkoutGuard } from '../core/guards/checkout.guard';
 
 export const routes: Routes = [
   {
@@ -22,14 +21,13 @@ export const routes: Routes = [
       {
         path: 'cart',
         canActivate: [authGuard, profileGuard],
-        loadComponent: () =>
-          import('../features/cart/pages/cart.page').then((m) => m.CartPage),
+        data: { scene: 'tray' },
+        loadComponent: () => import('../features/tray/tray.page').then((m) => m.TrayPage),
       },
       {
+        // The tray and the checkout are one page now. Old links still arrive.
         path: 'checkout',
-        canActivate: [authGuard, profileGuard, checkoutGuard],
-        loadChildren: () =>
-          import('../features/checkout/checkout.routes').then((m) => m.routes),
+        redirectTo: 'cart',
       },
       {
         path: 'profile',

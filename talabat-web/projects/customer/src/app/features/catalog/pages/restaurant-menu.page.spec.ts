@@ -229,7 +229,7 @@ describe('RestaurantMenuPage', () => {
 
     addButton().click();
     const answer = await vi.waitFor(() => {
-      const button = Array.from(document.querySelectorAll('button')).find((b) => b.textContent.includes('Clear Cart & Add'));
+      const button = Array.from(document.querySelectorAll('button')).find((b) => b.textContent.includes('Start a'));
       if (!button) throw new Error('the question is not open');
       return button;
     });

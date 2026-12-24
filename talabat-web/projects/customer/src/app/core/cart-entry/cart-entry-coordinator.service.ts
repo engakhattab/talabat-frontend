@@ -2,9 +2,10 @@ import { Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom, take } from 'rxjs';
 import { DialogService } from '@talabat/shared-ui';
 import { AuthStore } from '@talabat/core-auth';
-import { CartEntryRequest } from './cart-entry-request';
+import { CartEntryRequest, DishWords } from './cart-entry-request';
 import { CartStore } from '../cart/cart.store';
 import { AppError } from '../errors/app-error';
+import { injectWideLayout } from '../viewport/wide-layout';
 import { CrossRestaurantDialogComponent } from './cross-restaurant-dialog.component';
 import { RememberedDishStore } from './remembered-dish.store';
 
@@ -25,6 +26,7 @@ export class CartEntryCoordinator {
   private readonly auth = inject(AuthStore);
   private readonly dialog = inject(DialogService);
   private readonly rememberedDish = inject(RememberedDishStore);
+  private readonly isWide = injectWideLayout();
 
   private readonly lastOutcome = signal<CartEntryOutcome | null>(null);
 
@@ -34,9 +36,11 @@ export class CartEntryCoordinator {
   /** Why the last dish was refused, when the outcome is `error`. */
   readonly error = this.lastError.asReadonly();
 
-  async handle(request: CartEntryRequest): Promise<CartEntryOutcome> {
+  /** `words` are for the question about two kitchens only. They go neither to the API nor into the storage. */
+  async handle(request: CartEntryRequest, words?: DishWords): Promise<CartEntryOutcome> {
     this.reset();
-    const dish = { ...request, quantity: request.quantity ?? 1 };
+    const { restaurantId, productId, quantity = 1 } = request;
+    const dish = { restaurantId, productId, quantity };
 
     if (!this.auth.isAuthenticated()) {
       this.rememberedDish.remember(dish);
@@ -52,7 +56,7 @@ export class CartEntryCoordinator {
     }
 
     if (result.kind === 'conflict') {
-      const choice = await this.openConflictDialog();
+      const choice = await this.askAboutNewTray(words);
       const answer = await this.cartStore.resolveConflict(choice);
       if (answer?.kind === 'error') return this.refused(answer.error);
       const outcome =
@@ -75,11 +79,11 @@ export class CartEntryCoordinator {
     return 'error';
   }
 
-  private async openConflictDialog(): Promise<'clear-and-add' | 'keep-current'> {
-    const ref = this.dialog.openModal<'clear-and-add' | 'keep-current', void, CrossRestaurantDialogComponent>(
-      CrossRestaurantDialogComponent,
-      { ariaLabel: 'Cross-restaurant cart conflict' },
-    );
+  private async askAboutNewTray(words: DishWords | undefined): Promise<'clear-and-add' | 'keep-current'> {
+    const config = { ariaLabel: 'Start a new tray?', data: words, maxWidth: '27rem' };
+    const ref = this.isWide()
+      ? this.dialog.openModal<'clear-and-add' | 'keep-current', DishWords, CrossRestaurantDialogComponent>(CrossRestaurantDialogComponent, config)
+      : this.dialog.openSheet<'clear-and-add' | 'keep-current', DishWords, CrossRestaurantDialogComponent>(CrossRestaurantDialogComponent, config);
     const choice = await firstValueFrom(ref.closed.pipe(take(1)));
     return choice ?? 'keep-current';
   }
