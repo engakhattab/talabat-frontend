@@ -155,6 +155,8 @@ describe('28: one page for the dishes, the door and the money', () => {
     const placed = app.host.querySelector('[data-testid="order-placed"]');
     expect(app.text(placed)).toContain('Order placed');
     expect(placed?.getAttribute('role')).toBe('status');
+    // On a phone the order has its own top row (board 62), so the way to the tray is one page further.
+    await app.goTo('/orders');
     expect(app.trayLink()?.getAttribute('aria-label')).toBe('Your tray, empty');
   });
 
