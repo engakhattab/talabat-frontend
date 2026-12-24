@@ -55,8 +55,12 @@ const linkTo = (app: App, name: string, within: ParentNode = app.host): string |
 const deliveredTo = (app: App): unknown[] =>
   app.checkout.mock.calls.map((call: unknown[]) => (call[0] as { checkoutRequest: { deliveryAddressId: number } }).checkoutRequest);
 
-beforeEach(() => sessionStorage.clear());
-afterEach(() => sessionStorage.clear());
+const forgetEverything = (): void => {
+  sessionStorage.clear();
+  localStorage.clear();
+};
+beforeEach(forgetEverything);
+afterEach(forgetEverything);
 
 describe('28: one page for the dishes, the door and the money', () => {
   it('shows the lines, the default address and the total the API sent', async () => {
@@ -778,6 +782,28 @@ describe('34: never twice', () => {
     expect(sendButtons(reloaded)).toEqual([]);
   });
 
+  it('still does not know in a new tab, after the old one was closed', async () => {
+    const tray = twoDishes();
+    const app = await openTray({ tray, checkout: () => throwError(() => lostAnswer) });
+    await app.press(SEND);
+
+    sessionStorage.clear();
+    const opened = await openTray({ tray });
+    expect(opened.text()).toContain(unknown);
+    expect(sendButtons(opened)).toEqual([]);
+  });
+
+  it('takes the button away in a tab that was already open', async () => {
+    const app = await openTray();
+    expect(app.button(SEND)).toBeDefined();
+
+    localStorage.setItem('talabat.unansweredOrder', '12');
+    window.dispatchEvent(new StorageEvent('storage', { key: 'talabat.unansweredOrder', newValue: '12' }));
+
+    await app.until(() => app.text().includes(unknown));
+    expect(sendButtons(app)).toEqual([]);
+  });
+
   it('does not know either when the page was loaded again in the middle of sending', async () => {
     const tray = twoDishes();
     const app = await openTray({ tray, checkout: () => NEVER });
@@ -1007,6 +1033,17 @@ describe('35: the tray as a column', () => {
     await reloaded.until(() => reloaded.button(SEND));
   });
 
+  it('keeps its room in a new tab too: the tray is older than the tab', async () => {
+    const tray = twoDishes();
+    const app = await inKitchen({ tray });
+    await app.until(() => app.button(SEND));
+
+    sessionStorage.clear();
+    tray.api.getCart.mockReturnValueOnce(NEVER);
+    const opened = await inMarket({ tray });
+    expect(opened.column()).not.toBeNull();
+  });
+
   it('is empty for a customer without a profile, and sends nobody away', async () => {
     const missing: Observable<ProfileResponse> = throwError(() => failure(404, AppErrorCode.ProfileNotCreated));
     const tray = new TrayServer();
@@ -1023,4 +1060,15 @@ it('keeps the money as the API sends it', () => {
   const { items, total } = twoDishes().cart();
   expect(items.map(({ lineTotal }) => lineTotal)).toEqual([egp(370), egp(95.5)]);
   expect(total).toEqual(egp(465));
+});
+
+it('keeps the reading order of an address when the page runs from right to left', async () => {
+  const app = await openTray({ wide: true });
+
+  const written = Array.from(app.host.querySelectorAll('bdi')).map((element) => app.text(element));
+  expect(written.filter((words) => words === '14, 26 July Street')).toHaveLength(2);
+
+  await app.press('Change the address');
+  await app.until(() => app.sheet());
+  expect(Array.from(app.sheet()?.querySelectorAll('bdi') ?? []).map((element) => app.text(element))).toContain('14, 26 July Street');
 });

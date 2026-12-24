@@ -55,7 +55,7 @@ describe('CustomerShellComponent session restore (D12)', () => {
         provideAuthSessionRestore(),
         // Wide layout, so the session area is in the header row with the customer's name.
         { provide: BreakpointObserver, useValue: { observe: () => of({ matches: true, breakpoints: {} }) } },
-        { provide: CartStore, useValue: { totalItemCount: signal(0).asReadonly() } },
+        { provide: CartStore, useValue: { totalItemCount: signal(0).asReadonly(), status: signal('idle').asReadonly(), isEmpty: signal(true).asReadonly() } },
         { provide: ProfileStore, useValue: { profile: signal(null).asReadonly() } },
       ],
     });

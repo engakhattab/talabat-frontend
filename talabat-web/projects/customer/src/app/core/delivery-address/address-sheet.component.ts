@@ -122,8 +122,8 @@ interface DoorForm {
                   (change)="pickedId.set(address.id)"
                 />
                 <span class="min-w-0 flex-1 break-words">
-                  <b class="block font-semibold">{{ doorOf(address) }}</b>
-                  <span class="text-[0.8125rem] text-muted-ink">{{ placeOf(address) }}</span>
+                  <b class="block font-semibold"><bdi>{{ doorOf(address) }}</bdi></b>
+                  <span class="text-[0.8125rem] text-muted-ink"><bdi>{{ placeOf(address) }}</bdi></span>
                 </span>
                 @if (address.isDefault) {
                   <span class="flex-none rounded-tal-xs bg-soft px-2.5 py-1 text-[0.8125rem] font-semibold text-muted-ink">Default</span>

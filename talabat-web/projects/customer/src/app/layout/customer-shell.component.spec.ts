@@ -42,7 +42,7 @@ describe('CustomerShellComponent', () => {
         },
         {
           provide: CartStore,
-          useValue: { totalItemCount: signal(0).asReadonly() },
+          useValue: { totalItemCount: signal(0).asReadonly(), status: signal('idle').asReadonly(), isEmpty: signal(true).asReadonly() },
         },
         ProfileStore,
       ],

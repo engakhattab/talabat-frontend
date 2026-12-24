@@ -189,8 +189,8 @@ import { TrayShapesComponent } from './tray-shapes.component';
                     </svg>
                     <p class="min-w-0 flex-1 break-words">
                       <span class="tal-visually-hidden">Deliver to&ngsp;</span>
-                      <b class="block font-semibold">{{ doorOf(to) }}</b>
-                      <span class="text-[0.8125rem] text-muted-ink">{{ placeOf(to) }}</span>
+                      <b class="block font-semibold"><bdi>{{ doorOf(to) }}</bdi></b>
+                      <span class="text-[0.8125rem] text-muted-ink"><bdi>{{ placeOf(to) }}</bdi></span>
                     </p>
                     <button
                       type="button"

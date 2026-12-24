@@ -12,8 +12,8 @@ const STORAGE_KEY = 'talabat.trayColumn';
  * Whether the tray stands beside the page (specs/008, D11): from 1280px, on a kitchen page always, in the market while
  * it holds something, and nowhere else.
  *
- * After a reload of the market nobody knows for a second whether there is a tray. This tab remembers what it was, one
- * yes or nothing, so the column has its room from the start and the page doesn't jump.
+ * When the market loads, nobody knows for a second whether there is a tray. The browser remembers what it was, one yes
+ * or nothing, so the column has its room from the start and the page doesn't jump.
  */
 export function injectTrayColumn(scene: Signal<PageScene | null>): Signal<boolean> {
   const hasRoom = injectTrayColumnRoom();
@@ -29,7 +29,6 @@ export function injectTrayColumn(scene: Signal<PageScene | null>): Signal<boolea
   });
 
   effect(() => {
-    if (scene() !== 'market') return;
     const isKnown = auth.initialized() && (!auth.isAuthenticated() || cart.status() === 'loaded');
     if (!isKnown) return;
     const holds = holdsSomething();
@@ -42,7 +41,7 @@ export function injectTrayColumn(scene: Signal<PageScene | null>): Signal<boolea
 
 function readHint(): boolean {
   try {
-    return sessionStorage.getItem(STORAGE_KEY) === '1';
+    return localStorage.getItem(STORAGE_KEY) === '1';
   } catch {
     return false;
   }
@@ -50,8 +49,8 @@ function readHint(): boolean {
 
 function writeHint(holds: boolean): void {
   try {
-    if (holds) sessionStorage.setItem(STORAGE_KEY, '1');
-    else sessionStorage.removeItem(STORAGE_KEY);
+    if (holds) localStorage.setItem(STORAGE_KEY, '1');
+    else localStorage.removeItem(STORAGE_KEY);
   } catch {
     // Without it the column only appears a moment later.
   }

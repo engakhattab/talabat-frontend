@@ -163,7 +163,11 @@ export class TrayStore {
       try {
         ({ orderId } = await firstValueFrom(this.api.checkout({ checkoutRequest: { deliveryAddressId: door.id } })));
       } catch (error: unknown) {
-        if (isUnclear(error)) return;
+        if (isUnclear(error)) {
+          // Once more: another tab may have crossed it out in the meantime.
+          this.unanswered.note(customer.id);
+          return;
+        }
         this.unanswered.crossOut();
         if (isStillHere()) this.refuse(error);
         return;

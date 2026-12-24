@@ -93,7 +93,7 @@ import { TrayButtonComponent } from './tray-button.component';
                 <span class="flex-none text-xs" [class]="onPicture() ? 'text-(--tal-color-on-night-muted)' : 'text-muted-ink'"
                   >Deliver to&ngsp;</span
                 >
-                <span class="truncate font-semibold" [title]="deliverTo">{{ deliverTo }}</span>
+                <span class="truncate font-semibold" [title]="deliverTo"><bdi>{{ deliverTo }}</bdi></span>
               </span>
               <svg
                 class="ms-auto size-5 flex-none"

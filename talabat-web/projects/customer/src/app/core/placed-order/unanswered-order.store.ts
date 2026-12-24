@@ -1,7 +1,7 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
-import { filter } from 'rxjs';
+import { filter, fromEvent } from 'rxjs';
 
 import { CartStore } from '../cart/cart.store';
 import { ProfileStore } from '../profile/profile.store';
@@ -11,6 +11,7 @@ const STORAGE_KEY = 'talabat.unansweredOrder';
 /**
  * An order that was sent and never answered: nobody knows whether the kitchen has it (specs/008, test 34). It is noted
  * before the request goes out and crossed out by a clear answer, so a reload in the middle counts as unanswered too.
+ * It outlives the tab, because a phone closes tabs, and the other open tabs hear of it, because they show the same tray.
  * The note is the customer's number and nothing else, so it says nothing to anybody else who signs in here.
  */
 @Injectable({ providedIn: 'root' })
@@ -24,10 +25,20 @@ export class UnansweredOrderStore {
     return customer !== null && customer === this.profile.profile()?.id;
   });
 
+  constructor() {
+    fromEvent<StorageEvent>(window, 'storage')
+      .pipe(
+        // No key means that everything was cleared.
+        filter(({ key }) => key === STORAGE_KEY || key === null),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => this.noted.set(readNote()));
+  }
+
   note(customerId: number): void {
     this.noted.set(customerId);
     try {
-      sessionStorage.setItem(STORAGE_KEY, String(customerId));
+      localStorage.setItem(STORAGE_KEY, String(customerId));
     } catch {
       // Private mode or a full storage: the note lasts as long as the page.
     }
@@ -36,7 +47,7 @@ export class UnansweredOrderStore {
   crossOut(): void {
     this.noted.set(null);
     try {
-      sessionStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(STORAGE_KEY);
     } catch {
       // Nothing was stored either.
     }
@@ -63,7 +74,7 @@ export function settleUnansweredOrder(): void {
 
 function readNote(): number | null {
   try {
-    const customer = Number(sessionStorage.getItem(STORAGE_KEY));
+    const customer = Number(localStorage.getItem(STORAGE_KEY));
     return Number.isSafeInteger(customer) && customer > 0 ? customer : null;
   } catch {
     return null;
