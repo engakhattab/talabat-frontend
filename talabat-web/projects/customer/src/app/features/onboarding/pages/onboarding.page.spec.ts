@@ -59,7 +59,7 @@ describe('OnboardingPage', () => {
   });
 
   it('renders the onboarding heading', () => {
-    expect(fixture.nativeElement.textContent).toContain('Create your profile');
+    expect(fixture.nativeElement.textContent).toContain('What should we call you?');
   });
 
   it('renders loading while checking profile', () => {

@@ -78,8 +78,8 @@ describe('CustomerShellComponent session restore (D12)', () => {
     adapter.initialize.mockResolvedValue(SESSION);
     const page = await openPublicRoute();
 
-    expect(page.textContent).toContain('Mona Customer');
-    expect(page.textContent).toContain('Sign out');
+    expect(page.querySelector('header a[href="/cart"]')).not.toBeNull();
+    expect(page.querySelector('header a[href="/profile"]')).not.toBeNull();
     expect(buttons(page)).not.toContain('Sign in');
   });
 

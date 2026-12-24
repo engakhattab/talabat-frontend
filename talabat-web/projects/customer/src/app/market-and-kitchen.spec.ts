@@ -82,7 +82,7 @@ describe('the market', () => {
     expect(app.text(app.host.querySelector('header'))).toContain('Deliver to 14, 26 July Street');
     const tray = app.trayLink();
     expect(tray && app.nameOf(tray)).toBe('Your tray, 3 dishes');
-    expect(app.button('Sign out')).toBeDefined();
+    expect(app.button('Sign out')).toBeUndefined();
   });
 
   it('greets a customer whose name is not known without one', async () => {
@@ -357,9 +357,9 @@ describe('the dish a guest chose', () => {
 
     // The profile exists now, and onboarding sends the customer back by itself.
     onboarding.customer.getProfile.mockReturnValue(of(mona));
-    onboarding.harness.fixture.debugElement
-      .query((element) => element.name === 'tal-onboarding-form')
-      .triggerEventHandler('onSubmitResult', { fullName: 'Mona', age: 30, phoneNumber: null });
+    await onboarding.write('Name', 'Mona');
+    await onboarding.write('Age', '30');
+    await onboarding.press('Save and go on');
     await vi.waitFor(() => expect(onboarding.url()).toBe('/restaurants/7'));
     await vi.waitFor(() => expect(tray.adds).toHaveLength(1));
   });

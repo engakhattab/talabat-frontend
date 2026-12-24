@@ -237,9 +237,20 @@ export class ProfileServer {
     addAddress: vi.fn(({ addAddressRequest }: { addAddressRequest: AddAddressRequest }): Observable<AddressResponse> =>
       of(this.save(addAddressRequest)),
     ),
-    setDefaultAddress: vi.fn((): Observable<ProfileResponse> => of(this.profile)),
-    removeAddress: vi.fn((): Observable<unknown> => of(null)),
+    setDefaultAddress: vi.fn(({ addressId }: { addressId: number }): Observable<ProfileResponse> => {
+      this.keep(this.profile.addresses.map((address) => ({ ...address, isDefault: address.id === addressId })));
+      return of(this.profile);
+    }),
+    /** As the real one: nobody else becomes the default when the default goes. */
+    removeAddress: vi.fn(({ addressId }: { addressId: number }): Observable<unknown> => {
+      this.keep(this.profile.addresses.filter(({ id }) => id !== addressId));
+      return of(null);
+    }),
   };
+
+  private keep(addresses: AddressResponse[]): void {
+    this.profile = { ...this.profile, addresses };
+  }
 
   save({ makeDefault, ...address }: AddAddressRequest): AddressResponse {
     const saved: AddressResponse = { ...address, id: 90 + this.profile.addresses.length, isDefault: makeDefault };
@@ -276,6 +287,7 @@ export async function openApp(url: string, options: AppOptions = {}) {
   const signedIn = signal(options.signedIn ?? false);
   const tray = options.tray ?? new TrayServer();
   const signIn = vi.fn<(returnUrl: string) => Promise<void>>().mockResolvedValue(undefined);
+  const askedToSignOut = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
   const subject = signal(options.subject ?? 'customer-1');
   const width = new BehaviorSubject(options.width ?? (options.wide ? 1024 : 390));
   const catalog = {
@@ -332,7 +344,7 @@ export async function openApp(url: string, options: AppOptions = {}) {
           user: () => (signedIn() ? { subject: subject(), displayName: null, roles: [] } : null),
           initialize: vi.fn().mockResolvedValue(undefined),
           signIn,
-          signOut: vi.fn().mockResolvedValue(undefined),
+          signOut: askedToSignOut,
         },
       },
       {
@@ -375,6 +387,7 @@ export async function openApp(url: string, options: AppOptions = {}) {
     button,
     tray,
     signIn,
+    askedToSignOut,
     catalog,
     customer,
     addresses: server.addresses,

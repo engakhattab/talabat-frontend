@@ -168,9 +168,10 @@ describe('28: one page for the dishes, the door and the money', () => {
     expect(app.host.querySelector('nav[aria-label="Main navigation"]')).toBeNull();
   });
 
-  it('keeps "Sign out" on a wide screen', async () => {
+  it('leaves "Sign out" to "You" on a wide screen too', async () => {
     const app = await openTray({ wide: true });
-    expect(app.button('Sign out')).toBeDefined();
+    expect(app.button('Sign out')).toBeUndefined();
+    expect(linkTo(app, 'You')).toBe('/profile');
   });
 
   it('says that it is empty, and where to start', async () => {
