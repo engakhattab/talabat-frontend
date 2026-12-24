@@ -158,6 +158,41 @@ describe('45: the name and the phone', () => {
   });
 });
 
+describe('45: answers that get lost or come late', () => {
+  it('shows the new name when only the answer about it got lost', async () => {
+    const app = await openYou();
+    app.customer.updateProfile.mockImplementationOnce(({ updateProfileRequest }) => {
+      app.server.profile = { ...app.server.profile, ...updateProfileRequest };
+      return throwError(() => lostAnswer);
+    });
+    await app.press('Edit');
+    await app.write('Name', 'Mona Adel');
+    await app.press('Save');
+
+    expect(app.text(app.host.querySelector('h1'))).toBe('Mona Adel');
+    expect(app.text()).not.toContain('We couldn’t');
+  });
+
+  it('does not bring the old name back when an older read comes after the new one was saved', async () => {
+    const app = await openYou();
+    const slowRead = new Subject<ProfileResponse>();
+    app.customer.getProfile.mockReturnValueOnce(slowRead);
+    await app.press(`Remove ${BRAZIL}`);
+    await app.until(() => app.sheet());
+    await app.press('Remove it');
+    const old = app.server.profile;
+    await app.press('Edit');
+    await app.write('Name', 'Mona Adel');
+    await app.press('Save');
+    slowRead.next(old);
+    slowRead.complete();
+    await app.settle();
+
+    expect(app.text(app.host.querySelector('h1'))).toBe('Mona Adel');
+    expect(doors(app)).toHaveLength(1);
+  });
+});
+
 describe('45: the addresses', () => {
   it('shows building, street, floor and city, marks the default, and has no names such as Home or Work', async () => {
     const app = await openYou();
@@ -181,12 +216,12 @@ describe('45: the addresses', () => {
 
   it('makes another one the default, and shows what the server answered', async () => {
     const app = await openYou();
-    await app.press(`Make it the default: ${BRAZIL}`);
+    await app.press(`Make it the default ${BRAZIL}`);
 
     expect(app.addresses.setDefaultAddress.mock.calls).toEqual([[{ addressId: 1 }]]);
     expect(doors(app)[0]).toMatch(/Default\b/);
-    expect(app.button(`Make it the default: ${BRAZIL}`)).toBeUndefined();
-    expect(app.button('Make it the default: 14, 26 July Street')).toBeDefined();
+    expect(app.button(`Make it the default ${BRAZIL}`)).toBeUndefined();
+    expect(app.button('Make it the default 14, 26 July Street')).toBeDefined();
     expect(said(app)).toContain('7, Brazil Street is your default now.');
     expect(document.activeElement).toBe(cards(app)[0]);
   });
@@ -198,7 +233,7 @@ describe('45: the addresses', () => {
       app.server.profile = { ...app.server.profile, addresses };
       return throwError(() => lostAnswer);
     });
-    await app.press(`Make it the default: ${BRAZIL}`);
+    await app.press(`Make it the default ${BRAZIL}`);
 
     expect(doors(app)[0]).toMatch(/Default\b/);
     expect(app.host.querySelector('main [role="alert"]')?.textContent?.trim()).toBeFalsy();
@@ -208,7 +243,7 @@ describe('45: the addresses', () => {
     const app = await openYou();
     app.addresses.setDefaultAddress.mockReturnValueOnce(throwError(() => ({ ...lostAnswer, detail: 'ECONNREFUSED 7225' })));
     app.customer.getProfile.mockReturnValueOnce(throwError(() => lostAnswer));
-    await app.press(`Make it the default: ${BRAZIL}`);
+    await app.press(`Make it the default ${BRAZIL}`);
 
     const alert = app.text(app.host.querySelector('main [role="alert"]'));
     expect(alert).toContain('We couldn’t change your default');
@@ -275,6 +310,38 @@ describe('45: the addresses', () => {
     expect(doors(app)).toHaveLength(1);
   });
 
+  it('sends one address for two quick taps', async () => {
+    const app = await openYou();
+    await app.press('Add an address');
+    await app.until(() => app.sheet());
+    await app.write('Street', 'Tahrir Street');
+    await app.write('Building', '9');
+    await app.write('City', 'Giza');
+    app.addresses.addAddress.mockReturnValueOnce(new Subject());
+    app.sheet()?.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+    app.sheet()?.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+    await app.settle();
+
+    expect(app.addresses.addAddress).toHaveBeenCalledTimes(1);
+  });
+
+  it('says what is missing only after a field was left or the button was pressed', async () => {
+    const app = await openYou();
+    await app.press('Add an address');
+    await app.until(() => app.sheet());
+    expect(app.sheet()?.querySelector('[aria-invalid="true"]')).toBeNull();
+
+    field('Street').dispatchEvent(new Event('blur'));
+    await app.settle();
+    expect(app.text(app.sheet())).toContain('Please write the street.');
+    expect(app.text(app.sheet())).not.toContain('Please write the building.');
+
+    await app.press('Save address');
+    expect(app.text(app.sheet())).toContain('Please write the building.');
+    expect(app.text(app.sheet())).toContain('Please write the city.');
+    expect(app.addresses.addAddress).not.toHaveBeenCalled();
+  });
+
   it('keeps the form and the words when saving failed', async () => {
     const app = await openYou();
     await app.press('Add an address');
@@ -325,7 +392,7 @@ describe('45: the addresses', () => {
     expect(doors(app)).toHaveLength(1);
     expect(doors(app)[0]).not.toMatch(/Default\b/);
     expect(app.text()).toContain('You have no default now.');
-    expect(app.button(`Make it the default: ${BRAZIL}`)).toBeDefined();
+    expect(app.button(`Make it the default ${BRAZIL}`)).toBeDefined();
   });
 
   it('shows the empty state after the last one, and the tray asks for a door again', async () => {
@@ -427,6 +494,45 @@ describe('the way out', () => {
     expect(app.text(app.host.querySelector('main'))).toContain('You’re signed out');
     app.host.querySelector<HTMLButtonElement>('main tal-button button')?.click();
     expect(app.signIn).toHaveBeenCalledWith('/profile');
+  });
+
+  it.each(['Add an address', DEFAULT_26_JULY])('closes "%s" when the session is over', async (name) => {
+    const app = await openYou();
+    await app.press(name);
+    await app.until(() => app.sheet());
+    await app.signOut();
+
+    expect(app.sheet()).toBeNull();
+    expect(app.text(document.body)).not.toContain('26 July');
+  });
+
+  it.each(['/onboarding', '/profile-unavailable'])('is also clear on %s when the session is over', async (path) => {
+    const error = path === '/onboarding' ? failure(404, AppErrorCode.ProfileNotCreated) : lostAnswer;
+    const app = await openApp(path, { signedIn: true, profile: throwError(() => error) });
+    await app.signOut();
+
+    expect(app.text(app.host.querySelector('main'))).toContain('You’re signed out');
+    app.host.querySelector<HTMLButtonElement>('main tal-button button')?.click();
+    expect(app.signIn).toHaveBeenCalledWith(path);
+  });
+
+  it('never fills the form of another customer with the words of the one before', async () => {
+    const app = await openYou();
+    await app.press(`Make it the default ${BRAZIL}`);
+    await app.press('Edit');
+    const late = new Subject<ProfileResponse>();
+    app.customer.updateProfile.mockReturnValueOnce(late);
+    await app.press('Save');
+    app.server.profile = { id: 13, fullName: 'Omar Said', age: 41, phoneNumber: null, addresses: [] };
+    await app.signInAs('customer-2');
+    expect(app.host.querySelector('main form')).toBeNull();
+    late.error(lostAnswer);
+    await app.settle();
+
+    expect(said(app)).toBe('');
+    await app.press('Edit');
+    expect(field('Name').value).toBe('Omar Said');
+    expect(app.text()).not.toContain('We couldn’t');
   });
 
   it('shows another customer nothing of the one before, not even an answer that comes late', async () => {
