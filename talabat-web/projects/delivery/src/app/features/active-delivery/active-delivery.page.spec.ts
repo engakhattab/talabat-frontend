@@ -8,12 +8,13 @@ import {
   AgentStatusApiService,
   DeliveriesApiService,
   DeliveryAgentStatusResponse,
+  DeliveryHistoryResponse,
   DeliveryIdResponse,
   FailDeliveryRequestParams,
   PendingDeliveryResponse,
 } from '@talabat/api-delivery';
 import { AUTH_APP_OPTIONS, AuthStore } from '@talabat/core-auth';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 
 import { routes } from '../../app.routes';
 import { DELIVERY_AUTH_OPTIONS } from '../../core/auth/delivery-auth-options';
@@ -25,11 +26,11 @@ type Answer = ActiveDeliveryResponse | DeliveryError;
 type Command = ReturnType<typeof vi.fn<(params: { deliveryId: number }) => Observable<DeliveryIdResponse>>>;
 
 /**
- * The active delivery screen through the real routes (design D7, D8, D15, D16, D17, action matrix; seam 1; test
- * catalogue T6 #46–#61). The generated clients return what the Delivery API would, already mapped to the app's typed
+ * The Delivery screen through the real routes (specs/007 D7, D8, D15–D17 and its action matrix; specs/008 D19, D22–D26,
+ * tests 49–54). The generated clients return what the Delivery API would, already mapped to the app's typed
  * `DeliveryError`; the auth store is a double for a signed-in agent. Dialogs are the real CDK dialogs.
  */
-describe('Active delivery screen', () => {
+describe('Delivery screen', () => {
   let router: Router;
   let harness: RouterTestingHarness;
   let statusApi: {
@@ -40,6 +41,7 @@ describe('Active delivery screen', () => {
   let deliveriesApi: {
     getActiveDelivery: ReturnType<typeof vi.fn<() => Observable<ActiveDeliveryResponse>>>;
     getPendingDeliveries: ReturnType<typeof vi.fn<() => Observable<PendingDeliveryResponse[]>>>;
+    getDeliveryHistory: ReturnType<typeof vi.fn<() => Observable<DeliveryHistoryResponse[]>>>;
     assignDelivery: Command;
     arrivedAtRestaurant: Command;
     pickUpOrder: Command;
@@ -66,7 +68,27 @@ describe('Active delivery screen', () => {
     };
   }
 
-  async function open(active: () => Observable<ActiveDeliveryResponse>): Promise<void> {
+  /** Answers one command, in order with the others: the names say what reached the server. */
+  function sent(): string[] {
+    const commands = ['arrivedAtRestaurant', 'pickUpOrder', 'outForDelivery', 'deliverOrder', 'releaseDelivery', 'failDelivery'] as const;
+    return commands
+      .flatMap((name) => deliveriesApi[name].mock.invocationCallOrder.map((order) => ({ name, order })))
+      .sort((a, b) => a.order - b.order)
+      .map(({ name }) => name);
+  }
+
+  /** Slides with the keyboard: Enter confirms at once (DESIGN.md §5.3). */
+  async function slide(label: string): Promise<void> {
+    button(label)?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    await settle();
+  }
+
+  const atTheCounter = activeDelivery({ status: 'ArrivedAtRestaurant', fulfillmentStatus: 'ReadyForPickup' });
+  const pickedUp = activeDelivery({ status: 'PickedUp', fulfillmentStatus: 'HandedOver' });
+  const onTheWay = activeDelivery({ status: 'OutForDelivery', fulfillmentStatus: 'HandedOver' });
+  const lostAnswer = (): DeliveryError => failure(DeliveryErrorCode.Unknown, 0, true);
+
+  async function open(active: () => Observable<ActiveDeliveryResponse>, agent = 'agent-1'): Promise<void> {
     const ok = ({ deliveryId }: { deliveryId: number }): Observable<DeliveryIdResponse> => of({ id: deliveryId });
     statusApi = {
       getCurrentDeliveryAgentStatus: vi.fn(() => of<DeliveryAgentStatusResponse>({ status: 'Available' })),
@@ -76,6 +98,7 @@ describe('Active delivery screen', () => {
     deliveriesApi = {
       getActiveDelivery: vi.fn(active),
       getPendingDeliveries: vi.fn(() => of([])),
+      getDeliveryHistory: vi.fn(() => of([])),
       assignDelivery: vi.fn(ok),
       arrivedAtRestaurant: vi.fn(ok),
       pickUpOrder: vi.fn(ok),
@@ -93,7 +116,7 @@ describe('Active delivery screen', () => {
             initialized: signal(true).asReadonly(),
             isAuthenticated: signal(true).asReadonly(),
             busy: signal(false).asReadonly(),
-            user: signal({ subject: 'agent-1', displayName: 'Test Agent', roles: ['DeliveryAgent'] }).asReadonly(),
+            user: signal({ subject: agent, displayName: 'Test Agent', roles: ['DeliveryAgent'] }).asReadonly(),
             error: signal(null).asReadonly(),
             initialize: vi.fn().mockResolvedValue(undefined),
             signIn: vi.fn().mockResolvedValue(undefined),
@@ -142,6 +165,7 @@ describe('Active delivery screen', () => {
 
   afterEach(() => {
     TestBed.inject(Dialog).closeAll();
+    localStorage.clear();
     vi.useRealTimers();
   });
 
@@ -164,10 +188,10 @@ describe('Active delivery screen', () => {
       expect(screen()?.textContent).toContain('Koshary Abou Tarek');
     });
 
-    it('shows "no active delivery" with a way to the queue when the agent has none', async () => {
+    it('says that nothing is on the way, with a way to Work, when the agent has no delivery', async () => {
       await open(activeReads(noActive()));
 
-      expect(screen()?.textContent).toMatch(/no active delivery/i);
+      expect(screen()?.textContent).toMatch(/you have no order right now/i);
       expect(screen()?.querySelector('[role="alert"]')).toBeNull();
       const toQueue = screen()?.querySelector<HTMLAnchorElement>('a[href="/queue"]');
       expect(toQueue).not.toBeNull();
@@ -178,43 +202,16 @@ describe('Active delivery screen', () => {
     });
   });
 
-  describe('details', () => {
-    it('shows the restaurant and pickup address, the drop-off address, a tel: link and the status in words', async () => {
-      await open(activeReads(activeDelivery({ status: 'ArrivedAtRestaurant' })));
+  function heading(): HTMLElement | null {
+    return root().querySelector<HTMLElement>('main h1');
+  }
 
-      const text = screen()?.textContent ?? '';
-      expect(text).toContain('Koshary Abou Tarek');
-      expect(text).toContain('16 Maarouf Street');
-      expect(text).toContain('Building 4');
-      expect(text).toContain('Floor 1');
-      expect(text).toContain('Cairo');
-      expect(text).toContain('9 Road 233');
-      expect(text).toContain('Building 12');
-      expect(text).toContain('Floor 3');
-      expect(text).toContain('Maadi');
-      expect(text).toContain('At the restaurant');
-      expect(text).not.toContain('ArrivedAtRestaurant');
-
-      const phone = screen()?.querySelector<HTMLAnchorElement>('a[href^="tel:"]');
-      expect(phone?.getAttribute('href')).toBe('tel:+201001234567');
-      expect(phone?.textContent).toContain('+201001234567');
-    });
-
-    it('leaves out a missing floor and says when there is no phone number', async () => {
-      await open(activeReads(activeDelivery({ pickupFloor: null, dropOffFloor: null, customerPhoneNumber: null })));
-
-      expect(screen()?.textContent).not.toMatch(/Floor/);
-      expect(screen()?.querySelector('a[href^="tel:"]')).toBeNull();
-      expect(screen()?.textContent).toMatch(/no phone number/i);
-    });
-  });
-
-  /** The one large lifecycle action (design action matrix), or null. */
+  /** The one large lifecycle action, or null. */
   function primaryButton(): HTMLButtonElement | null {
     return root().querySelector<HTMLButtonElement>('[data-testid="primary-action"] button');
   }
 
-  /** Every button in the secondary area, which sits apart from the primary action. */
+  /** The way out, below the primary action and apart from it. */
   function secondaryLabels(): string[] {
     return Array.from(root().querySelectorAll('[data-testid="secondary-action"] button')).map(
       (element) => element.textContent?.trim() ?? '',
@@ -225,60 +222,98 @@ describe('Active delivery screen', () => {
     return root().querySelector('[data-testid="kitchen-status"]')?.textContent?.trim() ?? '';
   }
 
-  describe('action matrix', () => {
-    it('Assigned: primary "Arrived at restaurant" at the large size; Release shown; failure hidden', async () => {
+  function notice(): string {
+    return root().querySelector('[data-testid="active-notice"]')?.textContent?.trim() ?? '';
+  }
+
+  function queueNotice(): string {
+    return root().querySelector('[data-testid="queue-notice"]')?.textContent?.trim() ?? '';
+  }
+
+  function mapHref(): string {
+    return root().querySelector('a[href^="https://www.google.com/maps"]')?.getAttribute('href') ?? '';
+  }
+
+  describe('one question per screen', () => {
+    it('Assigned asks where to collect it: the kitchen, its address, the food and the cash', async () => {
       await open(activeReads(activeDelivery({ status: 'Assigned' })));
 
-      expect(primaryButton()?.textContent?.trim()).toBe('Arrived at restaurant');
-      expect(primaryButton()?.disabled).toBe(false);
-      expect(primaryButton()?.className).toContain('tal-button--size-lg');
-      expect(secondaryLabels()).toEqual(['Release this delivery']);
+      const text = plainText(screen());
+      expect(text).toContain('Collect it from');
+      expect(heading()?.textContent?.trim()).toBe('Koshary Abou Tarek');
+      expect(text).toContain('#9001');
+      expect(text).toContain('4, 16 Maarouf Street');
+      expect(text).toContain('Floor 1, Cairo');
+      expect(text).toContain('3 dishes, EGP 285 to collect');
+      expect(text).not.toContain('Road 233');
+      expect(primaryButton()?.textContent?.trim()).toBe('I’m at Koshary Abou Tarek');
+      expect(secondaryLabels()).toEqual(['Give this order back']);
     });
 
-    it.each(['AwaitingRestaurant', 'Accepted', 'Preparing'] as const)(
-      'ArrivedAtRestaurant with the kitchen at %s: "Picked up" disabled with the kitchen status; Release shown',
-      async (fulfillmentStatus) => {
-        await open(activeReads(activeDelivery({ status: 'ArrivedAtRestaurant', fulfillmentStatus })));
+    it('at the counter, the order number stands on the ticket with the first name and the dishes', async () => {
+      await open(activeReads(atTheCounter));
 
-        expect(primaryButton()?.textContent?.trim()).toBe('Picked up');
-        expect(primaryButton()?.disabled).toBe(true);
-        expect(kitchenLine()).toMatch(/not ready/i);
-        expect(kitchenLine()).not.toContain(fulfillmentStatus);
-        expect(secondaryLabels()).toEqual(['Release this delivery']);
-      },
-    );
-
-    it('ArrivedAtRestaurant with ReadyForPickup: "Picked up" enabled, no waiting line', async () => {
-      await open(activeReads(activeDelivery({ status: 'ArrivedAtRestaurant', fulfillmentStatus: 'ReadyForPickup' })));
-
-      expect(primaryButton()?.textContent?.trim()).toBe('Picked up');
-      expect(primaryButton()?.disabled).toBe(false);
-      expect(kitchenLine()).toBe('');
+      const ticket = plainText(root().querySelector('[data-testid="bag"]'));
+      expect(ticket).toContain('9001');
+      expect(ticket).toContain('for Mona');
+      expect(ticket).toContain('3 dishes');
+      expect(heading()?.textContent?.trim()).toBe('Your bag is ready');
+      expect(kitchenLine()).toContain('Match the number on the bag');
+      expect(button('I have the bag')?.disabled).toBe(false);
+      expect(secondaryLabels()).toEqual(['Give this order back']);
+      expect(plainText(screen())).not.toContain('Road 233');
     });
 
-    it('PickedUp: primary "Out for delivery"; failure shown; Release hidden', async () => {
-      await open(activeReads(activeDelivery({ status: 'PickedUp', fulfillmentStatus: 'HandedOver' })));
+    it('OutForDelivery asks where it goes: the address, a call and the cash, and no way to give it back', async () => {
+      await open(activeReads(onTheWay));
 
-      expect(primaryButton()?.textContent?.trim()).toBe('Out for delivery');
-      expect(secondaryLabels()).toEqual(['Report a failure']);
+      const text = plainText(screen());
+      expect(text).toContain('Take it to');
+      expect(heading()?.textContent?.trim()).toBe('Mona');
+      expect(text).toContain('12, 9 Road 233');
+      expect(text).toContain('Floor 3, Maadi');
+      expect(text).toContain('Collect EGP 285 in cash');
+      expect(text).toContain('3 dishes from Koshary Abou Tarek');
+      expect(text).not.toContain('Maarouf');
+      const call = screen()?.querySelector<HTMLAnchorElement>('a[href^="tel:"]');
+      expect(call?.getAttribute('href')).toBe('tel:+201001234567');
+      expect(call?.textContent?.trim()).toBe('Call Mona');
+      expect(primaryButton()?.textContent?.trim()).toBe('I’m at the door');
+      expect(secondaryLabels()).toEqual(['I can’t deliver this']);
     });
 
-    it('OutForDelivery: primary "Delivered"; failure shown; Release hidden', async () => {
-      await open(activeReads(activeDelivery({ status: 'OutForDelivery', fulfillmentStatus: 'HandedOver' })));
+    it('leaves out a missing floor', async () => {
+      await open(activeReads(activeDelivery({ pickupFloor: null })));
 
-      expect(primaryButton()?.textContent?.trim()).toBe('Delivered');
-      expect(secondaryLabels()).toEqual(['Report a failure']);
+      expect(screen()?.textContent).not.toMatch(/floor/i);
+      expect(plainText(screen())).toContain('Cairo');
     });
 
-    it('keeps the secondary action out of the primary action area', async () => {
-      await open(activeReads(activeDelivery({ status: 'Assigned' })));
+    it.each([null, '  '])('has no "Call" when the phone number is %j', async (customerPhoneNumber) => {
+      await open(activeReads(activeDelivery({ status: 'OutForDelivery', customerPhoneNumber })));
 
-      const primary = root().querySelector('[data-testid="primary-action"]');
-      const secondary = root().querySelector('[data-testid="secondary-action"]');
-      expect(primary).not.toBeNull();
-      expect(secondary).not.toBeNull();
-      expect(primary?.contains(secondary ?? null)).toBe(false);
-      expect(secondary?.contains(primary ?? null)).toBe(false);
+      expect(screen()?.querySelector('a[href^="tel:"]')).toBeNull();
+      expect(screen()?.textContent).not.toMatch(/call/i);
+    });
+
+    it('opens Google Maps with the building, street and city of the kitchen, and nothing else', async () => {
+      await open(activeReads(activeDelivery({ pickupStreet: 'Talaat Harb & 26 July #2', pickupFloor: '7' })));
+
+      const link = new URL(mapHref());
+      expect(link.origin + link.pathname).toBe('https://www.google.com/maps/search/');
+      expect(link.searchParams.get('query')).toBe('4, Talaat Harb & 26 July #2, Cairo');
+      expect([...link.searchParams.keys()].sort()).toEqual(['api', 'query']);
+      expect(link.hash).toBe('');
+      const anchor = root().querySelector('a[href^="https://www.google.com/maps"]');
+      expect(anchor?.getAttribute('target')).toBe('_blank');
+      expect(anchor?.getAttribute('rel')).toContain('noreferrer');
+    });
+
+    it('never sends the floor, the name or the phone of the customer to the map', async () => {
+      await open(activeReads(activeDelivery({ status: 'OutForDelivery', dropOffFloor: '77' })));
+
+      expect(new URL(mapHref()).searchParams.get('query')).toBe('12, 9 Road 233, Maadi');
+      expect(decodeURIComponent(mapHref())).not.toMatch(/77|floor|Mona|1001234567/i);
     });
 
     it.each(['Delivered', 'Failed', 'Cancelled', 'PendingAssignment', 'SomethingNew'])(
@@ -299,42 +334,61 @@ describe('Active delivery screen', () => {
         await settle();
 
         expect(deliveriesApi.getActiveDelivery).toHaveBeenCalledTimes(2);
-        expect(primaryButton()?.textContent?.trim()).toBe('Arrived at restaurant');
+        expect(primaryButton()?.textContent?.trim()).toBe('I’m at Koshary Abou Tarek');
       },
     );
   });
 
-  function notice(): string {
-    return root().querySelector('[data-testid="active-notice"]')?.textContent?.trim() ?? '';
-  }
+  describe('waiting for the kitchen', () => {
+    it.each(['AwaitingRestaurant', 'Accepted', 'Preparing', 'SomethingNew'])(
+      'with the kitchen at %s there is no slide, only a calm "Wait for the bag"',
+      async (status) => {
+        const fulfillmentStatus = status as ActiveDeliveryResponse['fulfillmentStatus'];
+        await open(activeReads(activeDelivery({ status: 'ArrivedAtRestaurant', fulfillmentStatus })));
 
-  describe('forward actions', () => {
-    it.each([
-      ['Arrived at restaurant', 'Assigned', 'Preparing', 'arrivedAtRestaurant', 'ArrivedAtRestaurant', 'At the restaurant'],
-      ['Picked up', 'ArrivedAtRestaurant', 'ReadyForPickup', 'pickUpOrder', 'PickedUp', 'Picked up'],
-      ['Out for delivery', 'PickedUp', 'HandedOver', 'outForDelivery', 'OutForDelivery', 'On the way to the customer'],
-    ] as const)(
-      '"%s" is single-flight, then re-reads the delivery and moves focus to the new step',
-      async (label, from, kitchen, command, to, words) => {
-        await open(
-          activeReads(
-            activeDelivery({ status: from, fulfillmentStatus: kitchen }),
-            activeDelivery({ status: to, fulfillmentStatus: kitchen }),
-          ),
-        );
-
-        const primary = button(label, root().querySelector('[data-testid="primary-action"]') ?? root());
-        primary?.click();
-        primary?.click();
-        await settle();
-
-        expect(deliveriesApi[command]).toHaveBeenCalledExactlyOnceWith({ deliveryId: 501 });
-        expect(deliveriesApi.getActiveDelivery).toHaveBeenCalledTimes(2);
-        const heading = root().querySelector('[data-testid="step-heading"]');
-        expect(heading?.textContent).toContain(words);
-        expect(document.activeElement).toBe(heading);
+        expect(heading()?.textContent?.trim()).toBe('Ask for this bag');
+        expect(primaryButton()?.textContent?.trim()).toBe('Wait for the bag');
+        expect(primaryButton()?.disabled).toBe(true);
+        expect(button('I have the bag')).toBeUndefined();
+        expect(kitchenLine()).toContain('This changes by itself');
+        expect(screen()?.textContent).not.toContain(status);
+        expect(screen()?.querySelector('[role="alert"]')).toBeNull();
+        expect(notice()).toBe('');
+        expect(secondaryLabels()).toEqual(['Give this order back']);
       },
     );
+
+    it('stays calm, without an error, when the server says the kitchen is not ready after all', async () => {
+      await open(
+        activeReads(atTheCounter, activeDelivery({ status: 'ArrivedAtRestaurant', fulfillmentStatus: 'Preparing' })),
+      );
+      deliveriesApi.pickUpOrder.mockReturnValue(
+        throwError(() => failure(DeliveryErrorCode.FulfillmentNotReady, 409)),
+      );
+
+      await slide('I have the bag');
+
+      expect(sent()).toEqual(['pickUpOrder']);
+      expect(notice()).toMatch(/the kitchen isn’t ready yet/i);
+      expect(deliveriesApi.getActiveDelivery).toHaveBeenCalledTimes(2);
+      expect(primaryButton()?.textContent?.trim()).toBe('Wait for the bag');
+    });
+  });
+
+  describe('forward steps', () => {
+    it('"I’m at …" is a button: single-flight, then the delivery is read again and the focus moves on', async () => {
+      await open(activeReads(activeDelivery({ status: 'Assigned' }), activeDelivery({ status: 'ArrivedAtRestaurant' })));
+
+      const arrive = primaryButton();
+      arrive?.click();
+      arrive?.click();
+      await settle();
+
+      expect(deliveriesApi.arrivedAtRestaurant).toHaveBeenCalledExactlyOnceWith({ deliveryId: 501 });
+      expect(deliveriesApi.getActiveDelivery).toHaveBeenCalledTimes(2);
+      expect(heading()?.textContent?.trim()).toBe('Ask for this bag');
+      expect(document.activeElement).toBe(heading());
+    });
 
     it('disables every action while one runs', async () => {
       await open(activeReads(activeDelivery({ status: 'Assigned' })));
@@ -345,28 +399,7 @@ describe('Active delivery screen', () => {
 
       expect(primaryButton()?.disabled).toBe(true);
       expect(primaryButton()?.getAttribute('aria-busy')).toBe('true');
-      const release = button('Release this delivery');
-      expect(release?.disabled).toBe(true);
-    });
-
-    it('re-reads and shows the kitchen status when the pickup is refused with FulfillmentNotReady', async () => {
-      await open(
-        activeReads(
-          activeDelivery({ status: 'ArrivedAtRestaurant', fulfillmentStatus: 'ReadyForPickup' }),
-          activeDelivery({ status: 'ArrivedAtRestaurant', fulfillmentStatus: 'Preparing' }),
-        ),
-      );
-      deliveriesApi.pickUpOrder.mockReturnValue(
-        throwError(() => failure(DeliveryErrorCode.FulfillmentNotReady, 409)),
-      );
-
-      primaryButton()?.click();
-      await settle();
-
-      expect(notice()).toMatch(/kitchen has not marked the order ready/i);
-      expect(deliveriesApi.getActiveDelivery).toHaveBeenCalledTimes(2);
-      expect(kitchenLine()).toContain('Kitchen is preparing');
-      expect(primaryButton()?.disabled).toBe(true);
+      expect(button('Give this order back')?.disabled).toBe(true);
     });
 
     it.each([
@@ -383,32 +416,100 @@ describe('Active delivery screen', () => {
       primaryButton()?.click();
       await settle();
 
-      expect(notice()).toMatch(/this delivery changed/i);
+      expect(notice()).toMatch(/this order changed/i);
       expect(deliveriesApi.getActiveDelivery).toHaveBeenCalledTimes(2);
-      expect(root().querySelector('[data-testid="step-heading"]')?.textContent).toContain('At the restaurant');
+      expect(heading()?.textContent?.trim()).toBe('Ask for this bag');
+    });
+  });
+
+  describe('"I have the bag"', () => {
+    it('sends the pickup and then the start of the trip, once each, and shows the way to the customer', async () => {
+      await open(activeReads(atTheCounter, onTheWay));
+
+      await slide('I have the bag');
+      await slide('I have the bag');
+
+      expect(sent()).toEqual(['pickUpOrder', 'outForDelivery']);
+      expect(deliveriesApi.pickUpOrder).toHaveBeenCalledExactlyOnceWith({ deliveryId: 501 });
+      expect(deliveriesApi.outForDelivery).toHaveBeenCalledExactlyOnceWith({ deliveryId: 501 });
+      expect(heading()?.textContent?.trim()).toBe('Mona');
+      expect(document.activeElement).toBe(heading());
     });
 
-    it('shows "no active delivery" when the re-read after a refusal finds none', async () => {
-      await open(activeReads(activeDelivery({ status: 'Assigned' }), noActive()));
-      deliveriesApi.arrivedAtRestaurant.mockReturnValue(
-        throwError(() => failure(DeliveryErrorCode.DeliveryNotAssignedException, 409)),
-      );
+    it('asks once after a tap, and the second tap sends it', async () => {
+      await open(activeReads(atTheCounter, onTheWay));
+      const bag = button('I have the bag');
+
+      bag?.click();
+      await settle();
+      expect(sent()).toEqual([]);
+      expect(bag?.textContent).toMatch(/tap again/i);
+
+      bag?.click();
+      await settle();
+      expect(sent()).toEqual(['pickUpOrder', 'outForDelivery']);
+    });
+
+    it('offers a button for the second step only when that one failed', async () => {
+      await open(activeReads(atTheCounter, pickedUp, onTheWay));
+      deliveriesApi.outForDelivery.mockReturnValueOnce(throwError(lostAnswer));
+
+      await slide('I have the bag');
+
+      expect(heading()?.textContent?.trim()).toBe('You have the bag');
+      expect(screen()?.textContent).toMatch(/we saved your pickup, but not that you left/i);
+      expect(primaryButton()?.textContent?.trim()).toBe('I’m on my way to Mona');
+      expect(secondaryLabels()).toEqual(['I can’t deliver this']);
 
       primaryButton()?.click();
       await settle();
 
-      expect(screen()?.textContent).toMatch(/no active delivery/i);
+      expect(sent()).toEqual(['pickUpOrder', 'outForDelivery', 'outForDelivery']);
+      expect(heading()?.textContent?.trim()).toBe('Mona');
     });
 
-    it('never retries a step that failed on the network; it re-reads the delivery instead', async () => {
+    it('offers the same button after a reload, because the server says how far it got', async () => {
+      await open(activeReads(pickedUp, onTheWay));
+
+      primaryButton()?.click();
+      await settle();
+
+      expect(sent()).toEqual(['outForDelivery']);
+    });
+
+    it('reads the delivery before it sends anything again when the answer to the pickup got lost', async () => {
+      await open(activeReads(atTheCounter, pickedUp));
+      deliveriesApi.pickUpOrder.mockReturnValue(throwError(lostAnswer));
+
+      await slide('I have the bag');
+
+      expect(sent()).toEqual(['pickUpOrder']);
+      expect(deliveriesApi.getActiveDelivery).toHaveBeenCalledTimes(2);
+      expect(notice()).toBe('');
+      expect(primaryButton()?.textContent?.trim()).toBe('I’m on my way to Mona');
+    });
+
+    it('reads the delivery first when the agent slides again and nobody knows whether the pickup arrived', async () => {
+      await open(activeReads(atTheCounter, lostAnswer(), pickedUp));
+      deliveriesApi.pickUpOrder.mockReturnValue(throwError(lostAnswer));
+      await slide('I have the bag');
+      expect(notice()).toMatch(/couldn’t reach the server/i);
+
+      await slide('I have the bag');
+
+      expect(sent()).toEqual(['pickUpOrder']);
+      expect(primaryButton()?.textContent?.trim()).toBe('I’m on my way to Mona');
+    });
+
+    it('never sends a step again by itself after a network failure', async () => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
-      await open(activeReads(activeDelivery({ status: 'PickedUp', fulfillmentStatus: 'HandedOver' })));
-      deliveriesApi.outForDelivery.mockReturnValue(throwError(() => failure(DeliveryErrorCode.Unknown, 0, true)));
+      await open(activeReads(pickedUp));
+      deliveriesApi.outForDelivery.mockReturnValue(throwError(lostAnswer));
 
       primaryButton()?.click();
       await settle();
 
-      expect(notice()).toMatch(/could not reach the server/i);
+      expect(notice()).toMatch(/couldn’t reach the server/i);
       expect(deliveriesApi.getActiveDelivery).toHaveBeenCalledTimes(2);
 
       await vi.advanceTimersByTimeAsync(120_000);
@@ -417,38 +518,99 @@ describe('Active delivery screen', () => {
     });
   });
 
-  function queueNotice(): string {
-    return root().querySelector('[data-testid="queue-notice"]')?.textContent?.trim() ?? '';
-  }
+  describe('at the door', () => {
+    async function goToTheDoor(): Promise<void> {
+      button('I’m at the door')?.click();
+      await settle();
+    }
 
-  describe('delivered', () => {
-    it('confirms the hand-over, re-reads the Availability and goes back to the queue', async () => {
-      await open(activeReads(activeDelivery({ status: 'OutForDelivery', fulfillmentStatus: 'HandedOver' })));
+    it('"I’m at the door" calls no API and shows the cash to take', async () => {
+      await open(activeReads(onTheWay));
+      const reads = deliveriesApi.getActiveDelivery.mock.calls.length;
+
+      await goToTheDoor();
+
+      expect(sent()).toEqual([]);
+      expect(deliveriesApi.getActiveDelivery).toHaveBeenCalledTimes(reads);
+      const text = plainText(screen());
+      expect(heading()?.textContent?.trim()).toBe('Mona, floor 3');
+      expect(text).toContain('Take from Mona');
+      expect(root().querySelector('[data-testid="cash"]')?.textContent?.trim()).toBe('285');
+      expect(text).toContain('Egyptian pounds, cash');
+      expect(text).toContain('Hand over 3 dishes');
+      expect(document.activeElement).toBe(heading());
+      expect(secondaryLabels()).toEqual(['I can’t deliver this']);
+    });
+
+    it('writes both digits of the piastres', async () => {
+      await open(activeReads(activeDelivery({ status: 'OutForDelivery', orderTotal: 95.5 })));
+      await goToTheDoor();
+
+      expect(root().querySelector('[data-testid="cash"]')?.textContent?.trim()).toBe('95.50');
+    });
+
+    it('goes back to the address with the arrow', async () => {
+      await open(activeReads(onTheWay));
+      await goToTheDoor();
+
+      root().querySelector<HTMLButtonElement>('button[aria-label="Back to the address"]')?.click();
+      await settle();
+
+      expect(primaryButton()?.textContent?.trim()).toBe('I’m at the door');
+    });
+
+    it('is still at the door after a reload of the page', async () => {
+      await open(activeReads(onTheWay));
+      await goToTheDoor();
+      TestBed.resetTestingModule();
+
+      await open(activeReads(onTheWay));
+
+      expect(button('Cash in, food out')).toBeDefined();
+    });
+
+    it.each([
+      ['the next delivery', 'agent-1', 777],
+      ['another agent on the same phone', 'agent-2', 501],
+    ])('is forgotten for %s', async (_case, agent, id) => {
+      await open(activeReads(onTheWay));
+      await goToTheDoor();
+      TestBed.resetTestingModule();
+
+      await open(activeReads({ ...onTheWay, id }), agent);
+
+      expect(primaryButton()?.textContent?.trim()).toBe('I’m at the door');
+    });
+
+    it('"Cash in, food out" records the delivery once and goes back to Work with the news', async () => {
+      await open(activeReads(onTheWay));
+      await goToTheDoor();
       const statusReadsBefore = statusApi.getCurrentDeliveryAgentStatus.mock.calls.length;
 
-      primaryButton()?.click();
-      primaryButton()?.click();
+      const cash = button('Cash in, food out');
+      cash?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      cash?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
       await settle();
 
       expect(deliveriesApi.deliverOrder).toHaveBeenCalledExactlyOnceWith({ deliveryId: 501 });
       expect(statusApi.getCurrentDeliveryAgentStatus.mock.calls.length).toBeGreaterThan(statusReadsBefore);
       expect(router.url).toBe('/queue');
-      expect(queueNotice()).toMatch(/delivered/i);
+      expect(queueNotice()).toContain('#9001 is delivered');
+      expect(queueNotice()).toContain('You’re online again');
+      expect(localStorage.length).toBe(0);
     });
 
-    it('stays on the delivery and re-reads it when Delivered is refused', async () => {
-      await open(
-        activeReads(activeDelivery({ status: 'OutForDelivery', fulfillmentStatus: 'HandedOver' })),
-      );
+    it('stays at the door and reads the delivery again when the server refuses it', async () => {
+      await open(activeReads(onTheWay));
+      await goToTheDoor();
       deliveriesApi.deliverOrder.mockReturnValue(
         throwError(() => failure(DeliveryErrorCode.InvalidDeliveryStatusTransitionException, 409)),
       );
 
-      primaryButton()?.click();
-      await settle();
+      await slide('Cash in, food out');
 
       expect(router.url).toBe('/active');
-      expect(notice()).toMatch(/this delivery changed/i);
+      expect(notice()).toMatch(/this order changed/i);
       expect(deliveriesApi.getActiveDelivery).toHaveBeenCalledTimes(2);
     });
   });
@@ -460,19 +622,19 @@ describe('Active delivery screen', () => {
 
   describe('release', () => {
     async function openRelease(): Promise<void> {
-      button('Release this delivery')?.click();
+      button('Give this order back')?.click();
       await settle();
     }
 
-    it('asks for confirmation with Keep the delivery focused; keeping it makes no call', async () => {
+    it('asks first, with the safe answer focused; keeping it makes no call', async () => {
       await open(activeReads(activeDelivery({ status: 'Assigned' })));
 
       await openRelease();
 
       const confirm = dialog('release-dialog');
       expect(confirm).not.toBeNull();
-      expect(confirm?.textContent).toMatch(/release this delivery\?/i);
-      const keep = button('Keep the delivery', confirm ?? document);
+      expect(confirm?.textContent).toMatch(/give order #9001 back\?/i);
+      const keep = button('Keep it', confirm ?? document);
       expect(document.activeElement).toBe(keep);
 
       keep?.click();
@@ -483,12 +645,12 @@ describe('Active delivery screen', () => {
       expect(router.url).toBe('/active');
     });
 
-    it('releases once on confirm, re-reads the Availability and goes back to the queue', async () => {
+    it('gives it back once, re-reads the Availability and goes back to Work', async () => {
       await open(activeReads(activeDelivery({ status: 'ArrivedAtRestaurant' })));
       const statusReadsBefore = statusApi.getCurrentDeliveryAgentStatus.mock.calls.length;
 
       await openRelease();
-      const confirm = button('Release', dialog('release-dialog') ?? document);
+      const confirm = button('Give it back', dialog('release-dialog') ?? document);
       confirm?.click();
       confirm?.click();
       await settle();
@@ -497,7 +659,7 @@ describe('Active delivery screen', () => {
       expect(statusApi.getCurrentDeliveryAgentStatus.mock.calls.length).toBeGreaterThan(statusReadsBefore);
       expect(dialog('release-dialog')).toBeNull();
       expect(router.url).toBe('/queue');
-      expect(queueNotice()).toMatch(/released/i);
+      expect(queueNotice()).toMatch(/you gave order #9001 back/i);
     });
 
     it('explains a refused release, closes the dialog and shows the re-read delivery', async () => {
@@ -512,14 +674,14 @@ describe('Active delivery screen', () => {
       );
 
       await openRelease();
-      button('Release', dialog('release-dialog') ?? document)?.click();
+      button('Give it back', dialog('release-dialog') ?? document)?.click();
       await settle();
 
       expect(dialog('release-dialog')).toBeNull();
       expect(router.url).toBe('/active');
-      expect(notice()).toMatch(/this delivery changed/i);
+      expect(notice()).toMatch(/this order changed/i);
       expect(deliveriesApi.getActiveDelivery).toHaveBeenCalledTimes(2);
-      expect(secondaryLabels()).toEqual(['Report a failure']);
+      expect(secondaryLabels()).toEqual(['I can’t deliver this']);
     });
   });
 
@@ -552,13 +714,13 @@ describe('Active delivery screen', () => {
     }
 
     async function submit(): Promise<void> {
-      button('Report the failure', failureDialog() ?? document)?.click();
+      button('End order #9001', failureDialog() ?? document)?.click();
       await settle();
     }
 
     async function openReport(status: 'PickedUp' | 'OutForDelivery' = 'OutForDelivery'): Promise<void> {
       await open(activeReads(activeDelivery({ status, fulfillmentStatus: 'HandedOver' })));
-      button('Report a failure')?.click();
+      button('I can’t deliver this')?.click();
       await settle();
     }
 
@@ -573,9 +735,11 @@ describe('Active delivery screen', () => {
       ]);
       expect(reasons().some((input) => input.checked)).toBe(false);
       const text = failureDialog()?.textContent ?? '';
-      expect(text).toContain('Customer unreachable');
-      expect(text).toContain('Wrong address');
-      expect(text).toContain('Customer refused');
+      expect(text).toContain('Nobody answers');
+      expect(text).toContain('The address is wrong');
+      expect(text).toContain('They don’t want it');
+      expect(text).toContain('Another reason');
+      expect(text).toContain('Mona sees the reason');
       expect(text).not.toContain('CustomerUnreachable');
     });
 
@@ -621,8 +785,8 @@ describe('Active delivery screen', () => {
       await choose('Other');
       await type('  Gate locked, guard refused entry  ');
 
-      button('Report the failure', failureDialog() ?? document)?.click();
-      button('Report the failure', failureDialog() ?? document)?.click();
+      button('End order #9001', failureDialog() ?? document)?.click();
+      button('End order #9001', failureDialog() ?? document)?.click();
       await settle();
 
       expect(deliveriesApi.failDelivery).toHaveBeenCalledExactlyOnceWith({
@@ -632,7 +796,7 @@ describe('Active delivery screen', () => {
       expect(statusApi.getCurrentDeliveryAgentStatus.mock.calls.length).toBeGreaterThan(statusReadsBefore);
       expect(failureDialog()).toBeNull();
       expect(router.url).toBe('/queue');
-      expect(queueNotice()).toMatch(/failure reported/i);
+      expect(queueNotice()).toMatch(/order #9001 is closed/i);
     });
 
     it('sends a null note when a coded reason has no note', async () => {
@@ -661,7 +825,7 @@ describe('Active delivery screen', () => {
       await submit();
 
       expect(failureDialog()).not.toBeNull();
-      expect(failureDialog()?.querySelector('[role="alert"]')?.textContent).toMatch(/could not accept this report/i);
+      expect(failureDialog()?.querySelector('[role="alert"]')?.textContent).toMatch(/couldn’t save this reason/i);
       expect(reason('Other')?.checked).toBe(true);
       expect(noteField()?.value).toBe('Building has no number');
       expect(router.url).toBe('/active');
@@ -674,7 +838,7 @@ describe('Active delivery screen', () => {
 
       await submit();
 
-      expect(failureDialog()?.querySelector('[role="alert"]')?.textContent).toMatch(/could not reach the server/i);
+      expect(failureDialog()?.querySelector('[role="alert"]')?.textContent).toMatch(/couldn’t reach the server/i);
       expect(reason('WrongAddress')?.checked).toBe(true);
       expect(deliveriesApi.failDelivery).toHaveBeenCalledOnce();
     });
@@ -686,7 +850,7 @@ describe('Active delivery screen', () => {
           noActive(),
         ),
       );
-      button('Report a failure')?.click();
+      button('I can’t deliver this')?.click();
       await settle();
       deliveriesApi.failDelivery.mockReturnValue(
         throwError(() => failure(DeliveryErrorCode.DeliveryTerminalStateException, 409)),
@@ -696,8 +860,8 @@ describe('Active delivery screen', () => {
       await submit();
 
       expect(failureDialog()).toBeNull();
-      expect(notice()).toMatch(/this delivery changed/i);
-      expect(screen()?.textContent).toMatch(/no active delivery/i);
+      expect(router.url).toBe('/active');
+      expect(heading()?.textContent).toMatch(/order #9001 isn’t with you any more/i);
     });
   });
 
@@ -724,21 +888,21 @@ describe('Active delivery screen', () => {
       Reflect.deleteProperty(document, 'visibilityState');
     });
 
-    it('re-reads every activeDeliveryPollMs and turns "Picked up" on when the kitchen is ready', async () => {
+    it('re-reads every activeDeliveryPollMs and brings the slide back by itself when the kitchen is ready', async () => {
       await open(
         activeReads(
           activeDelivery({ status: 'ArrivedAtRestaurant', fulfillmentStatus: 'Preparing' }),
           activeDelivery({ status: 'ArrivedAtRestaurant', fulfillmentStatus: 'ReadyForPickup' }),
         ),
       );
-      expect(primaryButton()?.disabled).toBe(true);
+      expect(primaryButton()?.textContent?.trim()).toBe('Wait for the bag');
 
       await advance(9_999);
       expect(deliveriesApi.getActiveDelivery).toHaveBeenCalledTimes(1);
       await advance(1);
       expect(deliveriesApi.getActiveDelivery).toHaveBeenCalledTimes(2);
-      expect(primaryButton()?.disabled).toBe(false);
-      expect(kitchenLine()).toBe('');
+      expect(button('I have the bag')?.disabled).toBe(false);
+      expect(kitchenLine()).toContain('It’s ready');
 
       await advance(10_000);
       expect(deliveriesApi.getActiveDelivery).toHaveBeenCalledTimes(3);
@@ -795,14 +959,130 @@ describe('Active delivery screen', () => {
 
       await advance(10_000);
       expect(deliveriesApi.getActiveDelivery).toHaveBeenCalledTimes(2);
-      expect(primaryButton()?.textContent?.trim()).toBe('Arrived at restaurant');
-      expect(screen()?.textContent).toMatch(/couldn't refresh/i);
+      expect(primaryButton()?.textContent?.trim()).toBe('I’m at Koshary Abou Tarek');
+      expect(screen()?.textContent).toMatch(/not up to date since \d+:\d\d/i);
 
       await advance(10_000);
       expect(deliveriesApi.getActiveDelivery).toHaveBeenCalledTimes(2);
       await advance(10_000);
       expect(deliveriesApi.getActiveDelivery).toHaveBeenCalledTimes(3);
-      expect(screen()?.textContent).not.toMatch(/couldn't refresh/i);
+      expect(screen()?.textContent).not.toMatch(/not up to date/i);
+    });
+  });
+
+  describe('when the delivery disappears', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    });
+
+    /** The delivery is shown, then the next poll finds none; History answers what became of it. */
+    async function disappear(
+      history: () => Observable<DeliveryHistoryResponse[]>,
+      before = activeDelivery({ status: 'Assigned' }),
+    ): Promise<void> {
+      await open(activeReads(before, noActive()));
+      deliveriesApi.getDeliveryHistory.mockImplementation(history);
+      await vi.advanceTimersByTimeAsync(10_000);
+      await settle();
+    }
+
+    it('says that the order was cancelled, why, and that there is no need to go there', async () => {
+      await disappear(() => of([ended({ id: 1 }), ended({ status: 'Cancelled', reasonCode: 'KitchenIssue' })]));
+
+      expect(heading()?.textContent).toMatch(/order #9001\s+was cancelled/i);
+      expect(screen()?.textContent).toContain('A problem in the kitchen.');
+      expect(screen()?.textContent).toContain('You don’t need to go to Koshary Abou Tarek.');
+      expect(screen()?.textContent).toContain('You can take another order now.');
+      expect(document.activeElement).toBe(heading());
+
+      const work = Array.from(screen()?.querySelectorAll('a') ?? []).find((link) => /see what’s waiting/i.test(link.textContent ?? ''));
+      expect(work?.getAttribute('href')).toBe('/queue');
+    });
+
+    it('leaves out a reason it does not know, and never shows its code', async () => {
+      const reasonCode = 'SomethingNew' as DeliveryHistoryResponse['reasonCode'];
+      await disappear(() => of([ended({ status: 'Cancelled', reasonCode })]));
+
+      expect(heading()?.textContent).toMatch(/was cancelled/i);
+      expect(screen()?.textContent).not.toContain('SomethingNew');
+    });
+
+    it('says delivered, not cancelled, when this agent delivered it and only the answer got lost', async () => {
+      await open(activeReads(onTheWay, noActive()));
+      deliveriesApi.getDeliveryHistory.mockReturnValue(of([ended({ status: 'Delivered' })]));
+      deliveriesApi.deliverOrder.mockReturnValue(throwError(lostAnswer));
+      button('I’m at the door')?.click();
+      await settle();
+
+      await slide('Cash in, food out');
+
+      expect(router.url).toBe('/queue');
+      expect(queueNotice()).toContain('#9001 is delivered');
+      expect(deliveriesApi.deliverOrder).toHaveBeenCalledOnce();
+    });
+
+    it('says given back, not cancelled, when only the answer to that got lost', async () => {
+      await open(activeReads(activeDelivery({ status: 'Assigned' }), noActive()));
+      deliveriesApi.releaseDelivery.mockReturnValue(throwError(lostAnswer));
+
+      button('Give this order back')?.click();
+      await settle();
+      button('Give it back', dialog('release-dialog') ?? document)?.click();
+      await settle();
+
+      expect(router.url).toBe('/queue');
+      expect(queueNotice()).toMatch(/you gave order #9001 back/i);
+      expect(deliveriesApi.releaseDelivery).toHaveBeenCalledOnce();
+    });
+
+    it('says closed when only the answer to "I can’t deliver this" got lost', async () => {
+      await open(activeReads(onTheWay, noActive()));
+      deliveriesApi.getDeliveryHistory.mockReturnValue(of([ended({ status: 'Failed', reasonCode: 'WrongAddress' })]));
+      deliveriesApi.failDelivery.mockReturnValue(throwError(lostAnswer));
+
+      button('I can’t deliver this')?.click();
+      await settle();
+      dialog('failure-dialog')?.querySelector<HTMLInputElement>('input[value="WrongAddress"]')?.click();
+      await settle();
+      button('End order #9001', dialog('failure-dialog') ?? document)?.click();
+      await settle();
+
+      expect(dialog('failure-dialog')).toBeNull();
+      expect(router.url).toBe('/queue');
+      expect(queueNotice()).toMatch(/order #9001 is closed/i);
+      expect(deliveriesApi.failDelivery).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+      ['History cannot answer', () => throwError(() => failure(DeliveryErrorCode.Unknown, 0, true))],
+      ['History does not know it, because it was given back', () => of([])],
+    ])('uses a neutral sentence when %s', async (_case, history) => {
+      await disappear(history);
+
+      expect(heading()?.textContent).toMatch(/order #9001 isn’t with you any more/i);
+      expect(screen()?.textContent).not.toMatch(/cancelled/i);
+    });
+
+    it('ignores a poll that was on its way when the agent delivered the order', async () => {
+      const poll = new Subject<ActiveDeliveryResponse>();
+      let read = 0;
+      await open(() => (read++ === 0 ? of(onTheWay) : poll));
+      const answer = new Subject<DeliveryIdResponse>();
+      deliveriesApi.deliverOrder.mockReturnValue(answer);
+      button('I’m at the door')?.click();
+      await settle();
+      await vi.advanceTimersByTimeAsync(10_000);
+
+      await slide('Cash in, food out');
+      poll.error(noActive());
+      await settle();
+      expect(heading()?.textContent).not.toMatch(/isn’t with you/i);
+      expect(deliveriesApi.getDeliveryHistory).not.toHaveBeenCalled();
+
+      answer.next({ id: 501 });
+      answer.complete();
+      await settle();
+      expect(queueNotice()).toContain('#9001 is delivered');
     });
   });
 
@@ -822,6 +1102,29 @@ describe('Active delivery screen', () => {
     });
   });
 });
+
+/** What a person reads: one kind of space, however the currency is written. */
+function plainText(element: Element | null): string {
+  return (element?.textContent ?? '').replace(/\s+/g, ' ').trim();
+}
+
+/** The record History keeps of the delivery below. */
+function ended(overrides: Partial<DeliveryHistoryResponse> = {}): DeliveryHistoryResponse {
+  return {
+    id: 501,
+    orderId: 9001,
+    restaurantId: 12,
+    status: 'Delivered',
+    street: '9 Road 233',
+    city: 'Maadi',
+    buildingNumber: '12',
+    floor: '3',
+    assignedAt: '2026-12-10T12:05:00Z',
+    deliveredAt: null,
+    reasonCode: null,
+    ...overrides,
+  };
+}
 
 function activeDelivery(overrides: Partial<ActiveDeliveryResponse> = {}): ActiveDeliveryResponse {
   return {
