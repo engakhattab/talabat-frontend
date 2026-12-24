@@ -1,155 +1,282 @@
-import { Component, ElementRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { Component, DestroyRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import {
   ActiveDeliveryResponse,
   DeliveriesApiService,
-  DeliveryIdResponse,
+  DeliveryHistoryResponse,
   FailDeliveryBody,
 } from '@talabat/api-delivery';
 import {
   ButtonComponent,
   DialogService,
   ErrorStateComponent,
+  OrderRingComponent,
+  SlideComponent,
   SpinnerComponent,
-  StatusChipComponent,
+  TicketComponent,
 } from '@talabat/shared-ui';
-import { Observable, firstValueFrom } from 'rxjs';
+import { CountPipe } from '@talabat/shared-util';
+import { firstValueFrom } from 'rxjs';
 
 import { AvailabilityStore } from '../../core/availability/availability.store';
 import { DELIVERY_POLL_INTERVALS } from '../../core/config/delivery-poll-intervals';
+import { DoorStore } from '../../core/door/door.store';
 import { DeliveryError } from '../../core/errors/delivery-error';
 import { DeliveryErrorCode } from '../../core/errors/delivery-error-code';
-import { isDeliveryError } from '../../core/errors/is-delivery-error';
 import { isAccessDenied } from '../../core/errors/is-access-denied';
+import { isDeliveryError } from '../../core/errors/is-delivery-error';
+import { QueueNotice } from '../../core/notices/queue-notice';
 import { QueueNoticeStore } from '../../core/notices/queue-notice.store';
 import { createPollScheduler } from '../../core/polling/poll-scheduler';
+import { AccessUnavailableComponent } from '../../ui/access-unavailable.component';
+import { CashPipe } from '../../ui/cash.pipe';
 import { FailureReportDialogComponent } from '../../ui/failure-report-dialog.component';
 import { FailureReportDialogData } from '../../ui/failure-report-dialog-data';
 import { FailureReportOutcome } from '../../ui/failure-report-outcome';
-import { AccessUnavailableComponent } from '../../ui/access-unavailable.component';
-import { addressLine } from '../../ui/address-line';
-import { DELIVERY_STATUS_COPY } from '../../ui/delivery-status-copy';
-import { KITCHEN_STATUS_COPY } from '../../ui/kitchen-status-copy';
+import { IconComponent } from '../../ui/icon.component';
+import { kitchenStage } from '../../ui/kitchen-stage';
+import { StaleNoticeComponent } from '../../ui/stale-notice.component';
+import { StatePanelComponent } from '../../ui/state-panel.component';
+import { AddressBlockComponent } from './address-block.component';
+import { Ending, endingOf } from './ending';
 import { ReleaseDialogComponent } from './release-dialog.component';
+import { StepHeaderComponent } from './step-header.component';
+import { stepNotice } from './step-notice';
 
 /** Where the last read of the active delivery stands; `none` is the 404 "no active delivery" answer. */
 type ActiveLoadState = 'loading' | 'failed' | 'denied' | 'none' | 'loaded';
 
-type LifecycleAction = 'arrive' | 'pickUp' | 'outForDelivery' | 'deliver';
-type SecondaryAction = 'release' | 'fail';
+/** The one question the screen answers (board 66), from the server's `status`; only the door is known on the phone. */
+type Step = 'collect' | 'counter' | 'half-pickup' | 'way' | 'door' | 'nothing';
 
-interface LifecycleStep {
-  readonly action: LifecycleAction;
-  readonly label: string;
-  /** False only for "Picked up" while the kitchen has not marked the order ready (D16). */
-  readonly enabled: boolean;
-}
+type Command = 'arrivedAtRestaurant' | 'pickUpOrder' | 'outForDelivery' | 'deliverOrder';
+type Action = 'arrive' | 'bag' | 'leave' | 'deliver' | 'release' | 'fail';
+
+/** What each forward step sends, in order (specs/008 D22: the bag is two commands). */
+const COMMANDS: Readonly<Record<'arrive' | 'bag' | 'leave' | 'deliver', readonly Command[]>> = {
+  arrive: ['arrivedAtRestaurant'],
+  bag: ['pickUpOrder', 'outForDelivery'],
+  leave: ['outForDelivery'],
+  deliver: ['deliverOrder'],
+};
+
+/** From here on a dialog sits in the middle; below it, it rises from the bottom edge. */
+const WIDE_SCREEN = '(min-width: 48rem)';
 
 /**
- * The active delivery screen (design D7, D15, D16, D17 and the action matrix). Every value on it comes from
+ * The Delivery screen (boards 66 and 67; specs/007 D7, D15–D17; specs/008 D19, D22–D26). Every value on it comes from
  * `GET /api/agent/deliveries/active`; a 404 `DeliveryNotFound` is the "no active delivery" answer, not an error.
  *
- * One large primary action per step, derived from `status` and `fulfillmentStatus` only; the backend decides every
- * transition. Every command is single-flight, is never retried, and is followed by a re-read of the delivery.
- * Messages after a command go to one polite live region, always in the DOM so screen readers announce it.
+ * - One question per screen, and one action that moves the order on. The two steps nobody can undo are slides.
+ * - Every command is single-flight, is never sent again by itself, and is followed by a fresh read. While one runs,
+ *   polls are ignored: they could show half of it.
+ * - An answer that got lost isn't a refusal. The delivery, or History when it is gone, says what the server recorded.
+ * - When the delivery disappears, History says why (D25).
  */
 @Component({
   selector: 'tal-active-delivery-page',
-  imports: [AccessUnavailableComponent, ButtonComponent, ErrorStateComponent, RouterLink, SpinnerComponent, StatusChipComponent],
+  imports: [
+    AccessUnavailableComponent,
+    AddressBlockComponent,
+    ButtonComponent,
+    CashPipe,
+    CountPipe,
+    ErrorStateComponent,
+    IconComponent,
+    OrderRingComponent,
+    RouterLink,
+    SlideComponent,
+    SpinnerComponent,
+    StaleNoticeComponent,
+    StatePanelComponent,
+    StepHeaderComponent,
+    TicketComponent,
+  ],
   template: `
     @if (accessDenied()) {
-      <tal-access-unavailable />
+      <tal-access-unavailable class="tal-ops-body tal-ops-body--first" />
     } @else {
-      <h1 class="tal-ops-page-title">Active delivery</h1>
-      <p class="mb-2 font-semibold text-hibiscus" data-testid="active-notice" role="status" aria-live="polite">
-        {{ notice() }}
-      </p>
-      <section data-testid="active-delivery">
+      <section class="flex flex-1 flex-col" data-testid="active-delivery">
         @if (delivery(); as current) {
-          <h2 #stepHeading class="mb-2 text-lg font-semibold" data-testid="step-heading" tabindex="-1">
-            <tal-status-chip [label]="statusText()" tone="neutral" />
-          </h2>
-          @if (refreshFailed()) {
-            <p class="mb-2 text-hibiscus">We couldn't refresh this delivery. This is the last state we read.</p>
-          }
-          @if (step(); as next) {
-            <div class="mb-4" data-testid="primary-action">
-              <tal-button
-                class="w-full"
-                size="lg"
-                [disabled]="!next.enabled || pending() !== null"
-                [busy]="pending() === next.action"
-                (pressed)="advance(next.action)"
-              >
-                {{ next.label }}
-              </tal-button>
-              @if (!next.enabled) {
-                <p class="mt-2 font-semibold text-hibiscus" data-testid="kitchen-status">
-                  Not ready yet: {{ kitchenStatus() }}. "Picked up" turns on when the kitchen marks the order ready.
+          <tal-step-header
+            [heading]="header().heading"
+            [eyebrow]="header().eyebrow"
+            [orderId]="step() === 'counter' || step() === 'half-pickup' ? null : current.orderId"
+            [filled]="header().filled"
+            [ringState]="header().ready ? 'ready' : 'active'"
+            [canGoBack]="step() === 'door'"
+            (back)="leaveDoor()"
+          />
+        } @else if (ending(); as end) {
+          <div class="tal-ops-ending tal-on-night">
+            <tal-order-ring [filled]="endingSegments()" state="ended" [size]="120" />
+            <h1 #endingHeading class="tal-ops-big" tabindex="-1">{{ end.heading }}</h1>
+            @if (end.reason) {
+              <p class="m-0">{{ end.reason }}</p>
+            }
+          </div>
+        }
+        <div class="tal-ops-body" [class.tal-ops-body--first]="delivery() === null && ending() === null">
+          <p
+            class="m-0 font-semibold"
+            [class.mb-4]="notice() !== ''"
+            data-testid="active-notice"
+            role="status"
+            aria-live="polite"
+          >{{ notice() }}</p>
+          @if (delivery(); as current) {
+            @if (refreshFailed()) {
+              <tal-stale-notice class="mb-4 block" [since]="readAt()" />
+            }
+            <div [class.tal-ops-grey]="refreshFailed()">
+              @switch (step()) {
+                @case ('collect') {
+                  <tal-address-block
+                    [street]="current.pickupStreet"
+                    [building]="current.pickupBuildingNumber"
+                    [floor]="current.pickupFloor"
+                    [city]="current.pickupCity"
+                  />
+                }
+                @case ('way') {
+                  <tal-address-block
+                    [street]="current.dropOffStreet"
+                    [building]="current.dropOffBuildingNumber"
+                    [floor]="current.dropOffFloor"
+                    [city]="current.dropOffCity"
+                  />
+                  @if (phone(); as number) {
+                    <a class="tal-button tal-button--secondary mt-3 w-full" [href]="'tel:' + number">
+                      <tal-icon name="phone" [size]="22" />Call {{ customer() }}
+                    </a>
+                  }
+                  <p class="tal-ops-card tal-ops-card--mint mt-5">
+                    <tal-icon name="cash" [size]="28" />
+                    <span>
+                      <strong class="block">Collect {{ current.orderTotal | talCash }} in cash</strong>
+                      <span class="block text-sm">{{ current.dishCount | talCount: 'dish' : 'dishes' }} from {{ current.restaurantName }}</span>
+                    </span>
+                  </p>
+                }
+                @case ('door') {
+                  <div class="py-3 text-center">
+                    <p class="m-0 font-semibold">Take from {{ customer() }}</p>
+                    <p class="tal-ops-huge" data-testid="cash">{{ current.orderTotal | talCash: 'number' }}</p>
+                    <p class="m-0 font-semibold">Egyptian pounds, cash</p>
+                  </div>
+                  <p class="tal-ops-card tal-ops-card--mint mt-5">
+                    <tal-icon name="bag" [size]="28" />
+                    <span>
+                      <strong class="block">Hand over {{ current.dishCount | talCount: 'dish' : 'dishes' }}</strong>
+                      <span class="block text-sm">from {{ current.restaurantName }}</span>
+                    </span>
+                  </p>
+                }
+                @case ('nothing') {
+                  <p class="m-0">There’s nothing to do on this order from here.</p>
+                }
+                @default {
+                  <tal-ticket behind="canvas" data-testid="bag">
+                    <p class="tal-ops-huge text-center"><span class="sr-only">Order </span>{{ current.orderId }}</p>
+                    <p class="mb-2 mt-0 text-center text-lg font-semibold">for {{ customer() }}</p>
+                    <p ticket-stub class="m-0 text-center font-semibold">{{ current.dishCount | talCount: 'dish' : 'dishes' }}</p>
+                  </tal-ticket>
+                }
+              }
+              @if (step() === 'collect' || step() === 'counter') {
+                <div role="status" data-testid="kitchen-status">
+                  <p class="tal-ops-card tal-ops-card--saffron mt-5">
+                    <tal-order-ring class="shrink-0" [filled]="kitchen().filled" [state]="kitchen().state" [size]="64" />
+                    <span>
+                      <strong class="tal-ops-title block">{{ kitchen().heading }}</strong>
+                      <span class="block">
+                        @if (step() === 'collect') {
+                          {{ current.dishCount | talCount: 'dish' : 'dishes' }}, {{ current.orderTotal | talCash }} to collect
+                        } @else if (bagIsReady()) {
+                          Match the number on the bag.
+                        } @else {
+                          This changes by itself.
+                        }
+                      </span>
+                    </span>
+                  </p>
+                </div>
+              } @else if (step() === 'half-pickup') {
+                <p class="tal-ops-card tal-ops-card--saffron mt-5">
+                  <tal-icon name="warning" [size]="28" />
+                  <span>
+                    <strong class="block">One step is missing</strong>
+                    <span class="block text-sm">We saved your pickup, but not that you left.</span>
+                  </span>
                 </p>
               }
             </div>
-          } @else {
-            <div class="mb-4" data-testid="read-only">
-              <p class="mb-2 text-muted-ink">There is nothing to do on this delivery from here.</p>
-              <tal-button variant="secondary" (pressed)="load()">Reload</tal-button>
+            <div class="mt-auto pt-6">
+              @if (step() === 'nothing') {
+                <tal-button class="tal-button--fluid" variant="secondary" (pressed)="load()">Reload</tal-button>
+              } @else {
+                <div data-testid="primary-action">
+                  @switch (step()) {
+                    @case ('collect') {
+                      <tal-button class="tal-button--fluid" size="lg" [disabled]="pending() !== null" [busy]="pending() === 'arrive'" (pressed)="advance('arrive')">
+                        I’m at {{ current.restaurantName }}
+                      </tal-button>
+                    }
+                    @case ('counter') {
+                      @if (bagIsReady()) {
+                        <tal-slide label="I have the bag" [disabled]="pending() !== null && pending() !== 'bag'" [busy]="pending() === 'bag'" (confirmed)="advance('bag')" />
+                      } @else {
+                        <tal-button class="tal-button--fluid" size="lg" disabled>Wait for the bag</tal-button>
+                      }
+                    }
+                    @case ('half-pickup') {
+                      <tal-button class="tal-button--fluid" size="lg" [disabled]="pending() !== null" [busy]="pending() === 'leave'" (pressed)="advance('leave')">
+                        I’m on my way to {{ customer() }}
+                      </tal-button>
+                    }
+                    @case ('way') {
+                      <tal-button class="tal-button--fluid" size="lg" [disabled]="pending() !== null" (pressed)="arriveAtDoor()">I’m at the door</tal-button>
+                    }
+                    @case ('door') {
+                      <tal-slide label="Cash in, food out" tone="success" [disabled]="pending() !== null && pending() !== 'deliver'" [busy]="pending() === 'deliver'" (confirmed)="advance('deliver')" />
+                    }
+                  }
+                </div>
+                <div class="mt-2 text-center" data-testid="secondary-action">
+                  @if (step() === 'collect' || step() === 'counter') {
+                    <button type="button" class="tal-ops-text-button" [disabled]="pending() !== null" (click)="confirmRelease()">Give this order back</button>
+                  } @else {
+                    <button type="button" class="tal-ops-text-button" [disabled]="pending() !== null" (click)="reportFailure()">I can’t deliver this</button>
+                  }
+                </div>
+              }
             </div>
-          }
-          <article class="tal-card mb-3 p-4" aria-labelledby="pickup-heading">
-            <h3 id="pickup-heading" class="text-sm font-semibold text-muted-ink">Pick up from</h3>
-            <p class="font-display text-xl font-medium">{{ current.restaurantName }}</p>
-            <p class="mt-1">{{ pickupAddress() }}</p>
-          </article>
-          <article class="tal-card mb-3 p-4" aria-labelledby="dropoff-heading">
-            <h3 id="dropoff-heading" class="text-sm font-semibold text-muted-ink">Deliver to</h3>
-            <p class="mt-1">{{ dropOffAddress() }}</p>
-            @if (current.customerPhoneNumber) {
-              <a
-                class="mt-2 inline-flex min-h-(--tal-touch-target) items-center font-semibold text-action underline"
-                [attr.href]="'tel:' + current.customerPhoneNumber"
-              >
-                Call the customer: {{ current.customerPhoneNumber }}
-              </a>
+          } @else if (ending(); as end) {
+            <p class="mx-auto mb-0 mt-4 max-w-xs text-center text-lg">
+              {{ end.advice }}
+              @if (canTakeAnother()) {
+                You can take another order now.
+              }
+            </p>
+            <a class="tal-button tal-button--primary tal-button--size-lg mt-auto w-full" routerLink="/queue">See what’s waiting</a>
+          } @else if (loadState() === 'none') {
+            <tal-state-panel icon="bike" heading="You have no order right now" detail="Take one from Work." [level]="1">
+              <a class="tal-button tal-button--primary mt-2 w-full" routerLink="/queue">See what’s waiting</a>
+            </tal-state-panel>
+          } @else {
+            <h1 class="tal-ops-page-title">Delivery</h1>
+            @if (loadState() === 'failed') {
+              <tal-error-state
+                title="We couldn’t load your delivery"
+                description="Check your connection and try again."
+                (retry)="load()"
+              />
             } @else {
-              <p class="mt-2 text-muted-ink">No phone number for this customer.</p>
+              <tal-spinner label="Loading your delivery" />
             }
-          </article>
-          @if (secondary(); as other) {
-            <section class="mt-6 border-t border-line pt-4" data-testid="secondary-action" aria-labelledby="problem-heading">
-              <h3 id="problem-heading" class="mb-2 text-sm font-semibold text-muted-ink">
-                {{ other === 'release' ? 'Cannot pick this up?' : 'Cannot hand this over?' }}
-              </h3>
-              <tal-button
-                class="w-full"
-                variant="secondary"
-                [disabled]="pending() !== null"
-                [busy]="pending() === other"
-                (pressed)="other === 'release' ? confirmRelease() : reportFailure()"
-              >
-                {{ other === 'release' ? 'Release this delivery' : 'Report a failure' }}
-              </tal-button>
-            </section>
           }
-        } @else if (loadState() === 'none') {
-          <div class="tal-state tal-state--empty">
-            <h2>No active delivery</h2>
-            <p>Claim a delivery from the queue to start one.</p>
-            <a
-              class="tal-button tal-button--primary mt-3 inline-flex min-h-(--tal-touch-target) items-center"
-              routerLink="/queue"
-            >
-              Go to the queue
-            </a>
-          </div>
-        } @else if (loadState() === 'failed') {
-          <tal-error-state
-            title="We could not load your delivery"
-            description="Check your connection and try again."
-            (retry)="load()"
-          />
-        } @else {
-          <tal-spinner label="Loading your delivery" />
-        }
+        </div>
       </section>
     }
   `,
@@ -157,59 +284,95 @@ interface LifecycleStep {
 export class ActiveDeliveryPage {
   private readonly deliveriesApi = inject(DeliveriesApiService);
   private readonly availability = inject(AvailabilityStore);
+  private readonly door = inject(DoorStore);
   private readonly queueNotice = inject(QueueNoticeStore);
   private readonly router = inject(Router);
   private readonly dialog = inject(DialogService);
+  private readonly breakpoints = inject(BreakpointObserver);
   private readonly injector = inject(Injector);
-  private readonly stepHeading = viewChild<ElementRef<HTMLElement>>('stepHeading');
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly stepHeader = viewChild(StepHeaderComponent);
+  private readonly endingHeading = viewChild<{ readonly nativeElement: HTMLElement }>('endingHeading');
   private readonly poller = createPollScheduler({
     intervalMs: inject(DELIVERY_POLL_INTERVALS).activeDeliveryPollMs,
-    poll: () => void this.load(),
+    poll: () => {
+      // A command reads the delivery itself when it is done.
+      if (this.pending() === null) void this.load();
+    },
   });
   /** The read in flight, if any: a second read waits for it instead of starting another. */
   private inflight: Promise<void> | null = null;
+  /** Goes up with every command. A read that began before one may be stale, so its answer is dropped. */
+  private commandCount = 0;
+  /** A command was sent and nobody could say what became of it: ask the server before sending anything again. */
+  private uncertain = false;
+  /** The way out whose answer got lost: when the delivery is gone, it was this agent who gave it up. */
+  private lostWayOut: 'release' | 'fail' | null = null;
+  private openDialog: { close(): void } | null = null;
 
   protected readonly notice = signal('');
-  /** The command in flight; while set, no other action can start (single-flight, user story 40). */
-  protected readonly pending = signal<LifecycleAction | SecondaryAction | null>(null);
+  /** The command in flight; while set, no other action can start. */
+  protected readonly pending = signal<Action | null>(null);
   protected readonly delivery = signal<ActiveDeliveryResponse | null>(null);
   protected readonly loadState = signal<ActiveLoadState>('loading');
-  /** The server refused this account (403): the access-unavailable view, with no retry (catalogue #32). */
+  /** The delivery is gone, and this is why. */
+  protected readonly ending = signal<Ending | null>(null);
+  /** How far the order had got when it was last seen. */
+  protected readonly endingSegments = signal<0 | 1 | 2 | 3 | 4>(0);
+  /** The server refused this account (403): the access-unavailable view, with no retry (specs/007, test 32). */
   protected readonly accessDenied = computed(() => this.loadState() === 'denied');
   /** A re-read failed while an older state is shown. */
   protected readonly refreshFailed = signal(false);
+  protected readonly readAt = signal(Date.now());
+  protected readonly canTakeAnother = computed(() => this.availability.status() === 'Available');
 
-  protected readonly statusText = computed(() => {
+  protected readonly step = computed<Step>(() => {
     const current = this.delivery();
-    return current === null ? '' : (DELIVERY_STATUS_COPY[current.status] ?? 'Status unknown');
+    switch (current?.status) {
+      case 'Assigned':
+        return 'collect';
+      case 'ArrivedAtRestaurant':
+        return 'counter';
+      case 'PickedUp':
+        return 'half-pickup';
+      case 'OutForDelivery':
+        return this.door.isAt(current.id) ? 'door' : 'way';
+      default:
+        return 'nothing';
+    }
   });
-  /** The primary lifecycle action for the current status (design action matrix), or null when read-only. */
-  protected readonly step = computed<LifecycleStep | null>(() => {
+  /** The pickup gate is only a help (specs/007 D16): the backend still decides, and may answer `FulfillmentNotReady`. */
+  protected readonly bagIsReady = computed(() => this.delivery()?.fulfillmentStatus === 'ReadyForPickup');
+  protected readonly kitchen = computed(() => {
+    const status = this.delivery()?.fulfillmentStatus ?? 'AwaitingRestaurant';
+    const stage = kitchenStage(status);
+    if (status === 'Preparing') return { ...stage, heading: 'Still cooking' };
+    return { ...stage, heading: status === 'ReadyForPickup' ? 'It’s ready' : stage.label };
+  });
+  protected readonly customer = computed(() => this.delivery()?.customerFirstName.trim() || 'the customer');
+  protected readonly phone = computed(() => this.delivery()?.customerPhoneNumber?.trim() || null);
+
+  protected readonly header = computed(() => {
     const current = this.delivery();
-    return current === null ? null : lifecycleStep(current);
-  });
-  /** Release before pickup, failure after it; never both (design D17). */
-  protected readonly secondary = computed<SecondaryAction | null>(() => {
-    const status = this.delivery()?.status;
-    if (status === 'Assigned' || status === 'ArrivedAtRestaurant') return 'release';
-    if (status === 'PickedUp' || status === 'OutForDelivery') return 'fail';
-    return null;
-  });
-  protected readonly kitchenStatus = computed(() => {
-    const current = this.delivery();
-    return current === null ? '' : (KITCHEN_STATUS_COPY[current.fulfillmentStatus] ?? 'Kitchen status unknown');
-  });
-  protected readonly pickupAddress = computed(() => {
-    const current = this.delivery();
-    return current === null
-      ? ''
-      : addressLine(current.pickupStreet, current.pickupBuildingNumber, current.pickupFloor, current.pickupCity);
-  });
-  protected readonly dropOffAddress = computed(() => {
-    const current = this.delivery();
-    return current === null
-      ? ''
-      : addressLine(current.dropOffStreet, current.dropOffBuildingNumber, current.dropOffFloor, current.dropOffCity);
+    const kitchen = this.kitchen();
+    const place = current?.restaurantName ?? '';
+    const customer = this.customer().charAt(0).toUpperCase() + this.customer().slice(1);
+    const floor = current?.dropOffFloor?.trim();
+    const cooking = { filled: kitchen.filled, ready: kitchen.state === 'ready' };
+    switch (this.step()) {
+      case 'collect':
+        return { eyebrow: 'Collect it from', heading: place, ...cooking };
+      case 'counter':
+        return { eyebrow: `At ${place}`, heading: this.bagIsReady() ? 'Your bag is ready' : 'Ask for this bag', ...cooking };
+      case 'half-pickup':
+        return { eyebrow: `At ${place}`, heading: 'You have the bag', filled: 2 as const, ready: true };
+      case 'way':
+        return { eyebrow: 'Take it to', heading: customer, filled: 3 as const, ready: false };
+      case 'door':
+        return { eyebrow: 'At the door', heading: floor ? `${customer}, floor ${floor}` : customer, filled: 3 as const, ready: false };
+      default:
+        return { eyebrow: place, heading: 'Nothing to do now', filled: 0 as const, ready: false };
+    }
   });
 
   constructor() {
@@ -224,102 +387,172 @@ export class ActiveDeliveryPage {
     return this.inflight;
   }
 
-  /**
-   * Runs one forward lifecycle command, then re-reads the delivery whatever happened (user story 41). Never retried:
-   * a failure explains itself and shows what the server recorded (stories 42, 43). Focus moves to the step heading,
-   * because the pressed button has been replaced or disabled.
-   */
-  protected async advance(action: LifecycleAction): Promise<void> {
+  /** "I'm at the door" (specs/008 D23): only this phone knows. */
+  protected arriveAtDoor(): void {
     const current = this.delivery();
     if (current === null || this.pending() !== null) return;
-    this.pending.set(action);
     this.notice.set('');
-    try {
-      await firstValueFrom(this.command(action, current.id));
-      if (action === 'deliver') {
-        await this.leaveForQueue('Delivered. You can claim your next delivery.');
-        return;
-      }
-    } catch (error) {
-      this.notice.set(stepNotice(isDeliveryError(error) ? error : null));
-    }
-    await this.reload();
-    this.pending.set(null);
-    afterNextRender(() => this.stepHeading()?.nativeElement.focus(), { injector: this.injector });
+    this.door.arrive(current.id);
+    this.focusHeading();
   }
 
-  /** Release (D17): confirmed first, no reason asked; dismissing the dialog makes no call. */
-  protected confirmRelease(): void {
+  protected leaveDoor(): void {
     if (this.pending() !== null) return;
-    this.dialog
-      .openModal<boolean, undefined, ReleaseDialogComponent>(ReleaseDialogComponent, {
-        ariaLabel: 'Release this delivery',
-        autoFocus: 'marked',
-      })
-      .closed.subscribe((release) => {
-        if (release === true) void this.release();
-      });
-  }
-
-  /** Delivery Failure (D8, D17): the reason dialog sends the report; it stays open while the server refuses it. */
-  protected reportFailure(): void {
-    if (this.pending() !== null) return;
-    this.dialog.openModal<boolean, FailureReportDialogData, FailureReportDialogComponent>(
-      FailureReportDialogComponent,
-      { ariaLabel: 'Report a failed delivery', data: { submit: (body) => this.fail(body) } },
-    );
+    this.door.leave();
+    this.focusHeading();
   }
 
   /**
-   * Sends the failure report once. A validation refusal or a failure to reach the server keeps the dialog and the
-   * agent's text (story 49) and is never retried; a refusal because the delivery moved on closes it and re-reads.
+   * Runs one forward step, then reads the delivery whatever happened. Nothing is sent again by itself: a failure
+   * explains itself and shows what the server recorded. The focus moves to the heading, because the control that was
+   * used is gone or disabled.
+   */
+  protected async advance(action: 'arrive' | 'bag' | 'leave' | 'deliver'): Promise<void> {
+    const before = this.begin(action);
+    if (before === null) return;
+    if (this.uncertain && !(await this.stillStandsAt(before))) {
+      this.finish();
+      return;
+    }
+
+    let error: DeliveryError | null = null;
+    let failed = false;
+    try {
+      for (const command of COMMANDS[action]) {
+        await firstValueFrom(this.deliveriesApi[command]({ deliveryId: before.id }));
+      }
+      if (action === 'deliver') {
+        await this.leaveForWork(deliveredNotice(before, await this.isOnlineAgain()));
+        return;
+      }
+    } catch (caught) {
+      failed = true;
+      error = isDeliveryError(caught) ? caught : null;
+    }
+
+    await this.reload();
+    const now = this.delivery();
+    if (failed && now !== null && !explainsItself(action, error, before, now)) this.notice.set(stepNotice(error));
+    this.finish();
+  }
+
+  /** *Release* (specs/007 D17): confirmed first, no reason asked; dismissing the dialog makes no call. */
+  protected confirmRelease(): void {
+    const current = this.delivery();
+    if (current === null || this.pending() !== null) return;
+    const ref = this.dialog.openModal<boolean, number, ReleaseDialogComponent>(ReleaseDialogComponent, {
+      ariaLabel: `Give order #${current.orderId} back`,
+      autoFocus: 'marked',
+      data: current.orderId,
+    });
+    this.openDialog = ref;
+    ref.closed.subscribe((release) => {
+      if (release === true) void this.release();
+    });
+  }
+
+  /** Delivery Failure (specs/007 D8, D17): the sheet sends the reason, and stays open while the server refuses it. */
+  protected reportFailure(): void {
+    const current = this.delivery();
+    if (current === null || this.pending() !== null) return;
+    const config = {
+      ariaLabel: `Why can’t you deliver order #${current.orderId}?`,
+      data: { orderId: current.orderId, customer: this.customer(), submit: (body: FailDeliveryBody) => this.fail(body) },
+    };
+    this.openDialog = this.breakpoints.isMatched(WIDE_SCREEN)
+      ? this.dialog.openModal<boolean, FailureReportDialogData, FailureReportDialogComponent>(FailureReportDialogComponent, config)
+      : this.dialog.openSheet<boolean, FailureReportDialogData, FailureReportDialogComponent>(FailureReportDialogComponent, config);
+  }
+
+  /**
+   * Sends the reason once. A refused reason keeps the sheet and the agent's words. A lost answer is looked up first:
+   * the sheet stays only while the server still has the delivery with this agent.
    */
   private async fail(body: FailDeliveryBody): Promise<FailureReportOutcome> {
-    const current = this.delivery();
-    if (current === null || this.pending() !== null) return { kind: 'close' };
-    this.pending.set('fail');
-    this.notice.set('');
+    const before = this.begin('fail');
+    if (before === null) return { kind: 'close' };
     try {
-      await firstValueFrom(this.deliveriesApi.failDelivery({ deliveryId: current.id, failDeliveryBody: body }));
-      await this.leaveForQueue('Failure reported. Operations will follow up on this order.');
+      await firstValueFrom(this.deliveriesApi.failDelivery({ deliveryId: before.id, failDeliveryBody: body }));
+      await this.availability.refresh();
+      await this.leaveForWork(closedNotice(before));
       return { kind: 'close' };
-    } catch (error) {
-      const refusal = isDeliveryError(error) ? error : null;
+    } catch (caught) {
+      const refusal = isDeliveryError(caught) ? caught : null;
       const keep = failureKeepMessage(refusal);
-      if (keep !== null) {
+      if (keep !== null && !isLost(refusal)) {
+        this.pending.set(null);
+        this.poller.settled(true);
+        return { kind: 'keep', message: keep };
+      }
+      if (keep !== null) this.lostWayOut = 'fail';
+      await this.reload();
+      this.lostWayOut = null;
+      const gone = this.delivery() === null;
+      if (keep !== null && !gone) {
         this.pending.set(null);
         return { kind: 'keep', message: keep };
       }
-      this.notice.set(stepNotice(refusal));
+      if (!gone) this.notice.set(stepNotice(refusal));
     }
-    await this.reload();
-    this.pending.set(null);
+    this.finish();
     return { kind: 'close' };
   }
 
   private async release(): Promise<void> {
-    const current = this.delivery();
-    if (current === null || this.pending() !== null) return;
-    this.pending.set('release');
-    this.notice.set('');
+    const before = this.begin('release');
+    if (before === null) return;
     try {
-      await firstValueFrom(this.deliveriesApi.releaseDelivery({ deliveryId: current.id }));
-      await this.leaveForQueue('Released. The delivery is back in the queue for another agent.');
+      await firstValueFrom(this.deliveriesApi.releaseDelivery({ deliveryId: before.id }));
+      await this.availability.refresh();
+      await this.leaveForWork(releasedNotice(before));
       return;
-    } catch (error) {
-      this.notice.set(stepNotice(isDeliveryError(error) ? error : null));
+    } catch (caught) {
+      const refusal = isDeliveryError(caught) ? caught : null;
+      if (isLost(refusal)) this.lostWayOut = 'release';
+      await this.reload();
+      this.lostWayOut = null;
+      if (this.delivery() !== null) this.notice.set(stepNotice(refusal));
     }
-    await this.reload();
-    this.pending.set(null);
+    this.finish();
   }
 
-  /**
-   * The delivery is finished for this agent (delivered, released or failed): re-read the Availability, which the
-   * server has changed, then go to the queue, which shows the message (design D17, catalogue #55).
-   */
-  private async leaveForQueue(message: string): Promise<void> {
+  /** Takes the single command slot, or returns null when it is taken or there is no delivery. */
+  private begin(action: Action): ActiveDeliveryResponse | null {
+    const current = this.delivery();
+    if (current === null || this.pending() !== null) return null;
+    this.pending.set(action);
+    this.commandCount += 1;
+    this.notice.set('');
+    return current;
+  }
+
+  private finish(): void {
+    this.pending.set(null);
+    this.focusHeading();
+  }
+
+  /** After a command nobody could follow up: true only when the server says the delivery is where the agent sees it. */
+  private async stillStandsAt(before: ActiveDeliveryResponse): Promise<boolean> {
+    await this.reload();
+    if (this.uncertain) {
+      this.notice.set('We couldn’t reach the server. Look at your connection, then try again.');
+      return false;
+    }
+    return this.delivery()?.status === before.status;
+  }
+
+  /** Re-reads the Availability, which the server changed with the delivery. */
+  private async isOnlineAgain(): Promise<boolean> {
     await this.availability.refresh();
-    this.queueNotice.leave({ heading: message });
+    return this.canTakeAnother();
+  }
+
+  /** The delivery is over for this agent: go to Work, which shows the message. */
+  private async leaveForWork(notice: QueueNotice): Promise<void> {
+    this.door.leave();
+    this.queueNotice.leave(notice);
+    // The agent may have opened another tab meanwhile: Work shows the message when they go there.
+    if (this.destroyRef.destroyed) return;
     await this.router.navigateByUrl('/queue');
   }
 
@@ -327,102 +560,132 @@ export class ActiveDeliveryPage {
   private async reload(): Promise<void> {
     await this.inflight;
     await this.load();
-  }
-
-  private command(action: LifecycleAction, deliveryId: number): Observable<DeliveryIdResponse> {
-    switch (action) {
-      case 'arrive':
-        return this.deliveriesApi.arrivedAtRestaurant({ deliveryId });
-      case 'pickUp':
-        return this.deliveriesApi.pickUpOrder({ deliveryId });
-      case 'outForDelivery':
-        return this.deliveriesApi.outForDelivery({ deliveryId });
-      case 'deliver':
-        return this.deliveriesApi.deliverOrder({ deliveryId });
-    }
+    this.uncertain = this.refreshFailed();
   }
 
   /**
-   * One read of the active delivery. Polling (D15, every `activeDeliveryPollMs`) goes on while there is a step to
-   * take, so "Picked up" turns on by itself when the kitchen is ready; it stops at a terminal or unknown status and
-   * when there is no active delivery (Reload or Try again reads again), and backs off after a failed read.
+   * One read of the active delivery. Polling (specs/007 D15) goes on while there is a step to take, so the slide comes
+   * back by itself when the food is ready. It stops at a terminal or unknown status and when there is no delivery, and
+   * backs off after a failed read.
    */
   private async read(): Promise<void> {
     if (this.delivery() === null) this.loadState.set('loading');
+    const startedAt = this.commandCount;
     let ok = true;
     try {
       const current = await firstValueFrom(this.deliveriesApi.getActiveDelivery());
+      if (startedAt !== this.commandCount) return;
+      this.readAt.set(Date.now());
       this.delivery.set(current);
+      this.ending.set(null);
       this.loadState.set('loaded');
     } catch (error) {
+      if (startedAt !== this.commandCount) return;
       if (isDeliveryError(error) && error.code === DeliveryErrorCode.DeliveryNotFound) {
-        this.delivery.set(null);
-        this.loadState.set('none');
-      } else if (isAccessDenied(error)) {
+        const last = this.delivery();
+        this.refreshFailed.set(false);
+        this.poller.settled(true, false);
+        if (last === null) this.loadState.set('none');
+        else await this.explainWhereItWent(last);
+        return;
+      }
+      if (isAccessDenied(error)) {
         // The server refused this account (403): Sign out only; asking again gets the same answer, so stop polling.
         this.delivery.set(null);
         this.loadState.set('denied');
         this.poller.settled(false, false);
         return;
-      } else {
-        ok = false;
-        this.loadState.set('failed');
       }
+      ok = false;
+      this.loadState.set('failed');
     }
     this.refreshFailed.set(!ok && this.delivery() !== null);
-    this.poller.settled(ok, !ok || this.step() !== null);
+    this.poller.settled(ok, !ok || this.step() !== 'nothing');
   }
-}
 
-/**
- * The design's action matrix, from the delivery's `status` and `fulfillmentStatus` only. The pickup gate is a UX
- * affordance (D16): the backend still decides, and a 409 `FulfillmentNotReady` is handled on the action.
- */
-function lifecycleStep(delivery: ActiveDeliveryResponse): LifecycleStep | null {
-  switch (delivery.status) {
-    case 'Assigned':
-      return { action: 'arrive', label: 'Arrived at restaurant', enabled: true };
-    case 'ArrivedAtRestaurant':
-      return { action: 'pickUp', label: 'Picked up', enabled: delivery.fulfillmentStatus === 'ReadyForPickup' };
-    case 'PickedUp':
-      return { action: 'outForDelivery', label: 'Out for delivery', enabled: true };
-    case 'OutForDelivery':
-      return { action: 'deliver', label: 'Delivered', enabled: true };
-    default:
+  /** The delivery on the screen is no longer active (specs/008 D25): History says what became of it. */
+  private async explainWhereItWent(last: ActiveDeliveryResponse): Promise<void> {
+    const wayOut = this.lostWayOut;
+    const [history] = await Promise.all([this.readHistory(), this.availability.refresh()]);
+    const record = history?.find((entry) => entry.id === last.id) ?? null;
+    this.openDialog?.close();
+
+    if (record?.status === 'Delivered') return this.leaveForWork(deliveredNotice(last, this.canTakeAnother()));
+    if (wayOut === 'fail' && record?.status === 'Failed') return this.leaveForWork(closedNotice(last));
+    // An order given back isn't in History (D28), so its absence there is the answer.
+    if (wayOut === 'release' && history !== null && record === null) return this.leaveForWork(releasedNotice(last));
+
+    this.door.leave();
+    this.endingSegments.set(this.header().filled);
+    this.ending.set(endingOf(last, record));
+    this.delivery.set(null);
+    this.loadState.set('none');
+    this.focusHeading();
+  }
+
+  /** Null when History can't answer. */
+  private async readHistory(): Promise<readonly DeliveryHistoryResponse[] | null> {
+    try {
+      return await firstValueFrom(this.deliveriesApi.getDeliveryHistory());
+    } catch {
       return null;
+    }
+  }
+
+  private focusHeading(): void {
+    if (this.destroyRef.destroyed) return;
+    afterNextRender(
+      () => {
+        this.stepHeader()?.focus();
+        this.endingHeading()?.nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
   }
 }
 
-/** The message after a refused or failed step (D16, D22): the typed code only, never the status or message text. */
-function stepNotice(error: DeliveryError | null): string {
-  if (error?.isNetworkError) {
-    return 'We could not reach the server. Check the step below before you try again.';
-  }
-  switch (error?.code) {
-    case DeliveryErrorCode.FulfillmentNotReady:
-      return 'The kitchen has not marked the order ready yet. Wait for it, then tap "Picked up".';
-    case DeliveryErrorCode.InvalidDeliveryStatusTransitionException:
-    case DeliveryErrorCode.DeliveryTerminalStateException:
-    case DeliveryErrorCode.DeliveryNotAssignedException:
-    case DeliveryErrorCode.ConcurrencyConflict:
-      return 'This delivery changed before your step was recorded. This is its current state.';
-    default:
-      return 'We could not record this step. This is the delivery as the server has it.';
-  }
+/** Nobody knows whether the command arrived: the network dropped, or the answer had no code this app knows. */
+function isLost(error: DeliveryError | null): boolean {
+  return error === null || error.isNetworkError || error.code === DeliveryErrorCode.Unknown;
+}
+
+/** The new screen already says what happened: the lost step was saved after all, or half of the pickup was. */
+function explainsItself(
+  action: Action,
+  error: DeliveryError | null,
+  before: ActiveDeliveryResponse,
+  now: ActiveDeliveryResponse,
+): boolean {
+  if (action === 'bag' && now.status === 'PickedUp') return true;
+  return isLost(error) && now.status !== before.status;
+}
+
+function deliveredNotice(delivery: ActiveDeliveryResponse, online: boolean): QueueNotice {
+  const heading = `#${delivery.orderId} is delivered`;
+  return online ? { kind: 'delivered', heading, detail: 'You’re online again' } : { kind: 'delivered', heading };
+}
+
+function releasedNotice(delivery: ActiveDeliveryResponse): QueueNotice {
+  return { heading: `You gave order #${delivery.orderId} back`, detail: 'Another agent can take it now.' };
+}
+
+function closedNotice(delivery: ActiveDeliveryResponse): QueueNotice {
+  return { heading: `Order #${delivery.orderId} is closed`, detail: 'We saved why you couldn’t deliver it.' };
 }
 
 /**
- * The message shown inside the failure dialog when the report should stay open with the agent's text, or null when
- * the delivery itself moved on (the dialog closes and the page explains and re-reads).
+ * The message shown inside the sheet when it should stay open with the agent's words, or null when the delivery itself
+ * moved on (the sheet closes and the page explains and re-reads).
  */
 function failureKeepMessage(error: DeliveryError | null): string | null {
-  if (error?.isNetworkError) return 'We could not reach the server. Your report was not sent; try again.';
+  if (error?.isNetworkError) return 'We couldn’t reach the server. Look at your connection, then try again.';
   switch (error?.code) {
     case DeliveryErrorCode.ReasonCodeNotAllowedException:
     case DeliveryErrorCode.ReasonCodeRequiredException:
+      return 'We couldn’t save this reason. Choose another one.';
     case DeliveryErrorCode.ReasonNoteRequiredException:
     case DeliveryErrorCode.ReasonNoteTooLongException:
-      return `The server could not accept this report. ${error.detail ?? 'Check the reason and the note.'}`;
+      return 'We couldn’t save this reason. Check your note.';
     case DeliveryErrorCode.InvalidDeliveryStatusTransitionException:
     case DeliveryErrorCode.DeliveryTerminalStateException:
     case DeliveryErrorCode.DeliveryNotAssignedException:
@@ -430,6 +693,6 @@ function failureKeepMessage(error: DeliveryError | null): string | null {
     case DeliveryErrorCode.ConcurrencyConflict:
       return null;
     default:
-      return 'We could not send this report. Your text is kept; try again.';
+      return 'We couldn’t save that. Your words are still here; try again.';
   }
 }

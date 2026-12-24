@@ -387,7 +387,7 @@ describe('Work screen', () => {
     it('opens the delivery when the answer to the claim got lost but the server gave it to this agent', async () => {
       await open(statusReads('Available', 'Busy'), () => of([pendingDelivery({ id: 501 })]));
       deliveriesApi.assignDelivery.mockReturnValue(throwError(() => failure(DeliveryErrorCode.Unknown, 0, true)));
-      deliveriesApi.getActiveDelivery.mockReturnValue(of({ id: 501 } as ActiveDeliveryResponse));
+      deliveriesApi.getActiveDelivery.mockReturnValue(of(claimed));
 
       claimButtons()[0]?.click();
       await settle();
@@ -645,6 +645,29 @@ describe('Work screen', () => {
 function plainText(element: Element): string {
   return (element.textContent ?? '').replace(/\s+/g, ' ').trim();
 }
+
+/** The delivery of the lost claim, as the server has it afterwards. */
+const claimed: ActiveDeliveryResponse = {
+  id: 501,
+  orderId: 9001,
+  restaurantId: 12,
+  status: 'Assigned',
+  restaurantName: 'Koshary Abou Tarek',
+  pickupStreet: '16 Maarouf Street',
+  pickupCity: 'Cairo',
+  pickupBuildingNumber: '4',
+  pickupFloor: null,
+  dropOffStreet: '9 Road 233',
+  dropOffCity: 'Maadi',
+  dropOffBuildingNumber: '12',
+  dropOffFloor: null,
+  customerPhoneNumber: null,
+  assignedAt: null,
+  fulfillmentStatus: 'Preparing',
+  orderTotal: 285,
+  dishCount: 3,
+  customerFirstName: 'Mona',
+};
 
 function pendingDelivery(overrides: Partial<PendingDeliveryResponse> = {}): PendingDeliveryResponse {
   return {

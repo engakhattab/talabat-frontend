@@ -1,4 +1,4 @@
-import { Component, ElementRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { DeliveriesApiService, PendingDeliveryResponse } from '@talabat/api-delivery';
 import {
@@ -181,6 +181,7 @@ export class QueuePage {
   private readonly deliveriesApi = inject(DeliveriesApiService);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly noticeBox = viewChild<ElementRef<HTMLElement>>('noticeBox');
   private readonly queueHeading = viewChild<ElementRef<HTMLElement>>('queueHeading');
   private readonly poller = createPollScheduler({
@@ -354,6 +355,7 @@ export class QueuePage {
 
   /** The pressed button is gone, so the focus goes to what replaced it. */
   private focusAfterRender(target: () => ElementRef<HTMLElement> | undefined): void {
+    if (this.destroyRef.destroyed) return;
     afterNextRender(() => target()?.nativeElement.focus(), { injector: this.injector });
   }
 }

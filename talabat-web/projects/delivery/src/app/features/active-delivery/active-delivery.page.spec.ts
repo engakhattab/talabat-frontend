@@ -173,7 +173,8 @@ describe('Delivery screen', () => {
     it('shows a loading state while the active delivery is read', async () => {
       await open(() => new Observable<ActiveDeliveryResponse>());
 
-      expect(screen()?.querySelector('[role="status"]')?.textContent).toContain('Loading your delivery');
+      const announced = Array.from(screen()?.querySelectorAll('[role="status"]') ?? []).map((region) => region.textContent);
+      expect(announced.join(' ')).toContain('Loading your delivery');
     });
 
     it('shows a retryable error when the active delivery cannot be read, and loads it on Try again', async () => {
@@ -598,6 +599,24 @@ describe('Delivery screen', () => {
       expect(queueNotice()).toContain('#9001 is delivered');
       expect(queueNotice()).toContain('You’re online again');
       expect(localStorage.length).toBe(0);
+    });
+
+    it('does not pull the agent out of another tab when the answer comes late', async () => {
+      await open(activeReads(onTheWay));
+      await goToTheDoor();
+      const answer = new Subject<DeliveryIdResponse>();
+      deliveriesApi.deliverOrder.mockReturnValue(answer);
+      await slide('Cash in, food out');
+      await router.navigateByUrl('/history');
+
+      answer.next({ id: 501 });
+      answer.complete();
+      await settle();
+
+      expect(router.url).toBe('/history');
+      await router.navigateByUrl('/queue');
+      await settle();
+      expect(queueNotice()).toContain('#9001 is delivered');
     });
 
     it('stays at the door and reads the delivery again when the server refuses it', async () => {
