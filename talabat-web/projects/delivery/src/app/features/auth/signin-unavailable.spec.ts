@@ -33,6 +33,7 @@ describe('Delivery sign-in that cannot start', () => {
       initialize: vi.fn().mockResolvedValue(null),
       startSignIn: vi.fn().mockRejectedValue(new TypeError('Failed to fetch')),
       completeSignInCallback: vi.fn(),
+      renew: vi.fn().mockResolvedValue(null),
       startSignOut: vi.fn().mockResolvedValue(undefined),
       completeSignOutCallback: vi.fn().mockResolvedValue(undefined),
       clearSession: vi.fn().mockResolvedValue(undefined),

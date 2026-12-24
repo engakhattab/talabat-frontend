@@ -32,6 +32,7 @@ class FakeOidcAdapter implements OidcAdapter {
   initialize = vi.fn<() => Promise<OidcSession | null>>().mockResolvedValue(null);
   startSignIn = vi.fn<(returnUrl: string) => Promise<void>>().mockResolvedValue(undefined);
   completeSignInCallback = vi.fn<(url: string) => Promise<OidcSession>>().mockResolvedValue(SESSION);
+  renew = vi.fn<() => Promise<OidcSession | null>>().mockResolvedValue(null);
   startSignOut = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
   completeSignOutCallback = vi.fn<(url: string) => Promise<void>>().mockResolvedValue(undefined);
   clearSession = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);

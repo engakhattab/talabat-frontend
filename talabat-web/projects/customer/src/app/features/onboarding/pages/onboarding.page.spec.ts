@@ -1,8 +1,8 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { of, throwError } from 'rxjs';
-import { CreateProfileRequest, CustomerApiService, ProfileResponse } from '@talabat/api-customer';
+import { NEVER, of, throwError } from 'rxjs';
+import { CartApiService, CreateProfileRequest, CustomerApiService, ProfileResponse } from '@talabat/api-customer';
 import { AuthStore } from '@talabat/core-auth';
 
 import { OnboardingPage } from './onboarding.page';
@@ -46,8 +46,10 @@ describe('OnboardingPage', () => {
             user: signal({ subject: 'auth0|123', displayName: 'Jane', roles: [] as string[] }).asReadonly(),
             isAuthenticated: signal(true).asReadonly(),
             busy: signal(false).asReadonly(),
+            renew: vi.fn().mockResolvedValue(true),
           },
         },
+        { provide: CartApiService, useValue: { getCart: vi.fn().mockReturnValue(NEVER) } },
         ProfileStore,
       ],
     }).compileComponents();

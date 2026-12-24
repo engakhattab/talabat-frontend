@@ -588,6 +588,34 @@ describe('46: onboarding is only for an account without a profile', () => {
     expect(app.text()).toContain('Mixed Grill Plate');
   });
 
+  it('lets the new customer order at once: the access from before the profile is renewed first', async () => {
+    const customer = newcomer();
+    const tray = new TrayServer().holds(7, plate.id, 2);
+    let mayOrder = false;
+    tray.api.getCart.mockImplementation(() =>
+      mayOrder ? of(tray.cart()) : throwError(() => failure(403, AppErrorCode.Unknown, 'Forbidden')),
+    );
+    const app = await openApp('/onboarding?returnUrl=%2Fcart', { signedIn: true, customer, tray });
+    app.renew.mockImplementation(async () => (mayOrder = true));
+    await fill(app);
+    await app.press('Save and go on');
+
+    await app.until(() => app.url() === '/cart');
+    expect(app.renew).toHaveBeenCalledTimes(1);
+    expect(app.text()).toContain('Mixed Grill Plate');
+    expect(app.signIn).not.toHaveBeenCalled();
+  });
+
+  it('goes through the sign-in page when the access can’t be renewed quietly', async () => {
+    const app = await openApp('/onboarding?returnUrl=%2Fcart', { signedIn: true, customer: newcomer() });
+    app.renew.mockResolvedValue(false);
+    await fill(app);
+    await app.press('Save and go on');
+
+    await app.until(() => app.signIn.mock.calls.length > 0);
+    expect(app.signIn).toHaveBeenCalledExactlyOnceWith('/cart');
+  });
+
   it('is closed for a customer with a profile', async () => {
     const app = await openApp('/onboarding', { signedIn: true });
     expect(app.url()).toBe('/restaurants');
@@ -595,7 +623,9 @@ describe('46: onboarding is only for an account without a profile', () => {
 
   it.each(['/welcome', '/register', '/login'])('has no page at %s: a welcome screen doesn’t exist', async (path) => {
     const app = await openApp(path);
-    expect(app.text()).toContain('Page not found');
+    expect(app.text(app.host.querySelector('main h1'))).toBe('This page isn’t here');
+    expect(app.host.querySelector('main a')?.getAttribute('href')).toBe('/restaurants');
+    expect(app.text(app.host.querySelector('main a'))).toBe('See who’s open');
   });
 
   it('starts a guest in the market', async () => {

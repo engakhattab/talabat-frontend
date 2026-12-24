@@ -395,7 +395,7 @@ describe('the dish a guest chose', () => {
   it.each([
     ['ran out', of({ ...openMenu, products: [{ ...plate, isAvailable: false }] }), 'Mixed Grill Plate ran out'],
     ['belongs to a kitchen that closed', of(closedMenu), 'Cairo Grill has closed'],
-    ['belongs to a kitchen that paused', of(pausedMenu), 'Cairo Grill has closed'],
+    ['belongs to a kitchen that paused', of(pausedMenu), 'Cairo Grill is closed for now'],
   ])('is not sent when it %s, and the app says so', async (_, menu, words) => {
     const returnUrl = await chooseAsGuest();
     const app = await openApp(returnUrl, { signedIn: true, menu });

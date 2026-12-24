@@ -672,6 +672,7 @@ describe('Delivery screen', () => {
       expect(confirm?.textContent).toMatch(/give order #9001 back\?/i);
       const keep = button('Keep it', confirm ?? document);
       expect(document.activeElement).toBe(keep);
+      expect(document.querySelector('.tal-sheet-panel')).not.toBeNull();
 
       keep?.click();
       await settle();
@@ -777,6 +778,16 @@ describe('Delivery screen', () => {
       expect(text).toContain('Another reason');
       expect(text).toContain('Mona sees the reason');
       expect(text).not.toContain('CustomerUnreachable');
+    });
+
+    it('does not say that the customer sees a reason they never get', async () => {
+      await openReport();
+      reasons().find((input) => input.value === 'Other')?.click();
+      await settle();
+
+      const text = failureDialog()?.textContent ?? '';
+      expect(text).not.toContain('sees the reason');
+      expect(text).toContain('Mona doesn’t see your note');
     });
 
     it('asks for a reason before sending anything', async () => {

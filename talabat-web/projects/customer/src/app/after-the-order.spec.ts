@@ -400,7 +400,7 @@ describe('42: when there is no "Order again"', () => {
 
   it.each([
     ['closed', closedMenu, 'Cairo Grill is closed. Opens at 10:00 AM.'],
-    ['paused', pausedMenu, 'Cairo Grill isn’t taking orders for now.'],
+    ['paused', pausedMenu, 'Cairo Grill is closed for now.'],
   ])('is off while the kitchen is %s, and says why', async (_, menu, why) => {
     const app = await openOrder({ menu: of(menu) });
 

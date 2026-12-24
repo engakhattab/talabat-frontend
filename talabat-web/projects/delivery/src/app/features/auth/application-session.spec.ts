@@ -49,6 +49,7 @@ describe('Delivery Agent Application session handling', () => {
       initialize: vi.fn().mockResolvedValue(session),
       startSignIn: vi.fn().mockResolvedValue(undefined),
       completeSignInCallback: vi.fn(),
+      renew: vi.fn().mockResolvedValue(null),
       startSignOut: vi.fn().mockResolvedValue(undefined),
       completeSignOutCallback: vi.fn().mockResolvedValue(undefined),
       clearSession: vi.fn().mockResolvedValue(undefined),
