@@ -1,395 +1,492 @@
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
 import {
-  CancellationActor,
   CancelOrderRequest,
+  CancelOrderResponse,
+  CancellationActor,
   CustomerOrderStatus,
   OrderDetailResponse,
   OrdersApiService,
 } from '@talabat/api-customer';
-import {
-  ButtonComponent,
-  DialogService,
-  ErrorStateComponent,
-  SpinnerComponent,
-  StatusChipComponent,
-} from '@talabat/shared-ui';
-import { formatDateTime, MoneyPipe } from '@talabat/shared-util';
+import { ButtonComponent, DialogService, EmptyStateComponent, ErrorStateComponent, StageLineComponent } from '@talabat/shared-ui';
+import { MoneyPipe, formatStageTime } from '@talabat/shared-util';
 
 import { CUSTOMER_POLL_INTERVALS } from '../../../core/config/customer-poll-intervals';
+import { doorOf, placeOf } from '../../../core/delivery-address/address-copy';
+import { AppErrorCode, isAppError, isUnclear } from '../../../core/errors/app-error';
+import { adviceFor } from '../../../core/errors/error-advice';
+import { canOrderAgain } from '../../../core/order-again/can-order-again';
+import { ActiveOrdersStore } from '../../../core/orders/active-orders.store';
+import { agentName } from '../../../core/orders/agent-name';
+import { injectFreshDelivery } from '../../../core/orders/fresh-delivery';
+import { orderHeadline } from '../../../core/orders/order-headline';
+import { orderStage } from '../../../core/orders/order-stage';
 import { PlacedOrderNoticeStore } from '../../../core/placed-order/placed-order-notice.store';
-
+import { injectWideLayout } from '../../../core/viewport/wide-layout';
 import {
   CancelOrderDialogComponent,
   CancelOrderDialogData,
   CancelOrderOutcome,
 } from '../components/cancel-order-dialog.component';
-import { OrderTimelineComponent } from '../components/order-timeline.component';
-import { orderReasonCopy } from '../copy/order-reason-copy';
-import { ORDER_STATUS_COPY } from '../copy/order-status-copy';
-import { createPollScheduler } from '../polling/poll-scheduler';
-import { AppError, AppErrorCode, isAppError } from '../../../core/errors/app-error';
+import { OrderAgainComponent } from '../components/order-again.component';
+import { OrderDishesComponent } from '../components/order-dishes.component';
+import { OrderReceiptComponent } from '../components/order-receipt.component';
+import { OrderSceneComponent } from '../components/order-scene.component';
+import { OrderTopRowComponent } from '../components/order-top-row.component';
+import { orderDetailCopy } from '../copy/order-detail-copy';
+import { orderStageLine } from '../copy/order-stage-line';
+import { createPollScheduler } from '../../../core/polling/poll-scheduler';
 
-type OrderViewState = 'loading' | 'loaded' | 'error';
+type OrderView = 'loading' | 'loaded' | 'not-found' | 'failed';
 type LoadMode = 'initial' | 'poll';
 
-const CANCELLED_BY_COPY: Readonly<Record<CancellationActor, string>> = {
-  [CancellationActor.Customer]: 'You cancelled this order',
-  [CancellationActor.Restaurant]: 'The restaurant',
-  [CancellationActor.Admin]: 'Otlob',
-  [CancellationActor.System]: 'Cancelled automatically',
-};
-
 /**
- * Order details (spec D16): status timeline, restaurant, items, address and total, polled every
- * `orderStatusPollMs` until the *Customer Order Status* is terminal (spec D13).
+ * One order (boards 62 to 65): the picture of where it is, and beside or below it the stages, the dishes and the money.
+ * It is read again every `orderStatusPollMs` until nothing can change any more.
  */
 @Component({
   selector: 'tal-order-details-page',
   imports: [
     ButtonComponent,
+    EmptyStateComponent,
     ErrorStateComponent,
     MoneyPipe,
-    OrderTimelineComponent,
+    OrderAgainComponent,
+    OrderDishesComponent,
+    OrderReceiptComponent,
+    OrderSceneComponent,
+    OrderTopRowComponent,
     RouterLink,
-    SpinnerComponent,
-    StatusChipComponent,
+    StageLineComponent,
   ],
+  host: { class: 'flex flex-1 flex-col' },
   template: `
-    <div class="mx-auto w-full max-w-2xl">
-      <h1 class="font-display text-[1.75rem] leading-[2.125rem] font-bold text-ink">
-        Order Details
-      </h1>
+    <p class="tal-visually-hidden" aria-live="polite">{{ announcement() }}</p>
 
-      <p class="tal-visually-hidden" aria-live="polite">{{ announcement() }}</p>
-
-      @if (justPlaced()) {
-        <div
-          class="mt-3 rounded-tal-md border border-action bg-hibiscus-tint px-3 py-2"
-          role="status"
-          data-testid="order-placed"
-        >
-          <p class="text-sm font-semibold text-ink">Order placed</p>
-          <p class="mt-0.5 text-xs text-muted-ink">
-            Thanks! The restaurant has your order. Follow its progress below.
-          </p>
+    @switch (view()) {
+      @case ('loading') {
+        <tal-order-top-row [orderId]="orderId()" />
+        <h1 class="tal-visually-hidden">Your order</h1>
+        <p class="tal-visually-hidden" role="status">Loading your order</p>
+        <div class="flex flex-1 flex-col md:grid md:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_30rem]" aria-hidden="true">
+          <div class="grid flex-1 content-center justify-items-center gap-4 bg-soft p-6">
+            <span class="h-9 w-64 max-w-full rounded-tal-xs bg-line"></span>
+            <span class="h-4 w-40 rounded-tal-xs bg-line"></span>
+            <span class="mt-6 size-53 rounded-full bg-line"></span>
+          </div>
+          <div class="grid content-start gap-4 p-5 md:p-7">
+            <span class="h-3 rounded-full bg-line"></span>
+            <span class="h-4 w-3/4 rounded-tal-xs bg-line"></span>
+            <span class="h-4 w-1/2 rounded-tal-xs bg-line"></span>
+            <span class="h-6 rounded-tal-xs bg-line"></span>
+          </div>
         </div>
       }
-
-      @switch (viewState()) {
-        @case ('loading') {
-          <div class="mt-6 grid min-h-56 place-items-center rounded-tal-md bg-white shadow-tal-sm">
-            <tal-spinner label="Loading your order" />
-          </div>
-        }
-        @case ('error') {
-          <div class="mt-6">
-            <tal-error-state
-              [title]="errorTitle()"
-              [description]="errorDetail()"
-              [retryLabel]="canRetry() ? 'Try again' : null"
-              (retry)="retry()"
-            />
-          </div>
-        }
-        @case ('loaded') {
-          @if (order(); as order) {
-            @if (refreshFailed()) {
-              <p
-                role="status"
-                class="mt-4 rounded-tal-md border border-line bg-soft px-3 py-2 text-sm text-ink"
-              >
-                Couldn't refresh the status. We'll keep trying.
-              </p>
-            }
+      @case ('not-found') {
+        <tal-order-top-row [orderId]="orderId()" />
+        <h1 class="tal-visually-hidden">Your order</h1>
+        <div class="mx-auto w-full max-w-xl p-5" role="alert">
+          <tal-empty-state title="We can’t find this order" description="It may belong to another account.">
+            <svg
+              state-drawing
+              width="48"
+              height="48"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M5 3h14v18l-2.3-2-2.3 2-2.4-2-2.4 2-2.3-2L5 21zM9 8h6M9 12h6"></path>
+            </svg>
+          </tal-empty-state>
+          <a class="tal-button tal-button--secondary mx-auto mt-4 flex w-fit no-underline" routerLink="/orders">See your orders</a>
+        </div>
+      }
+      @case ('failed') {
+        <tal-order-top-row [orderId]="orderId()" />
+        <h1 class="tal-visually-hidden">Your order</h1>
+        <div class="mx-auto w-full max-w-xl p-5">
+          <tal-error-state title="We couldn’t load this order" [description]="advice()" (retry)="retry()" />
+        </div>
+      }
+      @case ('loaded') {
+        @if (receipt(); as order) {
+          <tal-order-receipt [order]="order" />
+        } @else if (order(); as order) {
+          <div class="flex flex-1 flex-col md:grid md:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_30rem]">
+            <tal-order-scene [class.flex-1]="stage().ring !== 'ended'" [order]="order" [stale]="staleSince() !== null">
+              <tal-order-top-row [orderId]="order.id" />
+            </tal-order-scene>
 
             <section
-              class="mt-6 rounded-tal-md border border-line bg-white p-4 shadow-tal-sm"
-              aria-label="Order details"
+              class="relative -mt-7 flex flex-col gap-4 rounded-t-tal-xl bg-canvas px-5 pt-5.5 pb-[calc(1.75rem+env(safe-area-inset-bottom))] md:mt-0 md:rounded-none md:px-7 md:pt-9 xl:px-10"
+              [class.flex-1]="stage().ring === 'ended'"
+              aria-label="Your order"
             >
-              <div class="flex flex-wrap items-start justify-between gap-3">
-                <div class="min-w-0">
-                  <h2 class="text-lg font-semibold text-ink">
-                    Order <span class="font-mono text-base font-semibold">#{{ order.id }}</span>
-                  </h2>
-                  <p class="mt-0.5 break-words text-sm font-medium text-ink">{{ order.restaurantName }}</p>
-                  <p class="mt-0.5 text-sm text-muted-ink">Placed {{ placedAt() }}</p>
-                </div>
-                <div class="flex flex-wrap items-center gap-2">
-                  <tal-status-chip [label]="statusCopy().label" [tone]="statusCopy().tone" />
-                  <span class="rounded-tal-md bg-hibiscus-tint px-2 py-1 text-xs font-medium text-action">
-                    Cash on Delivery
-                  </span>
-                </div>
-              </div>
-
-              <div class="mt-4 border-t border-line pt-4">
-                <h3 class="tal-visually-hidden">Order status</h3>
-                @if (stopped()) {
-                  <div
-                    data-testid="order-stopped-card"
-                    class="rounded-tal-md border border-hibiscus bg-hibiscus-tint p-4"
+              @if (justPlaced() && order.status === placedStatus) {
+                <p
+                  class="m-0 flex items-center gap-2.5 rounded-tal-md bg-mint-tint px-4 py-3 font-semibold text-mint-deep"
+                  role="status"
+                  data-testid="order-placed"
+                >
+                  <svg
+                    class="size-5.5 flex-none"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
                   >
-                    <p class="m-0 text-base font-semibold text-hibiscus">{{ statusCopy().label }}</p>
-                    <dl class="m-0 mt-2 text-sm text-ink">
-                      @if (cancelledByCopy(); as who) {
-                        <div class="flex flex-wrap gap-x-2">
-                          <dt class="text-muted-ink">Cancelled by</dt>
-                          <dd class="m-0">{{ who }}</dd>
-                        </div>
-                      }
-                      @if (reasonCopy(); as reason) {
-                        <div class="flex flex-wrap gap-x-2">
-                          <dt class="text-muted-ink">Reason</dt>
-                          <dd data-testid="order-reason" class="m-0">{{ reason }}</dd>
-                        </div>
-                      }
-                    </dl>
-                  </div>
-                } @else {
-                  <tal-order-timeline
-                    [status]="order.status"
-                    [placedAt]="order.placedAt"
-                    [deliveryAgentAssigned]="order.deliveryAgentAssigned"
-                    [reasonCode]="order.reasonCode"
-                  />
-                }
-              </div>
-
-              <div class="mt-4 border-t border-line pt-3">
-                <h3 class="text-base font-semibold text-ink">Delivery address</h3>
-                <p class="mt-1 text-sm text-ink">
-                  {{ order.deliveryAddress.street }}
+                    <path d="m5 12.5 4.5 4.5L19 7.5"></path>
+                  </svg>
+                  Order placed
                 </p>
-                <p class="text-xs text-muted-ink">
-                  Building {{ order.deliveryAddress.buildingNumber }}
-                  @if (order.deliveryAddress.floor !== null) {
-                    · Floor {{ order.deliveryAddress.floor }}
-                  }
-                  · {{ order.deliveryAddress.city }}
-                </p>
-              </div>
-
-              <ul class="mt-4 list-none space-y-3 border-t border-line p-0 pt-3" role="list">
-                @for (item of order.items; track item.productName) {
-                  <li class="flex items-baseline justify-between gap-3">
-                    <div class="min-w-0">
-                      <p class="break-words text-sm font-medium text-ink">{{ item.productName }}</p>
-                      <p class="text-xs text-muted-ink">
-                        {{ item.quantity }} × {{ item.unitPrice | talMoney }}
-                      </p>
+              }
+              <div class="empty:hidden" role="status">
+                @if (staleSince(); as time) {
+                  <div class="flex items-center gap-3 rounded-tal-md bg-saffron-tint px-4 py-3">
+                    <svg
+                      class="size-6.5 flex-none"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M12 4 21 20H3zM12 10v4.5M12 17v.3"></path>
+                    </svg>
+                    <div>
+                      <p class="m-0 font-semibold">Not up to date since {{ time }}</p>
+                      <p class="m-0 text-[0.8125rem]">Trying again by itself.</p>
                     </div>
-                    <p class="shrink-0 text-sm font-semibold text-ink">
-                      {{ item.lineTotal | talMoney }}
-                    </p>
-                  </li>
+                  </div>
                 }
-              </ul>
-
-              <dl class="mt-4 border-t border-line pt-3">
-                <div class="flex items-center justify-between gap-3">
-                  <dt class="text-sm font-semibold text-ink">Total</dt>
-                  <dd class="text-[1.125rem] leading-6 font-bold text-ink">
-                    <span class="tal-visually-hidden">Total:</span>
-                    {{ order.total | talMoney }}
-                  </dd>
-                </div>
-              </dl>
-            </section>
-
-            @if (order.status === placedStatus) {
-              <div class="mt-4 flex justify-end">
-                <tal-button data-testid="cancel-order" variant="destructive" (pressed)="openCancel()">
-                  Cancel order
-                </tal-button>
               </div>
-            }
 
-            <div class="mt-4 flex flex-col gap-2 sm:flex-row sm:justify-between">
-              <a routerLink="/orders" class="tal-button tal-button--secondary no-underline">
-                Back to orders
-              </a>
-              <a routerLink="/restaurants" class="tal-button tal-button--secondary no-underline">
-                Back to restaurants
-              </a>
-            </div>
-          }
+              @if (!stage().isOver) {
+                <tal-stage-line
+                  class="block border-b border-line pb-4"
+                  [class.grayscale]="staleSince() !== null"
+                  [stages]="stageLine()"
+                  [filled]="stage().segments"
+                />
+              }
+              @if (order.status === onTheWayStatus) {
+                <div class="flex items-center gap-3 rounded-tal-md bg-mint-tint px-4 py-3 text-mint-deep">
+                  <svg
+                    class="size-6.5 flex-none"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M5 6.5h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM14.5 12a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM6 9.5v5M18 9.5v5"></path>
+                  </svg>
+                  <div class="min-w-0 break-words">
+                    <p class="m-0 font-semibold">Have {{ order.total | talMoney }} ready</p>
+                    <p class="m-0 text-[0.8125rem]">You pay {{ agent() }} in cash.</p>
+                  </div>
+                </div>
+              }
+
+              <div>
+                <h2 class="m-0 mb-2.5 text-[0.9375rem] font-semibold break-words">{{ dishesTitle() }}</h2>
+                <tal-order-dishes [order]="order" [totalLabel]="totalLabel()" />
+              </div>
+
+              @if (!stage().isOver) {
+                <div class="flex items-start gap-2.5 text-[0.8125rem] text-muted-ink">
+                  <svg
+                    class="size-5 flex-none"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21zM14.5 9.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z"></path>
+                  </svg>
+                  <div class="min-w-0 break-words">
+                    <p class="m-0 font-semibold text-ink">{{ door() }}</p>
+                    <p class="m-0">{{ place() }}</p>
+                  </div>
+                </div>
+              }
+
+              @if (order.status === placedStatus) {
+                <div>
+                  <tal-button
+                    class="tal-button--fluid"
+                    #cancelButton
+                    data-testid="cancel-order"
+                    size="lg"
+                    variant="secondary"
+                    (pressed)="openCancel()"
+                    >Cancel this order</tal-button
+                  >
+                  <p class="mt-2 text-center text-[0.8125rem] break-words text-muted-ink">
+                    Free until {{ order.restaurantName }} says yes.
+                  </p>
+                </div>
+              }
+              @if (stage().isOver) {
+                <div class="mt-auto grid gap-3 md:mt-2">
+                  @if (canRepeat()) {
+                    <tal-order-again [order]="order" />
+                  }
+                  @if (stage().ring === 'ended') {
+                    <a
+                      class="tal-button tal-button--size-lg no-underline"
+                      [class]="canRepeat() ? 'tal-button--secondary' : 'tal-button--primary'"
+                      routerLink="/restaurants"
+                      >Back to the market</a
+                    >
+                  }
+                </div>
+              }
+            </section>
+          </div>
         }
       }
-    </div>
+    }
   `,
 })
 export class OrderDetailsPage {
   readonly orderIdParam = input.required<string>({ alias: 'orderId' });
 
   private readonly ordersApi = inject(OrdersApiService);
-  private readonly pollIntervals = inject(CUSTOMER_POLL_INTERVALS);
+  private readonly activeOrders = inject(ActiveOrdersStore);
   private readonly dialog = inject(DialogService);
+  private readonly placedOrderNotice = inject(PlacedOrderNoticeStore);
+  private readonly isWide = injectWideLayout();
+  private readonly cancelButton = viewChild('cancelButton', { read: ElementRef<HTMLElement> });
+  private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
-  private readonly viewStateState = signal<OrderViewState>('loading');
-  private readonly orderState = signal<OrderDetailResponse | null>(null);
-  private readonly errorState = signal<AppError | null>(null);
-  private readonly refreshFailedState = signal(false);
-  private readonly announcementState = signal('');
+  /** `null` for a link that names no order. */
+  protected readonly orderId = computed(() => {
+    const id = Number(this.orderIdParam());
+    return Number.isInteger(id) && id > 0 ? id : null;
+  });
+  protected readonly view = signal<OrderView>('loading');
+  protected readonly order = signal<OrderDetailResponse | null>(null);
+  protected readonly advice = signal('');
+  /** The order was sent a moment ago. Said once. */
+  protected readonly justPlaced = signal(false);
+  /** For screen readers: a new status, never the first one. */
+  protected readonly announcement = signal('');
+  /** When the server last answered, and whether it failed to since. */
+  private readonly lastAnswer = signal<Date | null>(null);
+  private readonly refreshFailed = signal(false);
   private generation = 0;
 
   private readonly poller = createPollScheduler({
-    intervalMs: this.pollIntervals.orderStatusPollMs,
-    poll: () => void this.load(this.orderId(), 'poll'),
+    intervalMs: inject(CUSTOMER_POLL_INTERVALS).orderStatusPollMs,
+    poll: () => void this.load('poll'),
   });
-
-  readonly viewState = this.viewStateState.asReadonly();
-  readonly order = this.orderState.asReadonly();
-  readonly refreshFailed = this.refreshFailedState.asReadonly();
-  /** Polite live-region text: set only when a poll returns a different status (spec D14). */
-  readonly announcement = this.announcementState.asReadonly();
-
-  readonly orderId = signal<number | null>(null);
-
-  private readonly placedOrderNotice = inject(PlacedOrderNoticeStore);
-  /** The success moment after checkout (spec D10): shown once, for the order just placed. */
-  protected readonly justPlaced = signal(false);
 
   protected readonly placedStatus = CustomerOrderStatus.Placed;
-  private readonly liveStatus = computed(() => this.orderState()?.status ?? null);
+  protected readonly onTheWayStatus = CustomerOrderStatus.OnTheWay;
 
-  protected readonly statusCopy = computed(() =>
-    ORDER_STATUS_COPY[this.orderState()?.status ?? CustomerOrderStatus.Placed],
+  private readonly isFresh = injectFreshDelivery(this.order);
+  /** Delivered more than two hours ago, or nobody knows when: no longer news, only a receipt (specs/008, D15). */
+  protected readonly receipt = computed(() => {
+    const order = this.order();
+    return order?.status === CustomerOrderStatus.Delivered && !this.isFresh() ? order : null;
+  });
+  protected readonly canRepeat = computed(() => this.about(canOrderAgain) ?? false);
+  protected readonly staleSince = computed(() =>
+    this.refreshFailed() ? formatStageTime(this.lastAnswer()?.toISOString()) : null,
   );
 
-  /** `Rejected` / `Cancelled` show a card instead of the stepper (spec D14). */
-  protected readonly stopped = computed(() => {
-    const status = this.orderState()?.status;
-    return status === CustomerOrderStatus.Rejected || status === CustomerOrderStatus.Cancelled;
+  protected readonly stage = computed(() => {
+    const order = this.order();
+    return orderStage(order ?? { status: CustomerOrderStatus.Placed });
   });
-
-  protected readonly cancelledByCopy = computed(() => {
-    const actor = this.orderState()?.cancelledBy ?? null;
-    return actor === null ? null : CANCELLED_BY_COPY[actor];
+  protected readonly stageLine = computed(() => this.about(orderStageLine) ?? []);
+  protected readonly agent = computed(() => this.about(agentName) ?? 'your agent');
+  protected readonly door = computed(() => this.about(({ deliveryAddress }) => doorOf(deliveryAddress)));
+  protected readonly place = computed(() => this.about(({ deliveryAddress }) => placeOf(deliveryAddress)));
+  protected readonly dishesTitle = computed(() =>
+    this.stage().ring === 'ended' ? 'What you ordered' : `From ${this.order()?.restaurantName}`,
+  );
+  protected readonly totalLabel = computed(() => {
+    if (this.stage().ring === 'ended') return 'Total';
+    return this.stage().isOver ? 'You paid' : 'You pay in cash';
   });
-
-  protected readonly reasonCopy = computed(() => orderReasonCopy(this.orderState()?.reasonCode ?? null));
 
   constructor() {
+    // A late answer is for nobody: the strip has asked for itself by then.
+    inject(DestroyRef).onDestroy(() => (this.generation += 1));
     effect(() => {
-      const raw = this.orderIdParam();
-      const parsed = Number(raw);
-      const id = Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+      const id = this.orderId();
       untracked(() => {
-        this.orderId.set(id);
         this.justPlaced.set(id !== null && this.placedOrderNotice.consume(id));
-        void this.load(id, 'initial');
+        void this.load('initial');
       });
     });
-  }
-
-  readonly placedAt = (): string => formatDateTime(this.orderState()?.placedAt ?? null);
-
-  canRetry(): boolean {
-    const error = this.errorState();
-    return error === null || error.code !== AppErrorCode.OrderNotFound;
-  }
-
-  protected readonly errorTitle = (): string => {
-    if (this.orderId() === null) return 'Order not found';
-    return this.errorState()?.title ?? 'Something went wrong';
-  };
-
-  protected readonly errorDetail = (): string => {
-    if (this.orderId() === null) {
-      return 'The order link is invalid. Check the address and try again.';
-    }
-    if (this.errorState()?.code === AppErrorCode.OrderNotFound) {
-      return 'We could not find this order for your account.';
-    }
-    return this.errorState()?.detail ?? 'Check your connection and try again.';
-  };
-
-  protected retry(): void {
-    void this.load(this.orderId(), 'initial');
-  }
-
-  /** Opens the cancel dialog (spec D15); polling keeps running so the dialog sees the live status. */
-  protected openCancel(): void {
-    this.dialog.openModal<boolean, CancelOrderDialogData, CancelOrderDialogComponent>(CancelOrderDialogComponent, {
-      ariaLabel: 'Cancel order',
-      // The safe choice, "Keep order", has default focus (spec D15).
-      autoFocus: 'marked',
-      data: { status: this.liveStatus, submit: (request) => this.cancel(request) },
+    effect(() => {
+      // The green screen turns into a receipt by itself. It runs before the render, so the lost focus is still there.
+      if (this.receipt() === null) return;
+      const page = this.element.nativeElement;
+      if (page.contains(page.ownerDocument.activeElement)) this.focusHeadlineAfterRender();
     });
   }
 
-  private async cancel(request: CancelOrderRequest): Promise<CancelOrderOutcome> {
+  protected retry(): void {
+    void this.load('initial');
+  }
+
+  /** Polling goes on while the question is open, so it notices when the kitchen says yes. */
+  protected openCancel(): void {
+    const config = {
+      ariaLabel: 'Cancel this order?',
+      // The safe answer, "Keep it", has the focus.
+      autoFocus: 'marked' as const,
+      data: { order: this.order.asReadonly(), submit: (request: CancelOrderRequest) => this.cancel(request) },
+    };
+    const sheet = this.isWide()
+      ? this.dialog.openModal<void, CancelOrderDialogData, CancelOrderDialogComponent>(CancelOrderDialogComponent, {
+          ...config,
+          maxWidth: '27rem',
+        })
+      : this.dialog.openSheet<void, CancelOrderDialogData, CancelOrderDialogComponent>(CancelOrderDialogComponent, config);
+    sheet.closed.subscribe(() => {
+      // The button that opened the sheet goes away with the next render, and the focus with it.
+      if (this.order()?.status !== CustomerOrderStatus.Placed) this.focusHeadlineAfterRender();
+    });
+  }
+
+  private async cancel(cancelOrderBody: CancelOrderRequest): Promise<CancelOrderOutcome> {
     const orderId = this.orderId();
-    if (orderId === null) return 'failed';
+    if (orderId === null) return 'refused';
     try {
-      await firstValueFrom(this.ordersApi.cancelOrder({ orderId, cancelOrderBody: request }));
-      await this.load(orderId, 'poll');
+      const answer = await firstValueFrom(this.ordersApi.cancelOrder({ orderId, cancelOrderBody }));
+      if (!(await this.load('poll'))) this.believe(answer);
       return 'cancelled';
     } catch (error) {
-      const code = isAppError(error) ? error.code : null;
-      if (code === AppErrorCode.OrderNoLongerCancellable || code === AppErrorCode.ConcurrencyConflict) {
-        // The backend refused because the order moved on (or raced with accept): the fresh status decides.
-        await this.load(orderId, 'poll');
-        return 'refetched';
+      if (isUnclear(error)) {
+        // Maybe it arrived, maybe not: only the order itself knows.
+        if (!(await this.load('poll'))) return 'unknown';
+        return this.order()?.cancelledBy === CancellationActor.Customer ? 'cancelled' : 'not-yet';
       }
-      return 'failed';
+      const code = isAppError(error) ? error.code : null;
+      if (code !== AppErrorCode.OrderNoLongerCancellable && code !== AppErrorCode.ConcurrencyConflict) return 'refused';
+      await this.load('poll');
+      return code === AppErrorCode.OrderNoLongerCancellable ? 'too-late' : 'conflict';
     }
   }
 
-  private async load(orderId: number | null, mode: LoadMode): Promise<void> {
-    if (orderId === null) {
-      this.generation += 1;
-      this.poller.halt();
-      this.viewStateState.set('error');
-      this.errorState.set(null);
-      return;
-    }
+  /** The server cancelled the order, but it couldn't be read after that. */
+  private believe({ orderId, status, reasonCode, cancelledAt }: CancelOrderResponse): void {
+    this.order.update((order) =>
+      order?.id === orderId
+        ? {
+            ...order,
+            status,
+            reasonCode,
+            cancelledBy: CancellationActor.Customer,
+            timeline: { ...order.timeline, endedAt: cancelledAt },
+          }
+        : order,
+    );
+    const cancelled = this.order();
+    if (cancelled) this.activeOrders.heard(cancelled);
+  }
 
+  /** Reads the order, and returns whether the page now shows a new answer. */
+  private async load(mode: LoadMode): Promise<boolean> {
     const generation = ++this.generation;
     if (mode === 'initial') {
-      this.viewStateState.set('loading');
-      this.errorState.set(null);
-      this.refreshFailedState.set(false);
-      this.announcementState.set('');
+      this.poller.halt();
+      this.order.set(null);
+      this.refreshFailed.set(false);
+      this.announcement.set('');
+      this.view.set('loading');
+    }
+
+    const orderId = this.orderId();
+    if (orderId === null) {
+      this.view.set('not-found');
+      return false;
     }
 
     try {
       const order = await firstValueFrom(this.ordersApi.getOrderDetails({ orderId }));
-      if (generation !== this.generation) return;
+      if (generation !== this.generation) return false;
 
-      const previous = this.orderState();
-      if (mode === 'poll' && previous !== null && previous.id === order.id && previous.status !== order.status) {
-        this.announcementState.set(`Your order is now ${ORDER_STATUS_COPY[order.status].label}`);
-      }
-      this.orderState.set(order);
-      this.refreshFailedState.set(false);
-      this.viewStateState.set('loaded');
-      this.poller.settled({ ok: true, keepPolling: !ORDER_STATUS_COPY[order.status].terminal });
+      const previous = this.order();
+      if (previous && previous.status !== order.status) this.announcement.set(inOneBreath(order));
+      this.keepKeyboardOnPage(order);
+      this.order.set(order);
+      this.activeOrders.heard(order);
+      this.lastAnswer.set(new Date());
+      this.refreshFailed.set(false);
+      this.view.set('loaded');
+      this.poller.settled({ ok: true, keepPolling: !orderStage(order).isOver });
+      return true;
     } catch (error) {
-      if (generation !== this.generation) return;
-      const appError = error as AppError;
+      if (generation !== this.generation) return false;
 
-      // A failed poll keeps the shown order and backs off; "not found" goes through the normal
-      // AppErrorCode handling and stops polling (spec D13).
-      if (mode === 'poll' && this.orderState() !== null && !isFinalError(appError)) {
-        this.refreshFailedState.set(true);
+      const code = isAppError(error) ? error.code : null;
+      const isGone = code === AppErrorCode.OrderNotFound || code === AppErrorCode.ProfileNotCreated;
+      if (this.order() !== null && !isGone) {
+        this.refreshFailed.set(true);
         this.poller.settled({ ok: false, keepPolling: true });
-        return;
+        return false;
       }
 
       this.poller.halt();
-      this.errorState.set(appError);
-      this.viewStateState.set('error');
-      if (isFinalError(appError)) {
-        this.orderState.set(null);
-      }
+      this.order.set(null);
+      this.advice.set(adviceFor(isAppError(error) ? error : null));
+      this.view.set(isGone ? 'not-found' : 'failed');
+      return false;
     }
+  }
+
+  private about<T>(tell: (order: OrderDetailResponse) => T): T | null {
+    const order = this.order();
+    return order && tell(order);
+  }
+
+  /** A poll never moves the focus. But when it takes away the button that has it, the keyboard goes on at the headline. */
+  private keepKeyboardOnPage(next: OrderDetailResponse): void {
+    const cancel = this.cancelButton()?.nativeElement;
+    if (next.status === CustomerOrderStatus.Placed || !cancel?.contains(cancel.ownerDocument.activeElement)) return;
+    this.focusHeadlineAfterRender();
+  }
+
+  /** Only where the focus got lost: it is never taken from another control. */
+  private focusHeadlineAfterRender(): void {
+    const page = this.element.nativeElement;
+    afterNextRender(
+      () => {
+        if (page.ownerDocument.activeElement !== page.ownerDocument.body) return;
+        page.querySelector<HTMLElement>('h1[tabindex]')?.focus({ preventScroll: true });
+      },
+      { injector: this.injector },
+    );
   }
 }
 
-function isFinalError(error: AppError): boolean {
-  return error.code === AppErrorCode.OrderNotFound || error.code === AppErrorCode.ProfileNotCreated;
+/** The headline and the line under it, as one announcement. */
+function inOneBreath(order: OrderDetailResponse): string {
+  const headline = orderHeadline(order);
+  const detail = orderDetailCopy(order);
+  if (detail === null) return headline;
+  return `${headline}${/[.!?]$/.test(headline) ? '' : '.'} ${detail}`;
 }

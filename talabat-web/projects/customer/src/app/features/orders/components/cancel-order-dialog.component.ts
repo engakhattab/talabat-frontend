@@ -1,122 +1,149 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { Component, computed, inject, Signal, signal } from '@angular/core';
-import { form, FormField, maxLength, validate } from '@angular/forms/signals';
+import { Component, Signal, computed, inject, signal } from '@angular/core';
+import { FormField, form, maxLength, validate } from '@angular/forms/signals';
 
-import { CancelOrderRequest, CustomerOrderStatus, FulfillmentReasonCode } from '@talabat/api-customer';
+import {
+  CancelOrderRequest,
+  CancellationActor,
+  CustomerOrderStatus,
+  FulfillmentReasonCode,
+  OrderDetailResponse,
+} from '@talabat/api-customer';
 import { ButtonComponent } from '@talabat/shared-ui';
 
-/** What the page reports back after one cancel attempt (spec D15). */
-export type CancelOrderOutcome = 'cancelled' | 'refetched' | 'failed';
+import { orderHeadline } from '../../../core/orders/order-headline';
+import { orderStage } from '../../../core/orders/order-stage';
+
+/**
+ * What came out of one attempt to cancel:
+ * - `cancelled`: it is cancelled.
+ * - `too-late`: the server said that the kitchen had answered before.
+ * - `conflict`: something else changed the order at the same moment.
+ * - `not-yet`: no answer came, and the order read again is still waiting.
+ * - `unknown`: no answer came, and the order couldn't be read either.
+ * - `refused`: the server said no for another reason.
+ */
+export type CancelOrderOutcome = 'cancelled' | 'too-late' | 'conflict' | 'not-yet' | 'unknown' | 'refused';
 
 export interface CancelOrderDialogData {
-  /** The live *Customer Order Status*; polling keeps updating it while the dialog is open. */
-  readonly status: Signal<CustomerOrderStatus | null>;
-  /** Sends the cancel request and refetches as the outcome requires. */
+  /** The order as the page knows it. Polling keeps it up to date while the sheet is open. */
+  readonly order: Signal<OrderDetailResponse | null>;
+  /** Sends the request, and reads the order again where the outcome asks for it. */
   readonly submit: (request: CancelOrderRequest) => Promise<CancelOrderOutcome>;
 }
 
+/** The longest note the API takes. */
 const NOTE_MAX = 500;
-/** The "Prefer not to say" choice: a UI-only value, sent as `reasonCode: null` (spec D15). */
-export const NO_REASON = 'none';
+
+const REASONS = [
+  { value: FulfillmentReasonCode.ChangedMind, label: 'I changed my mind', hint: null },
+  { value: FulfillmentReasonCode.OrderedByMistake, label: 'I ordered by mistake', hint: null },
+  { value: FulfillmentReasonCode.Other, label: 'Another reason', hint: 'Needs a short note' },
+] as const;
 
 interface CancelModel {
-  reason: ReasonChoice;
+  reason: (typeof REASONS)[number]['value'];
   note: string;
 }
 
-const REASONS = [
-  { value: NO_REASON, label: 'Prefer not to say' },
-  { value: FulfillmentReasonCode.ChangedMind, label: 'I changed my mind' },
-  { value: FulfillmentReasonCode.OrderedByMistake, label: 'I ordered by mistake' },
-  { value: FulfillmentReasonCode.Other, label: 'Other' },
-] as const;
+/** What the customer can do after an attempt that didn't cancel the order. */
+const TRY_AGAIN: Readonly<Partial<Record<CancelOrderOutcome, string>>> = {
+  conflict: 'Your order changed at the same moment. Please try again.',
+  'not-yet': 'It isn’t cancelled yet. Please try again.',
+  unknown: 'We don’t know yet if it was cancelled. We keep checking.',
+};
 
-type ReasonChoice = (typeof REASONS)[number]['value'];
-
-/**
- * Customer cancel while `Placed` (spec D15): an optional *Reason Code*, a note required for
- * `Other`, and confirm disabled once the live status leaves `Placed`.
- */
+/** "Cancel this order?" (board 62): one question with a reason, while the kitchen hasn't answered (specs/008, D12). */
 @Component({
   selector: 'tal-cancel-order-dialog',
   imports: [ButtonComponent, FormField],
   template: `
-    <div class="tal-dialog-card" data-testid="cancel-order-dialog">
-      <h2 class="font-display text-xl font-semibold text-ink">Cancel this order?</h2>
-      <p class="mt-2 text-sm text-muted-ink">You can cancel until the restaurant accepts your order.</p>
+    <div class="px-5 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))] md:pt-6">
+      <span class="mx-auto mb-4 block h-1.5 w-11 rounded-full bg-line md:hidden" aria-hidden="true"></span>
+      <h2 class="tal-display text-[1.8125rem]">Cancel this order?</h2>
+      <p class="mt-1.5 text-muted-ink">You haven’t paid anything.</p>
 
       <form class="mt-4" novalidate (submit)="$event.preventDefault(); confirm()">
-        <fieldset class="m-0 border-0 p-0" [disabled]="submitting() || !placed()">
-          <legend class="mb-2 text-sm font-semibold text-ink">Reason (optional)</legend>
-          @for (reason of reasons; track reason.value) {
-            <label class="flex min-h-(--tal-touch-target) cursor-pointer items-center gap-3 text-sm text-ink">
-              <input
-                type="radio"
-                class="size-5 accent-action"
-                [value]="reason.value"
-                [formField]="cancelForm.reason"
-              />
-              {{ reason.label }}
-            </label>
-          }
+        <fieldset class="m-0 min-w-0 border-0 p-0" [disabled]="submitting() || tooLate()">
+          <legend class="tal-visually-hidden">Why?</legend>
+          <div class="grid gap-3">
+            @for (reason of reasons; track reason.value) {
+              <label
+                class="flex min-h-17 cursor-pointer items-center gap-3 rounded-tal-md border-[1.5px] border-edge px-4 py-2 has-checked:border-ink has-checked:ring-1 has-checked:ring-ink"
+              >
+                <input
+                  type="radio"
+                  class="size-5.5 flex-none accent-ink"
+                  [value]="reason.value"
+                  [formField]="cancelForm.reason"
+                />
+                <span class="min-w-0">
+                  <span class="block font-semibold">{{ reason.label }}&ngsp;</span>
+                  @if (reason.hint) {
+                    <span class="block text-[0.8125rem] text-muted-ink">{{ reason.hint }}</span>
+                  }
+                </span>
+              </label>
+            }
+          </div>
 
           @if (otherSelected()) {
-            <label class="mt-2 block text-sm font-medium text-ink" for="cancel-note">Tell us more</label>
+            <label class="mt-3 block text-sm font-semibold" for="cancel-note">What happened?</label>
             <textarea
               id="cancel-note"
               rows="3"
-              class="tal-input mt-1 w-full"
-              aria-describedby="cancel-note-count"
+              class="tal-input mt-1 w-full py-3"
+              [attr.aria-describedby]="showNoteError() ? 'cancel-note-count cancel-note-error' : 'cancel-note-count'"
               [formField]="cancelForm.note"
               [attr.aria-invalid]="showNoteError() ? 'true' : null"
             ></textarea>
-            <p id="cancel-note-count" class="mt-1 text-end text-xs text-muted-ink" aria-live="polite">
-              {{ noteLength() }}/{{ noteMax }}
-            </p>
+            <p id="cancel-note-count" class="mt-1 text-end text-xs text-muted-ink">{{ noteLength() }}/{{ noteMax }}</p>
             @if (showNoteError()) {
-              <p class="mt-1 text-sm text-hibiscus" role="alert">{{ noteError() }}</p>
+              <p id="cancel-note-error" class="mt-1 text-sm text-hibiscus" role="alert">{{ noteError() }}</p>
             }
           }
         </fieldset>
 
-        @if (!placed()) {
-          <p class="mt-3 rounded-tal-md bg-soft px-3 py-2 text-sm text-ink" role="status">
-            The restaurant already accepted your order — it can't be cancelled now
-          </p>
-        }
-        @if (retryHint() && placed()) {
-          <p class="mt-3 text-sm text-ink" role="status">Your order changed while you were cancelling. Please try again.</p>
-        }
-        @if (failed()) {
-          <p class="mt-3 text-sm text-hibiscus" role="alert">We couldn't cancel your order. Please try again.</p>
+        <div role="status">
+          @if (news(); as words) {
+            <p class="mt-4 rounded-tal-md bg-saffron-tint px-4 py-3 font-semibold break-words">{{ words }}</p>
+          }
+        </div>
+        @if (outcome() === 'refused' && !tooLate()) {
+          <p class="mt-4 text-sm text-hibiscus" role="alert">We couldn’t cancel your order. Please try again.</p>
         }
 
-        <div class="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end">
-          <tal-button data-testid="cancel-keep" data-autofocus variant="secondary" (pressed)="keepOrder()">
-            Keep order
-          </tal-button>
+        <div class="mt-5 grid gap-3">
           <tal-button
-            data-testid="cancel-confirm"
+            class="tal-button--fluid"
             type="submit"
+            size="lg"
             variant="destructive"
             [busy]="submitting()"
-            [disabled]="!placed()"
+            [disabled]="tooLate()"
+            >Cancel the order</tal-button
           >
-            Cancel order
-          </tal-button>
+          <tal-button
+            class="tal-button--fluid"
+            data-autofocus
+            size="lg"
+            variant="secondary"
+            (pressed)="keep()"
+            >{{ tooLate() ? 'Close' : 'Keep it' }}</tal-button
+          >
         </div>
       </form>
     </div>
   `,
 })
 export class CancelOrderDialogComponent {
-  private readonly dialogRef = inject<DialogRef<boolean>>(DialogRef);
+  private readonly dialogRef = inject<DialogRef<void>>(DialogRef);
   private readonly data = inject<CancelOrderDialogData>(DIALOG_DATA);
 
   protected readonly reasons = REASONS;
   protected readonly noteMax = NOTE_MAX;
 
-  private readonly model = signal<CancelModel>({ reason: NO_REASON, note: '' });
+  private readonly model = signal<CancelModel>({ reason: FulfillmentReasonCode.ChangedMind, note: '' });
   protected readonly cancelForm = form(this.model, (path) => {
     validate(path.note, ({ value, valueOf }) =>
       valueOf(path.reason) === FulfillmentReasonCode.Other && value().trim() === ''
@@ -128,11 +155,11 @@ export class CancelOrderDialogComponent {
 
   private readonly attempted = signal(false);
   protected readonly submitting = signal(false);
-  protected readonly failed = signal(false);
-  /** A 409 refetch found the order still `Placed`: tell the customer the retry is theirs to make. */
-  protected readonly retryHint = signal(false);
+  protected readonly outcome = signal<CancelOrderOutcome | null>(null);
 
-  protected readonly placed = computed(() => this.data.status() === CustomerOrderStatus.Placed);
+  /** The order as it was when the outcome came. A later one tells more than "we don't know". */
+  private readonly orderAtOutcome = signal<unknown>(null);
+
   protected readonly otherSelected = computed(() => this.model().reason === FulfillmentReasonCode.Other);
   protected readonly noteLength = computed(() => this.model().note.length);
   protected readonly noteError = computed(() => this.cancelForm.note().errors()[0]?.message ?? '');
@@ -140,35 +167,53 @@ export class CancelOrderDialogComponent {
     () => this.otherSelected() && this.cancelForm.note().invalid() && (this.attempted() || this.noteLength() > NOTE_MAX),
   );
 
-  protected keepOrder(): void {
-    this.dialogRef.close(false);
+  /** The kitchen or somebody else was faster: it stands in the order, or the server said so. */
+  protected readonly tooLate = computed(
+    () => this.data.order()?.status !== CustomerOrderStatus.Placed || this.outcome() === 'too-late',
+  );
+  protected readonly news = computed(() => {
+    if (this.submitting()) return null;
+    if (this.tooLate()) return this.whyTooLate();
+    const isReadSince = this.outcome() === 'unknown' && this.data.order() !== this.orderAtOutcome();
+    const outcome = isReadSince ? 'not-yet' : this.outcome();
+    return (outcome && TRY_AGAIN[outcome]) ?? null;
+  });
+
+  private whyTooLate(): string {
+    const order = this.data.order();
+    if (order === null) return 'You can’t cancel this order any more.';
+    const stage = orderStage(order);
+    if (stage.isOver) {
+      return order.cancelledBy === CancellationActor.Customer
+        ? `${orderHeadline(order)}.`
+        : `${orderHeadline(order)}, so there is nothing left to cancel.`;
+    }
+    const answer = stage.segments > 0 ? 'said yes' : 'answered';
+    return `${order.restaurantName} already ${answer}, so you can’t cancel any more.`;
+  }
+
+  protected keep(): void {
+    this.dialogRef.close();
   }
 
   protected async confirm(): Promise<void> {
-    if (this.submitting() || !this.placed()) return;
+    if (this.submitting() || this.tooLate()) return;
     this.attempted.set(true);
     if (this.otherSelected() && this.cancelForm.note().invalid()) return;
 
     const { reason, note } = this.model();
-    const request: CancelOrderRequest =
-      reason === NO_REASON
-        ? { reasonCode: null, note: null }
-        : { reasonCode: reason, note: reason === FulfillmentReasonCode.Other ? note.trim() : null };
-
-    this.failed.set(false);
-    this.retryHint.set(false);
+    this.outcome.set(null);
     this.submitting.set(true);
-    const outcome = await this.data.submit(request);
-    this.submitting.set(false);
-
+    const outcome = await this.data.submit({
+      reasonCode: reason,
+      note: reason === FulfillmentReasonCode.Other ? note.trim() : null,
+    });
     if (outcome === 'cancelled') {
-      this.dialogRef.close(true);
-    } else if (outcome === 'failed') {
-      this.failed.set(true);
-    } else {
-      this.retryHint.set(true);
+      this.dialogRef.close();
+      return;
     }
-    // 'refetched': the fresh status decides — still Placed lets the customer retry, otherwise the
-    // "already accepted" message shows and confirm stays disabled.
+    this.orderAtOutcome.set(this.data.order());
+    this.outcome.set(outcome);
+    this.submitting.set(false);
   }
 }

@@ -1,29 +1,26 @@
 import { FulfillmentReasonCode } from '@talabat/api-customer';
 
-const REASON_COPY: Readonly<Record<FulfillmentReasonCode, string>> = {
-  [FulfillmentReasonCode.ItemsUnavailable]: 'Some items were unavailable.',
-  [FulfillmentReasonCode.RestaurantBusy]: 'The restaurant was too busy.',
-  [FulfillmentReasonCode.RestaurantClosing]: 'The restaurant was closing.',
-  [FulfillmentReasonCode.KitchenIssue]: 'The kitchen had a problem.',
+const REASON_COPY: Readonly<Partial<Record<string, string>>> = {
+  [FulfillmentReasonCode.ItemsUnavailable]: 'Some of the dishes ran out.',
+  [FulfillmentReasonCode.RestaurantBusy]: 'The kitchen had too many orders.',
+  [FulfillmentReasonCode.RestaurantClosing]: 'The kitchen was about to close.',
+  [FulfillmentReasonCode.KitchenIssue]: 'There was a problem in the kitchen.',
   [FulfillmentReasonCode.ChangedMind]: 'You changed your mind.',
-  [FulfillmentReasonCode.OrderedByMistake]: 'The order was placed by mistake.',
-  [FulfillmentReasonCode.CustomerRequested]: 'You asked to cancel.',
-  [FulfillmentReasonCode.RestaurantRequested]: 'The restaurant asked to cancel.',
-  [FulfillmentReasonCode.RestaurantUnresponsive]: 'The restaurant did not respond.',
-  [FulfillmentReasonCode.NoDeliveryAgentAvailable]: 'No Delivery Agent was available.',
-  [FulfillmentReasonCode.SuspectedFraud]: 'The order could not be verified.',
-  [FulfillmentReasonCode.AcceptanceTimeout]: 'The restaurant did not accept in time.',
-  [FulfillmentReasonCode.Other]: 'Other reason',
-  [FulfillmentReasonCode.CustomerUnreachable]: "We couldn't reach you.",
-  [FulfillmentReasonCode.WrongAddress]: 'The delivery address was wrong.',
-  [FulfillmentReasonCode.CustomerRefused]: 'The order was refused at delivery.',
+  [FulfillmentReasonCode.OrderedByMistake]: 'You ordered by mistake.',
+  [FulfillmentReasonCode.CustomerRequested]: 'You asked us to cancel it.',
+  [FulfillmentReasonCode.RestaurantRequested]: 'The kitchen asked us to cancel it.',
+  [FulfillmentReasonCode.RestaurantUnresponsive]: 'The kitchen didn’t answer.',
+  [FulfillmentReasonCode.NoDeliveryAgentAvailable]: 'There was no agent to bring it.',
+  [FulfillmentReasonCode.AcceptanceTimeout]: 'The kitchen didn’t say yes in time.',
+  [FulfillmentReasonCode.CustomerUnreachable]: 'Nobody answered at the door.',
+  [FulfillmentReasonCode.WrongAddress]: 'The address wasn’t right.',
+  [FulfillmentReasonCode.CustomerRefused]: 'The food wasn’t accepted at the door.',
 };
 
 /**
- * Customer sentence for a *Reason Code* (spec D14). The backend adds codes additively, so an
- * unknown value renders "Other reason"; `null` (no reason given) renders nothing.
+ * The sentence for a *Reason Code* (specs/008, D17), or `null` for one that says nothing: "Other", a suspicion nobody
+ * should read here, and codes the backend adds later.
  */
 export function orderReasonCopy(code: string | null): string | null {
-  if (code === null) return null;
-  return code in REASON_COPY ? REASON_COPY[code as FulfillmentReasonCode] : REASON_COPY.Other;
+  return (code !== null && REASON_COPY[code]) || null;
 }

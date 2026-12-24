@@ -11,6 +11,7 @@ import { AddressSheetService } from '../../../core/delivery-address/address-shee
 import { DeliveryAddressStore } from '../../../core/delivery-address/delivery-address.store';
 import { AppErrorCode } from '../../../core/errors/app-error';
 import { adviceFor } from '../../../core/errors/error-advice';
+import { OrderAgainStore } from '../../../core/order-again/order-again.store';
 import { TrayStore } from '../tray.store';
 import { TrayLineComponent } from './tray-line.component';
 import { TrayShapesComponent } from './tray-shapes.component';
@@ -92,6 +93,26 @@ import { TrayShapesComponent } from './tray-shapes.component';
               @if (news.detail) {
                 <span class="text-[0.8125rem]">{{ news.detail }}</span>
               }
+            </p>
+          </div>
+        }
+        @if (orderAgainNews(); as news) {
+          <div class="mt-3 flex items-center gap-3 rounded-tal-lg bg-saffron-tint px-4 py-3">
+            <svg
+              class="size-6 flex-none"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 4 21 20H3zM12 10v4.5M12 17v.3"></path>
+            </svg>
+            <p class="min-w-0 break-words">
+              <b class="block font-semibold">{{ news.title }}</b>
+              <span class="text-[0.8125rem]">{{ news.detail }}</span>
             </p>
           </div>
         }
@@ -289,6 +310,9 @@ export class TrayComponent {
   protected readonly placeOf = placeOf;
   protected readonly ordersLink = 'tal-button tal-button--secondary mt-2';
 
+  private readonly again = inject(OrderAgainStore);
+  /** What "Order again" had to leave out, or why it stopped. */
+  protected readonly orderAgainNews = computed(() => this.again.problem() ?? (this.hasDishes() ? this.again.missing() : null));
   protected readonly door = this.address.selected;
   protected readonly closedWords = this.tray.closedWords;
   protected readonly kitchen = computed(() => this.cart.cart()?.restaurantName ?? null);

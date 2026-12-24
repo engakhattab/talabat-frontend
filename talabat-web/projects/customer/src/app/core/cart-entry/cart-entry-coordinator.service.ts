@@ -1,12 +1,9 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { firstValueFrom, take } from 'rxjs';
-import { DialogService } from '@talabat/shared-ui';
 import { AuthStore } from '@talabat/core-auth';
 import { CartEntryRequest, DishWords } from './cart-entry-request';
 import { CartStore } from '../cart/cart.store';
 import { AppError } from '../errors/app-error';
-import { injectWideLayout } from '../viewport/wide-layout';
-import { CrossRestaurantDialogComponent } from './cross-restaurant-dialog.component';
+import { NewTrayQuestion } from './new-tray-question.service';
 import { RememberedDishStore } from './remembered-dish.store';
 
 export type CartEntryOutcome =
@@ -24,9 +21,8 @@ export type CartEntryOutcome =
 export class CartEntryCoordinator {
   private readonly cartStore = inject(CartStore);
   private readonly auth = inject(AuthStore);
-  private readonly dialog = inject(DialogService);
+  private readonly question = inject(NewTrayQuestion);
   private readonly rememberedDish = inject(RememberedDishStore);
-  private readonly isWide = injectWideLayout();
 
   private readonly lastOutcome = signal<CartEntryOutcome | null>(null);
 
@@ -56,7 +52,7 @@ export class CartEntryCoordinator {
     }
 
     if (result.kind === 'conflict') {
-      const choice = await this.askAboutNewTray(words);
+      const choice = await this.question.ask(words);
       const answer = await this.cartStore.resolveConflict(choice);
       if (answer?.kind === 'error') return this.refused(answer.error);
       const outcome =
@@ -77,14 +73,5 @@ export class CartEntryCoordinator {
     this.lastError.set(error);
     this.lastOutcome.set('error');
     return 'error';
-  }
-
-  private async askAboutNewTray(words: DishWords | undefined): Promise<'clear-and-add' | 'keep-current'> {
-    const config = { ariaLabel: 'Start a new tray?', data: words, maxWidth: '27rem' };
-    const ref = this.isWide()
-      ? this.dialog.openModal<'clear-and-add' | 'keep-current', DishWords, CrossRestaurantDialogComponent>(CrossRestaurantDialogComponent, config)
-      : this.dialog.openSheet<'clear-and-add' | 'keep-current', DishWords, CrossRestaurantDialogComponent>(CrossRestaurantDialogComponent, config);
-    const choice = await firstValueFrom(ref.closed.pipe(take(1)));
-    return choice ?? 'keep-current';
   }
 }

@@ -1,931 +1,848 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { Dialog } from '@angular/cdk/dialog';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
-import { of, Subject, throwError } from 'rxjs';
+import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { NEVER, Observable, Subject, of, throwError } from 'rxjs';
 
 import {
+  AddressesApiService,
   CancellationActor,
+  CartApiService,
+  CatalogApiService,
+  CustomerApiService,
   CustomerOrderStatus,
   FulfillmentReasonCode,
   OrderDetailResponse,
   OrderTimelineDto,
   OrdersApiService,
 } from '@talabat/api-customer';
-import { APP_CONFIG, AppConfig } from '@talabat/core-config';
+import { AuthStore } from '@talabat/core-auth';
 
-import { CUSTOMER_POLL_INTERVALS, CustomerPollIntervals } from '../../../core/config/customer-poll-intervals';
-import { NO_REASON } from '../components/cancel-order-dialog.component';
-import { OrderDetailsPage } from './order-details.page';
+import { CUSTOMER_POLL_INTERVALS } from '../../../core/config/customer-poll-intervals';
 import { AppError, AppErrorCode } from '../../../core/errors/app-error';
+import { PlacedOrderNoticeStore } from '../../../core/placed-order/placed-order-notice.store';
+import { OrderDetailsPage } from './order-details.page';
 
-describe('OrderDetailsPage', () => {
-  const pollIntervals: CustomerPollIntervals = { orderStatusPollMs: 10000, orderListPollMs: 20000 };
-  const config: AppConfig = {
-    identityAuthority: 'https://identity.example.test',
-    apiBaseUrl: 'https://api.example.test',
-    clientId: 'customer-spa',
-    scopes: 'openid profile',
-  };
+const { Placed, Accepted, Preparing, ReadyForPickup, OnTheWay, Delivered, Rejected, Cancelled, DeliveryFailed } =
+  CustomerOrderStatus;
 
-  let fixture: ComponentFixture<OrderDetailsPage>;
-  let component: OrderDetailsPage;
-  let api: { getOrderDetails: ReturnType<typeof vi.fn>; cancelOrder: ReturnType<typeof vi.fn> };
+const NOT_PAID = 'You haven’t paid anything.';
 
-  const money = (amount: number) => ({ amount, currency: 'EGP' });
+/** The evening of the boards, on the clock of whoever reads the page. */
+const tonight = (hour: number, minute: number): string => new Date(2026, 11, 23, hour, minute).toISOString();
+const money = (amount: number) => ({ amount, currency: 'EGP' });
 
-  const noTimes: OrderTimelineDto = {
-    acceptedAt: null,
-    preparingAt: null,
-    readyAt: null,
-    onTheWayAt: null,
-    deliveredAt: null,
-    endedAt: null,
-  };
-  const acceptedTimes: OrderTimelineDto = { ...noTimes, acceptedAt: '2026-08-06T14:32:00Z' };
-  const preparingTimes: OrderTimelineDto = { ...acceptedTimes, preparingAt: '2026-08-06T14:36:00Z' };
-  const readyTimes: OrderTimelineDto = { ...preparingTimes, readyAt: '2026-08-06T14:50:00Z' };
-  const onTheWayTimes: OrderTimelineDto = { ...readyTimes, onTheWayAt: '2026-08-06T14:55:00Z' };
+const noTimes: OrderTimelineDto = {
+  acceptedAt: null,
+  preparingAt: null,
+  readyAt: null,
+  onTheWayAt: null,
+  deliveredAt: null,
+  endedAt: null,
+};
+const acceptedTimes: OrderTimelineDto = { ...noTimes, acceptedAt: tonight(20, 14) };
+const cookingTimes: OrderTimelineDto = { ...acceptedTimes, preparingAt: tonight(20, 16) };
+const readyTimes: OrderTimelineDto = { ...cookingTimes, readyAt: tonight(20, 33) };
+const onTheWayTimes: OrderTimelineDto = { ...readyTimes, onTheWayAt: tonight(20, 35) };
 
-  /** The times the API sends for an order in each status: a stage it never reached has none. */
-  const timelines: Record<CustomerOrderStatus, OrderTimelineDto> = {
-    [CustomerOrderStatus.Placed]: noTimes,
-    [CustomerOrderStatus.Accepted]: acceptedTimes,
-    [CustomerOrderStatus.Preparing]: preparingTimes,
-    [CustomerOrderStatus.ReadyForPickup]: readyTimes,
-    [CustomerOrderStatus.OnTheWay]: onTheWayTimes,
-    [CustomerOrderStatus.Delivered]: { ...onTheWayTimes, deliveredAt: '2026-08-06T15:15:00Z' },
-    [CustomerOrderStatus.Rejected]: { ...noTimes, endedAt: '2026-08-06T14:35:00Z' },
-    [CustomerOrderStatus.Cancelled]: { ...noTimes, endedAt: '2026-08-06T14:35:00Z' },
-    [CustomerOrderStatus.DeliveryFailed]: { ...onTheWayTimes, endedAt: '2026-08-06T15:15:00Z' },
-  };
+/** The times the API sends for an order in each status: a stage it never reached has none. */
+const timelines: Record<CustomerOrderStatus, OrderTimelineDto> = {
+  [Placed]: noTimes,
+  [Accepted]: acceptedTimes,
+  [Preparing]: cookingTimes,
+  [ReadyForPickup]: readyTimes,
+  [OnTheWay]: onTheWayTimes,
+  [Delivered]: { ...onTheWayTimes, deliveredAt: tonight(20, 44) },
+  [Rejected]: { ...noTimes, endedAt: tonight(20, 15) },
+  [Cancelled]: { ...noTimes, endedAt: tonight(20, 13) },
+  [DeliveryFailed]: { ...onTheWayTimes, endedAt: tonight(20, 58) },
+};
 
-  const order: OrderDetailResponse = {
-    id: 1042,
+/** From pickup on, an agent always has the order. */
+const withAgent: readonly CustomerOrderStatus[] = [OnTheWay, Delivered, DeliveryFailed];
+
+const orderIn = (status: CustomerOrderStatus, extra: Partial<OrderDetailResponse> = {}): OrderDetailResponse => {
+  const deliveryAgentAssigned = extra.deliveryAgentAssigned ?? withAgent.includes(status);
+  return {
+    id: 35,
     customerId: 12,
-    restaurantId: 5,
-    restaurantName: 'Koshary Corner',
-    status: CustomerOrderStatus.Placed,
-    deliveryAgentAssigned: false,
+    restaurantId: 7,
+    restaurantName: 'Cairo Grill',
+    status,
+    deliveryAgentAssigned,
+    deliveryAgentFirstName: deliveryAgentAssigned ? 'Omar' : null,
     cancelledBy: null,
     reasonCode: null,
-    placedAt: '2026-08-06T14:30:00Z',
-    deliveryAddress: {
-      street: '10 Talaat Harb',
-      buildingNumber: '12',
-      floor: '3',
-      city: 'Cairo',
-    },
+    placedAt: tonight(20, 12),
+    deliveryAddress: { street: '26 July Street', buildingNumber: '14', floor: '3', city: 'Cairo' },
     items: [
-      { productName: 'Super Chicken Burger', unitPrice: money(150), quantity: 2, lineTotal: money(300), productId: 101 },
-      { productName: 'Fries', unitPrice: money(50), quantity: 1, lineTotal: money(50), productId: 102 },
+      { productName: 'Mixed Grill Plate', unitPrice: money(185), quantity: 2, lineTotal: money(370), productId: 101 },
+      { productName: 'Chicken Shawarma', unitPrice: money(95), quantity: 1, lineTotal: money(95), productId: 102 },
     ],
-    total: money(350),
-    timeline: noTimes,
-    deliveryAgentFirstName: null,
+    // On purpose not the sum of the lines: the page adds nothing up.
+    total: money(485),
+    timeline: timelines[status],
+    ...extra,
+  };
+};
+
+const offline: AppError = {
+  status: 0,
+  code: AppErrorCode.Unknown,
+  title: 'Cannot reach the server',
+  isNetworkError: true,
+};
+const refusal = (status: number, code: AppErrorCode): AppError => ({
+  status,
+  code,
+  title: 'A raw backend title',
+  detail: 'A raw backend sentence.',
+  isNetworkError: false,
+});
+
+describe('OrderDetailsPage', () => {
+  let fixture: ComponentFixture<unknown>;
+  let host: HTMLElement;
+  let api: { getOrderDetails: ReturnType<typeof vi.fn>; cancelOrder: ReturnType<typeof vi.fn> };
+
+  const textOf = (element: Element | null | undefined): string =>
+    (element?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  const pageText = (): string => textOf(host);
+  const headline = (): string => textOf(host.querySelector('h1'));
+
+  const settle = async (): Promise<void> => {
+    for (let i = 0; i < 6; i += 1) await Promise.resolve();
+    fixture.detectChanges();
+    TestBed.tick();
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
   };
 
-  /** A restaurant can cancel only an order it accepted before. */
-  const cancelledByRestaurant: OrderTimelineDto = { ...acceptedTimes, endedAt: '2026-08-06T14:40:00Z' };
-
-  /** From pickup on, an agent always has the order. */
-  const withAgent: readonly CustomerOrderStatus[] = [
-    CustomerOrderStatus.OnTheWay,
-    CustomerOrderStatus.Delivered,
-    CustomerOrderStatus.DeliveryFailed,
-  ];
-
-  /** The order in another status, with the times and the agent that go with it. */
-  const withStatus = (
-    status: CustomerOrderStatus,
-    extra: Partial<OrderDetailResponse> = {},
-  ): OrderDetailResponse => {
-    const deliveryAgentAssigned = extra.deliveryAgentAssigned ?? withAgent.includes(status);
-    return {
-      ...order,
-      status,
-      deliveryAgentAssigned,
-      deliveryAgentFirstName: deliveryAgentAssigned ? 'Omar' : null,
-      timeline: timelines[status],
-      ...extra,
-    };
+  const advance = async (ms: number): Promise<void> => {
+    await vi.advanceTimersByTimeAsync(ms);
+    await settle();
   };
 
-  beforeEach(async () => {
-    api = { getOrderDetails: vi.fn(), cancelOrder: vi.fn() };
+  const answers = (...responses: (OrderDetailResponse | AppError)[]): void => {
+    const answer = (response: OrderDetailResponse | AppError): Observable<OrderDetailResponse> =>
+      'code' in response ? throwError(() => response) : of(response);
+    responses.forEach((response, index) => {
+      if (index === responses.length - 1) api.getOrderDetails.mockReturnValue(answer(response));
+      else api.getOrderDetails.mockReturnValueOnce(answer(response));
+    });
+  };
 
-    await TestBed.configureTestingModule({
-      imports: [OrderDetailsPage],
-      providers: [{ provide: OrdersApiService, useValue: api },
-        { provide: APP_CONFIG, useValue: config },
-        { provide: CUSTOMER_POLL_INTERVALS, useValue: pollIntervals }, provideRouter([])],
-    }).compileComponents();
-  });
-
-  const createFixture = (orderId: string): ComponentFixture<OrderDetailsPage> => {
+  const open = async (orderId = '35'): Promise<void> => {
     const created = TestBed.createComponent(OrderDetailsPage);
     created.componentRef.setInput('orderId', orderId);
     created.detectChanges();
-    component = created.componentInstance;
     fixture = created;
-    return created;
+    host = created.nativeElement as HTMLElement;
+    document.body.append(host);
+    await settle();
   };
 
-  it('binds route parameter orderId when navigated via router', async () => {
-    const { RouterTestingHarness } = await import('@angular/router/testing');
-    const { provideRouter, withComponentInputBinding } = await import('@angular/router');
-    TestBed.resetTestingModule();
-    await TestBed.configureTestingModule({
-      imports: [OrderDetailsPage],
-      providers: [
-        { provide: OrdersApiService, useValue: api },
-        { provide: APP_CONFIG, useValue: config },
-        { provide: CUSTOMER_POLL_INTERVALS, useValue: pollIntervals },
-        provideRouter([{ path: 'orders/:orderId', component: OrderDetailsPage }], withComponentInputBinding()),
-      ],
-    }).compileComponents();
+  const show = async (order: OrderDetailResponse): Promise<void> => {
+    answers(order);
+    await open();
+  };
 
-    api.getOrderDetails.mockReturnValue(of(order));
-    const harness = await RouterTestingHarness.create();
-    const instance = await harness.navigateByUrl('/orders/7', OrderDetailsPage);
-    harness.detectChanges();
+  const button = (name: string, within: ParentNode = host): HTMLButtonElement | undefined =>
+    Array.from(within.querySelectorAll('button')).find((candidate) => textOf(candidate) === name);
+  const press = async (name: string, within: ParentNode = host): Promise<void> => {
+    const target = button(name, within);
+    if (!target) throw new Error(`no button "${name}" on: ${textOf(document.body)}`);
+    target.focus();
+    target.click();
+    await settle();
+  };
+  const linkTo = (name: string): string | null | undefined =>
+    Array.from(host.querySelectorAll('a'))
+      .find((link) => (link.getAttribute('aria-label') ?? textOf(link)) === name)
+      ?.getAttribute('href');
 
-    expect(api.getOrderDetails).toHaveBeenCalledWith({ orderId: 7 });
-    expect(instance.viewState()).toBe('loaded');
-  });
-
-  it('extracts the order id from the route param and fetches order details', async () => {
-    api.getOrderDetails.mockReturnValue(of(order));
-
-    fixture = createFixture('1042');
-
-    await Promise.resolve();
-    fixture.detectChanges();
-
-    expect(api.getOrderDetails).toHaveBeenCalledWith({ orderId: 1042 });
-    expect(component.viewState()).toBe('loaded');
-  });
-
-  it('shows a loading skeleton while fetching', async () => {
-    const pending = new Subject<OrderDetailResponse>();
-    api.getOrderDetails.mockReturnValue(pending);
-
-    fixture = createFixture('1042');
-
-    const text = fixture.nativeElement.textContent as string;
-    expect(text).toContain('Loading your order');
-
-    pending.next(order);
-    pending.complete();
-    await Promise.resolve();
-    fixture.detectChanges();
-  });
-
-  it('renders the order id, placement timestamp, and COD payment method', async () => {
-    api.getOrderDetails.mockReturnValue(of(order));
-
-    fixture = createFixture('1042');
-    await Promise.resolve();
-    fixture.detectChanges();
-
-    const text = fixture.nativeElement.textContent as string;
-    expect(fixture.nativeElement.querySelector('h1').textContent?.trim()).toBe('Order Details');
-    expect(text).toContain('Order #1042');
-    expect(text).toContain('Cash on Delivery');
-    expect(text).toContain('2026');
-  });
-
-  it('renders Back to orders and Back to restaurants navigation links', async () => {
-    api.getOrderDetails.mockReturnValue(of(order));
-
-    fixture = createFixture('1042');
-    await Promise.resolve();
-    fixture.detectChanges();
-
-    const anchors = Array.from(fixture.nativeElement.querySelectorAll('a')) as HTMLAnchorElement[];
-    const backToOrders = anchors.find((a) => a.textContent?.includes('Back to orders'));
-    const backToRestaurants = anchors.find((a) => a.textContent?.includes('Back to restaurants'));
-
-    expect(backToOrders).toBeDefined();
-    expect(backToOrders?.getAttribute('href')).toBe('/orders');
-    expect(backToRestaurants).toBeDefined();
-    expect(backToRestaurants?.getAttribute('href')).toBe('/restaurants');
-  });
-
-  it('renders the delivery address snapshot', async () => {
-    api.getOrderDetails.mockReturnValue(of(order));
-
-    fixture = createFixture('1042');
-    await Promise.resolve();
-    fixture.detectChanges();
-
-    const text = fixture.nativeElement.textContent as string;
-    expect(text).toContain('10 Talaat Harb');
-    expect(text).toContain('Building 12');
-    expect(text).toContain('Floor 3');
-    expect(text).toContain('Cairo');
-  });
-
-  it('renders line items with quantity, unit price, and line totals', async () => {
-    api.getOrderDetails.mockReturnValue(of(order));
-
-    fixture = createFixture('1042');
-    await Promise.resolve();
-    fixture.detectChanges();
-
-    const text = fixture.nativeElement.textContent as string;
-    expect(text).toContain('Super Chicken Burger');
-    expect(text).toContain('2 × EGP\u00A0150');
-    expect(text).toContain('Fries');
-    expect(text).toContain('1 × EGP\u00A050');
-  });
-
-  it('renders the grand total from the server', async () => {
-    api.getOrderDetails.mockReturnValue(of(order));
-
-    fixture = createFixture('1042');
-    await Promise.resolve();
-    fixture.detectChanges();
-
-    expect(fixture.nativeElement.textContent).toContain('EGP\u00A0350');
-  });
-
-  it('handles OrderNotFound by showing an order-not-found error without a retry', async () => {
-    const notFound: AppError = {
-      status: 404,
-      code: AppErrorCode.OrderNotFound,
-      title: 'Order not found',
-      isNetworkError: false,
-    };
-    api.getOrderDetails.mockReturnValue(throwError(() => notFound));
-
-    fixture = createFixture('1042');
-    await Promise.resolve();
-    fixture.detectChanges();
-
-    const text = fixture.nativeElement.textContent as string;
-    expect(text).toContain('We could not find this order for your account.');
-    expect(component.canRetry()).toBe(false);
-  });
-
-  it('shows an invalid-order error for a non-numeric order id', async () => {
-    fixture = createFixture('not-a-number');
-    await Promise.resolve();
-    fixture.detectChanges();
-
-    expect(api.getOrderDetails).not.toHaveBeenCalled();
-    expect(fixture.nativeElement.textContent).toContain('Order not found');
-  });
-
-  it('offers a retry for transient errors', async () => {
-    const network: AppError = {
-      status: 0,
-      code: AppErrorCode.Unknown,
-      title: 'Cannot reach the server',
-      isNetworkError: true,
-    };
-    api.getOrderDetails.mockReturnValueOnce(throwError(() => network));
-
-    fixture = createFixture('1042');
-    await Promise.resolve();
-    fixture.detectChanges();
-
-    expect(component.canRetry()).toBe(true);
-
-    api.getOrderDetails.mockReturnValueOnce(of(order));
-    const retryButton = fixture.nativeElement.querySelector('tal-button button') as HTMLElement;
-    retryButton.click();
-    await Promise.resolve();
-    fixture.detectChanges();
-
-    expect(api.getOrderDetails).toHaveBeenCalledTimes(2);
-    expect(component.viewState()).toBe('loaded');
-  });
-
-  it('reload safety: re-rendering the page re-issues only the GET request', async () => {
-    api.getOrderDetails.mockReturnValue(of(order));
-
-    fixture = createFixture('1042');
-    await Promise.resolve();
-    fixture.detectChanges();
-
-    fixture.destroy();
-
-    const reloaded = createFixture('1042');
-    await Promise.resolve();
-    reloaded.detectChanges();
-
-    expect(api.getOrderDetails).toHaveBeenCalledTimes(2);
-    expect(api.getOrderDetails).toHaveBeenNthCalledWith(2, { orderId: 1042 });
-  });
-  describe('status timeline and polling (T6)', () => {
-    let visibility: DocumentVisibilityState = 'visible';
-
-    const nth = <T,>(list: readonly T[], index: number): T => {
-      const item = list[index];
-      if (item === undefined) throw new Error(`missing item ${index}`);
-      return item;
-    };
-
-    const setVisibility = (state: DocumentVisibilityState): void => {
-      visibility = state;
-      document.dispatchEvent(new Event('visibilitychange'));
-    };
-
-    const render = async (response: OrderDetailResponse): Promise<HTMLElement> => {
-      api.getOrderDetails.mockReturnValue(of(response));
-      fixture = createFixture('1042');
-      await Promise.resolve();
-      fixture.detectChanges();
-      return fixture.nativeElement as HTMLElement;
-    };
-
-    const advance = async (ms: number): Promise<void> => {
-      await vi.advanceTimersByTimeAsync(ms);
-      fixture.detectChanges();
-    };
-
-    const steps = (root: HTMLElement): HTMLElement[] =>
-      Array.from(root.querySelectorAll<HTMLElement>('[data-testid="order-stepper"] li'));
-
-    const stepState = (step: HTMLElement): string | null => step.getAttribute('data-state');
-
-    const networkError: AppError = {
-      status: 0,
-      code: AppErrorCode.Unknown,
-      title: 'Cannot reach the server',
-      isNetworkError: true,
-    };
-
-    const expectedReasonCopy: Partial<Record<FulfillmentReasonCode, string>> = {
-      [FulfillmentReasonCode.RestaurantBusy]: 'The restaurant was too busy.',
-      [FulfillmentReasonCode.ChangedMind]: 'You changed your mind.',
-      [FulfillmentReasonCode.SuspectedFraud]: 'The order could not be verified.',
-      [FulfillmentReasonCode.CustomerUnreachable]: "We couldn't reach you.",
-    };
-    const reasonCopy = (code: FulfillmentReasonCode): string => expectedReasonCopy[code] ?? code;
-
-    beforeEach(() => {
-      visibility = 'visible';
-      Object.defineProperty(document, 'visibilityState', {
-        configurable: true,
-        get: () => visibility,
-      });
-    });
-
-    afterEach(() => {
-      Reflect.deleteProperty(document, 'visibilityState');
-      vi.useRealTimers();
-    });
-
-    const normalPath = [
-      CustomerOrderStatus.Placed,
-      CustomerOrderStatus.Accepted,
-      CustomerOrderStatus.Preparing,
-      CustomerOrderStatus.ReadyForPickup,
-      CustomerOrderStatus.OnTheWay,
-      CustomerOrderStatus.Delivered,
-    ];
-
-    it.each(normalPath.map((status, index) => [status, index] as const))(
-      'details renders the stepper with done, current (aria-current=step) and pending steps for each normal status (%s)',
-      async (status, index) => {
-        const root = await render(withStatus(status));
-        const all = steps(root);
-
-        expect(all.map((step) => step.querySelector('[data-testid="step-label"]')?.textContent?.trim())).toEqual([
-          'Placed',
-          'Accepted',
-          'Preparing',
-          'Ready for pickup',
-          'On the way',
-          'Delivered',
-        ]);
-        // Gate finding G5 (D14 revised): Delivered is terminal, so its own step shows as done too.
-        const terminal = status === CustomerOrderStatus.Delivered;
-        all.forEach((step, position) => {
-          const expected =
-            position < index || (terminal && position === index)
-              ? 'done'
-              : position === index
-                ? 'current'
-                : 'pending';
-          expect(stepState(step)).toBe(expected);
-          expect(step.getAttribute('aria-current')).toBe(position === index ? 'step' : null);
-        });
-      },
+  /** How many segments the ring beside the headline has filled. */
+  const filledSegments = (): number =>
+    host.querySelectorAll('[data-testid="order-ring"] [data-segment="filled"]').length;
+  /** The stage line as "label time" rows. */
+  const stageLine = (): string[] =>
+    Array.from(host.querySelectorAll('tal-stage-line li')).map((stage) =>
+      [stage.querySelector('[data-stage-label]'), stage.querySelector('[data-stage-time]')]
+        .filter((part) => part !== null)
+        .map(textOf)
+        .join(' '),
     );
 
-    it('Preparing shows as done once the order is ReadyForPickup or later', async () => {
-      for (const status of [
-        CustomerOrderStatus.ReadyForPickup,
-        CustomerOrderStatus.OnTheWay,
-        CustomerOrderStatus.Delivered,
-      ]) {
-        const root = await render(withStatus(status));
-        expect(stepState(nth(steps(root), 2))).toBe('done');
-        fixture.destroy();
-      }
+  beforeEach(() => {
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
+      now: new Date(2026, 11, 23, 20, 46),
+    });
+    api = { getOrderDetails: vi.fn(), cancelOrder: vi.fn() };
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: OrdersApiService, useValue: api },
+        // Nobody is signed in here: what "Order again" does with the tray is in after-the-order.spec.ts.
+        { provide: AuthStore, useValue: { isAuthenticated: signal(false), initialized: signal(true), user: signal(null) } },
+        { provide: AddressesApiService, useValue: {} },
+        { provide: CartApiService, useValue: {} },
+        { provide: CatalogApiService, useValue: { getRestaurantMenu: () => NEVER } },
+        { provide: CustomerApiService, useValue: {} },
+        { provide: CUSTOMER_POLL_INTERVALS, useValue: { orderStatusPollMs: 10_000, orderListPollMs: 20_000 } },
+        { provide: BreakpointObserver, useValue: { observe: () => of({ matches: false, breakpoints: {} }) } },
+        provideRouter([{ path: 'orders/:orderId', component: OrderDetailsPage }], withComponentInputBinding()),
+      ],
+    });
+  });
 
-      const accepted = await render(withStatus(CustomerOrderStatus.Accepted));
-      expect(stepState(nth(steps(accepted), 2))).toBe('pending');
+  afterEach(() => {
+    TestBed.inject(Dialog).closeAll();
+    host?.remove();
+    vi.useRealTimers();
+  });
+
+  describe('the page', () => {
+    it('reads the order in the address', async () => {
+      answers(orderIn(Placed, { id: 7 }));
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/orders/7');
+      fixture = harness.fixture;
+      host = harness.fixture.nativeElement as HTMLElement;
+      await settle();
+
+      expect(api.getOrderDetails).toHaveBeenCalledWith({ orderId: 7 });
+      expect(pageText()).toContain('Order #7');
     });
 
-    it('placedAt is shown beside Placed and no other step has a time', async () => {
-      const root = await render(withStatus(CustomerOrderStatus.OnTheWay));
-      const all = steps(root);
+    it('says that it is loading, with the way back already there', async () => {
+      const pending = new Subject<OrderDetailResponse>();
+      api.getOrderDetails.mockReturnValue(pending);
+      await open();
 
-      expect(nth(all, 0).querySelector('time')?.getAttribute('datetime')).toBe(order.placedAt);
-      expect(nth(all, 0).textContent).toContain('2026');
-      for (const step of all.slice(1)) {
-        expect(step.querySelector('time')).toBeNull();
-        expect(step.textContent).not.toMatch(/\d{1,2}:\d{2}/);
-      }
+      expect(pageText()).toContain('Loading your order');
+      expect(linkTo('Back to your orders')).toBe('/orders');
+
+      pending.next(orderIn(Placed));
+      pending.complete();
+      await settle();
+      expect(pageText()).not.toContain('Loading your order');
+      expect(headline()).toBe('Cairo Grill has your order');
     });
 
-    it('Delivery Agent assigned shows under the current step when deliveryAgentAssigned is true', async () => {
-      const root = await render(
-        withStatus(CustomerOrderStatus.ReadyForPickup, { deliveryAgentAssigned: true }),
-      );
-      const current = nth(steps(root), 3);
+    it('shows the dishes, the address and the total of the server', async () => {
+      await show(orderIn(Placed));
 
-      expect(current.textContent).toContain('Delivery Agent assigned');
-      expect(root.textContent?.match(/Delivery Agent assigned/g)?.length).toBe(1);
+      expect(pageText()).toContain('Order #35');
+      expect(pageText()).toContain('2 × Mixed Grill Plate EGP 370');
+      expect(pageText()).toContain('1 × Chicken Shawarma EGP 95');
+      expect(pageText()).toContain('You pay in cash EGP 485');
+      expect(pageText()).toContain('14, 26 July Street');
+      expect(pageText()).toContain('Floor 3, Cairo');
+      expect(linkTo('Back to your orders')).toBe('/orders');
+    });
+
+    it('says once that a new order was placed', async () => {
+      TestBed.inject(PlacedOrderNoticeStore).record(35);
+      await show(orderIn(Placed));
+
+      const notice = host.querySelector('[data-testid="order-placed"]');
+      expect(textOf(notice)).toContain('Order placed');
+      expect(notice?.getAttribute('role')).toBe('status');
 
       fixture.destroy();
-      const unassigned = await render(withStatus(CustomerOrderStatus.ReadyForPickup));
-      expect(unassigned.textContent).not.toContain('Delivery Agent assigned');
+      await open();
+      expect(host.querySelector('[data-testid="order-placed"]')).toBeNull();
     });
 
-    it('a Delivered order shows no "Delivery Agent assigned" line (G5)', async () => {
-      const root = await render(withStatus(CustomerOrderStatus.Delivered, { deliveryAgentAssigned: true }));
+    it.each(['35', 'not-a-number'])('can’t find an order that isn’t there (%s), and doesn’t offer to try again', async (id) => {
+      answers(refusal(404, AppErrorCode.OrderNotFound));
+      await open(id);
 
-      expect(root.textContent).not.toContain('Delivery Agent assigned');
+      expect(pageText()).toContain('We can’t find this order');
+      expect(pageText()).toContain('It may belong to another account.');
+      expect(linkTo('See your orders')).toBe('/orders');
+      expect(button('Try again')).toBeUndefined();
+      expect(api.getOrderDetails).toHaveBeenCalledTimes(id === '35' ? 1 : 0);
+    });
+
+    it('offers to try again when it didn’t load', async () => {
+      answers(offline, orderIn(Placed));
+      await open();
+
+      expect(pageText()).toContain('We couldn’t load this order');
+      expect(pageText()).toContain('Check your connection and try again.');
+
+      await press('Try again');
+      expect(api.getOrderDetails).toHaveBeenCalledTimes(2);
+      expect(headline()).toBe('Cairo Grill has your order');
+    });
+
+    it('only reads when it is opened again', async () => {
+      await show(orderIn(Placed));
+      fixture.destroy();
+      await open();
+
+      expect(api.getOrderDetails).toHaveBeenCalledTimes(2);
+      expect(api.cancelOrder).not.toHaveBeenCalled();
+    });
+  });
+
+  // Spec test 36
+  describe('each status', () => {
+    it.each([
+      [Placed, 'Cairo Grill has your order', 'Waiting for them to say yes', 0, ['Accepted', 'Cooking', 'On the way', 'At your door']],
+      [Accepted, 'Cairo Grill said yes!', 'They’ll start cooking soon', 1, ['Accepted 8:14', 'Cooking', 'On the way', 'At your door']],
+      [Preparing, 'Cairo Grill is cooking your food', 'Since 8:16', 2, ['Accepted 8:14', 'Cooking 8:16', 'On the way', 'At your door']],
+      [ReadyForPickup, 'Your food is ready', 'Waiting for an agent', 2, ['Accepted 8:14', 'Ready 8:33', 'On the way', 'At your door']],
+      [OnTheWay, 'Omar is bringing your food', 'Left the kitchen at 8:35', 3, ['Accepted 8:14', 'Cooking 8:16', 'On the way 8:35', 'At your door']],
+    ] as const)('%s has its sentence, segments and times', async (status, title, detail, segments, stages) => {
+      await show(orderIn(status));
+
+      expect(headline()).toBe(title);
+      expect(pageText()).toContain(detail);
+      expect(filledSegments()).toBe(segments);
+      expect(stageLine()).toEqual(stages);
+      expect(pageText()).not.toContain(NOT_PAID);
+    });
+
+    it('shows no time for a stage the kitchen skipped', async () => {
+      await show(orderIn(OnTheWay, { timeline: { ...onTheWayTimes, preparingAt: null } }));
+
+      expect(stageLine()).toEqual(['Accepted 8:14', 'Cooking', 'On the way 8:35', 'At your door']);
     });
 
     it.each([
-      [CustomerOrderStatus.Rejected, CancellationActor.Restaurant, FulfillmentReasonCode.RestaurantBusy, 'Rejected', 'The restaurant'],
-      [CustomerOrderStatus.Cancelled, CancellationActor.Customer, FulfillmentReasonCode.ChangedMind, 'Cancelled', 'You cancelled this order'],
-      [CustomerOrderStatus.Cancelled, CancellationActor.Admin, FulfillmentReasonCode.SuspectedFraud, 'Cancelled', 'Otlob'],
-    ] as const)(
-      'Rejected and Cancelled render the card with who cancelled and the reason, and no stepper (%s by %s)',
-      async (status, actor, reason, title, who) => {
-        const root = await render(withStatus(status, { cancelledBy: actor, reasonCode: reason }));
-        const card = root.querySelector('[data-testid="order-stopped-card"]') as HTMLElement;
+      [Preparing, 'Since'],
+      [OnTheWay, 'Left the kitchen'],
+    ])('leaves the time out of the sentence when nobody recorded one (%s)', async (status, words) => {
+      await show(orderIn(status, { timeline: noTimes }));
 
-        expect(card).not.toBeNull();
-        expect(card.textContent).toContain(title);
-        expect(card.textContent).toContain(who);
-        expect(card.textContent).toContain(reasonCopy(reason));
-        expect(root.querySelector('[data-testid="order-stepper"]')).toBeNull();
-      },
-    );
-
-    it('cancelledBy System renders "Cancelled automatically"', async () => {
-      const root = await render(
-        withStatus(CustomerOrderStatus.Cancelled, {
-          cancelledBy: CancellationActor.System,
-          reasonCode: FulfillmentReasonCode.AcceptanceTimeout,
-        }),
-      );
-
-      expect(root.querySelector('[data-testid="order-stopped-card"]')?.textContent).toContain(
-        'Cancelled automatically',
-      );
+      expect(pageText()).not.toContain(words);
+      expect(pageText()).not.toMatch(/\d:\d\d/);
     });
 
-    it('DeliveryFailed renders the stepper up to On the way plus the failure marker and reason', async () => {
-      const root = await render(
-        withStatus(CustomerOrderStatus.DeliveryFailed, {
-          deliveryAgentAssigned: true,
-          reasonCode: FulfillmentReasonCode.CustomerUnreachable,
-        }),
-      );
-      const all = steps(root);
+    it('says how much cash to have ready only while the food is on the way', async () => {
+      await show(orderIn(OnTheWay));
+      expect(pageText()).toContain('Have EGP 485 ready');
+      expect(pageText()).toContain('You pay Omar in cash.');
+      fixture.destroy();
 
-      expect(all.slice(0, 5).map(stepState)).toEqual(['done', 'done', 'done', 'done', 'done']);
-      expect(all).toHaveLength(6);
-      expect(stepState(nth(all, 5))).toBe('failed');
-      expect(nth(all, 5).getAttribute('aria-current')).toBe('step');
-      expect(nth(all, 5).textContent).toContain('Delivery failed');
-      expect(nth(all, 5).textContent).toContain(reasonCopy(FulfillmentReasonCode.CustomerUnreachable));
-      expect(root.textContent).not.toContain('Delivered');
+      await show(orderIn(ReadyForPickup));
+      expect(pageText()).not.toContain('Have EGP');
     });
 
-    it('every FulfillmentReasonCode has customer copy; an unknown code renders "Other reason"', async () => {
-      const seen = new Set<string>();
-      for (const code of Object.values(FulfillmentReasonCode)) {
-        const root = await render(
-          withStatus(CustomerOrderStatus.Cancelled, {
-            cancelledBy: CancellationActor.Restaurant,
-            reasonCode: code,
-            timeline: cancelledByRestaurant,
-          }),
-        );
-        const reason = root.querySelector('[data-testid="order-reason"]')?.textContent?.trim() ?? '';
-        expect(reason.length).toBeGreaterThan(0);
-        if (code !== FulfillmentReasonCode.Other) expect(reason).not.toContain(code);
-        seen.add(reason);
+    it('speaks of "your agent" when the name is missing', async () => {
+      await show(orderIn(OnTheWay, { deliveryAgentFirstName: null }));
+
+      expect(headline()).toBe('Your agent is bringing your food');
+      expect(pageText()).toContain('You pay your agent in cash.');
+      expect(pageText()).not.toContain('null');
+    });
+
+    it('stays neutral about a status it doesn’t know, and keeps asking', async () => {
+      await show(orderIn(Placed, { status: 'FutureStatus' as CustomerOrderStatus }));
+
+      expect(headline()).toBe('Cairo Grill has your order');
+      expect(pageText()).not.toContain('FutureStatus');
+      expect(pageText()).not.toContain('Waiting for them to say yes');
+      expect(button('Cancel this order')).toBeUndefined();
+      await advance(10_000);
+      expect(api.getOrderDetails).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  // Spec test 38
+  describe('Ready', () => {
+    it.each([
+      ['Waiting for Omar to collect it', { deliveryAgentAssigned: true, deliveryAgentFirstName: 'Omar' }],
+      ['Waiting for your agent to collect it', { deliveryAgentAssigned: true, deliveryAgentFirstName: null }],
+      ['Waiting for an agent', { deliveryAgentAssigned: false }],
+    ])('says who comes for the food: %s', async (words, agent) => {
+      await show(orderIn(ReadyForPickup, agent));
+
+      expect(headline()).toBe('Your food is ready');
+      expect(textOf(host.querySelector('[data-testid="order-detail"]'))).toBe(words);
+    });
+  });
+
+  // Spec test 39, the green half
+  describe('Delivered', () => {
+    const GREETING = 'Bel hana wel shefa!';
+
+    it('wishes a good meal and says who brought it', async () => {
+      await show(orderIn(Delivered));
+
+      expect(headline()).toBe(GREETING);
+      expect(pageText()).toContain('Omar brought it at 8:44.');
+      expect(pageText()).toContain('You paid EGP 485');
+      expect(filledSegments()).toBe(4);
+    });
+
+    it('stops being green two hours after the food arrived, also while the page stays open', async () => {
+      await show(orderIn(Delivered)); // 8:46, two minutes after the food arrived
+      await advance(118 * 60_000 - 1000);
+      expect(headline()).toBe(GREETING);
+
+      await advance(1000);
+      expect(pageText()).not.toContain(GREETING);
+      expect(pageText()).toContain('Mixed Grill Plate');
+      expect(api.getOrderDetails).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['it arrived yesterday', { ...onTheWayTimes, deliveredAt: new Date(2026, 11, 22, 20, 44).toISOString() }],
+      ['nobody recorded when', onTheWayTimes],
+    ])('isn’t green when %s', async (_, timeline) => {
+      await show(orderIn(Delivered, { timeline }));
+
+      expect(pageText()).not.toContain(GREETING);
+      expect(pageText()).toContain('Mixed Grill Plate');
+      expect(pageText()).toContain('EGP 485');
+    });
+  });
+
+  // Spec test 40
+  describe('endings', () => {
+    const { Customer, Restaurant, Admin, System } = CancellationActor;
+    const Code = FulfillmentReasonCode;
+
+    it.each([
+      [Rejected, Restaurant, Code.ItemsUnavailable, 'Cairo Grill can’t take this order', 'Some of the dishes ran out.'],
+      [Cancelled, Restaurant, Code.KitchenIssue, 'Cairo Grill had to cancel', 'There was a problem in the kitchen.'],
+      [Cancelled, Customer, Code.ChangedMind, 'You cancelled this order', 'You changed your mind.'],
+      [Cancelled, Admin, Code.NoDeliveryAgentAvailable, 'Otlob had to cancel this order', 'There was no agent to bring it.'],
+      [Cancelled, System, Code.AcceptanceTimeout, 'This order was cancelled', 'The kitchen didn’t say yes in time.'],
+    ] as const)('%s by %s (%s) says why, and that nothing was paid', async (status, cancelledBy, reasonCode, title, why) => {
+      await show(orderIn(status, { cancelledBy, reasonCode }));
+
+      expect(headline()).toBe(title);
+      expect(pageText()).toContain(why);
+      expect(pageText()).toContain(NOT_PAID);
+      expect(pageText()).toContain('Total EGP 485');
+      expect(pageText()).not.toContain('You pay in cash');
+      expect(linkTo('Back to the market')).toBe('/restaurants');
+    });
+
+    it('a failed delivery says why and nothing about money', async () => {
+      await show(orderIn(DeliveryFailed, { reasonCode: Code.CustomerUnreachable }));
+
+      expect(headline()).toBe('Omar couldn’t deliver your order');
+      expect(pageText()).toContain('Nobody answered at the door.');
+      expect(pageText()).not.toMatch(/paid|You pay/);
+      expect(linkTo('Back to the market')).toBe('/restaurants');
+    });
+
+    it('never shows a reason code, and has a sentence for every one', async () => {
+      const neutral = 'Something got in the way this time.';
+      const reasonFor = async (reasonCode: FulfillmentReasonCode | null): Promise<string> => {
+        await show(orderIn(Cancelled, { cancelledBy: Admin, reasonCode }));
+        const reason = textOf(host.querySelector('[data-testid="order-detail"]'));
         fixture.destroy();
-      }
-      expect(seen.size).toBe(Object.values(FulfillmentReasonCode).length);
+        return reason;
+      };
 
-      const unknown = await render(
-        withStatus(CustomerOrderStatus.Cancelled, {
-          cancelledBy: CancellationActor.Restaurant,
-          reasonCode: 'FutureReason' as FulfillmentReasonCode,
-          timeline: cancelledByRestaurant,
-        }),
-      );
-      expect(unknown.querySelector('[data-testid="order-reason"]')?.textContent?.trim()).toBe(
-        'Other reason',
-      );
+      const own = Object.values(Code).filter((code) => code !== Code.Other && code !== Code.SuspectedFraud);
+      const sentences = new Set<string>();
+      for (const code of own) {
+        const sentence = await reasonFor(code);
+        expect(sentence).toMatch(/^[A-Z].+\.$/);
+        expect(sentence).not.toContain(code);
+        sentences.add(sentence);
+      }
+      expect(sentences.size).toBe(own.length);
+      expect(sentences).not.toContain(neutral);
+
+      for (const code of [Code.Other, Code.SuspectedFraud, 'FutureReason' as FulfillmentReasonCode, null]) {
+        expect(await reasonFor(code)).toBe(neutral);
+      }
     });
 
-    it('details polls every orderStatusPollMs and stops at a terminal status', async () => {
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
-      api.getOrderDetails
-        .mockReturnValueOnce(of(withStatus(CustomerOrderStatus.Accepted)))
-        .mockReturnValueOnce(of(withStatus(CustomerOrderStatus.OnTheWay)))
-        .mockReturnValueOnce(of(withStatus(CustomerOrderStatus.Delivered)));
-      fixture = createFixture('1042');
-      await advance(0);
+    it.each([
+      ['nowhere', noTimes, 0],
+      ['accepted', acceptedTimes, 1],
+      ['cooking', cookingTimes, 2],
+      ['ready, without a time for cooking', { ...acceptedTimes, readyAt: tonight(20, 30) }, 2],
+      ['on the way', onTheWayTimes, 3],
+    ])('the ring shows how far it got: %s', async (_, timeline, segments) => {
+      await show(orderIn(Cancelled, { cancelledBy: Restaurant, timeline }));
+
+      expect(filledSegments()).toBe(segments);
+      expect(host.querySelector('[data-testid="order-ring"] [data-centre="cross"]')).not.toBeNull();
+    });
+  });
+
+  describe('polling', () => {
+    let visibility: DocumentVisibilityState = 'visible';
+    const setVisibility = async (state: DocumentVisibilityState): Promise<void> => {
+      visibility = state;
+      document.dispatchEvent(new Event('visibilitychange'));
+      await settle();
+    };
+
+    beforeEach(() => {
+      visibility = 'visible';
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility });
+    });
+    afterEach(() => Reflect.deleteProperty(document, 'visibilityState'));
+
+    it('asks every interval and stops when the order is over', async () => {
+      answers(orderIn(Accepted), orderIn(OnTheWay), orderIn(Delivered));
+      await open();
       expect(api.getOrderDetails).toHaveBeenCalledTimes(1);
 
-      await advance(9999);
+      await advance(9_999);
       expect(api.getOrderDetails).toHaveBeenCalledTimes(1);
       await advance(1);
       expect(api.getOrderDetails).toHaveBeenCalledTimes(2);
-      expect(fixture.nativeElement.textContent).toContain('On the way');
+      expect(headline()).toBe('Omar is bringing your food');
 
-      await advance(10000);
+      await advance(10_000);
       expect(api.getOrderDetails).toHaveBeenCalledTimes(3);
-
-      await advance(120000);
+      await advance(120_000);
       expect(api.getOrderDetails).toHaveBeenCalledTimes(3);
     });
 
-    it('details pauses while the tab is hidden and stops on destroy', async () => {
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
-      api.getOrderDetails.mockReturnValue(of(withStatus(CustomerOrderStatus.Preparing)));
-      fixture = createFixture('1042');
-      await advance(0);
+    it.each([Rejected, Cancelled, DeliveryFailed])('doesn’t ask again after an ending (%s)', async (status) => {
+      await show(orderIn(status));
+      await advance(120_000);
+
+      expect(api.getOrderDetails).toHaveBeenCalledTimes(1);
+    });
+
+    it('pauses while the tab is hidden and stops when the page is gone', async () => {
+      await show(orderIn(Preparing));
+
+      await setVisibility('hidden');
+      await advance(60_000);
       expect(api.getOrderDetails).toHaveBeenCalledTimes(1);
 
-      setVisibility('hidden');
-      await advance(60000);
-      expect(api.getOrderDetails).toHaveBeenCalledTimes(1);
-
-      setVisibility('visible');
-      await advance(0);
+      await setVisibility('visible');
       expect(api.getOrderDetails).toHaveBeenCalledTimes(2);
-
-      await advance(10000);
+      await advance(10_000);
       expect(api.getOrderDetails).toHaveBeenCalledTimes(3);
 
       fixture.destroy();
-      await vi.advanceTimersByTimeAsync(60000);
-      setVisibility('hidden');
-      setVisibility('visible');
-      await vi.advanceTimersByTimeAsync(60000);
+      await vi.advanceTimersByTimeAsync(60_000);
+      visibility = 'hidden';
+      document.dispatchEvent(new Event('visibilitychange'));
+      visibility = 'visible';
+      document.dispatchEvent(new Event('visibilitychange'));
+      await vi.advanceTimersByTimeAsync(60_000);
       expect(api.getOrderDetails).toHaveBeenCalledTimes(3);
     });
 
-    it('failed details poll keeps the order and backs off 10, 20, 40, 60s; success resets to 10s', async () => {
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
-      api.getOrderDetails
-        .mockReturnValueOnce(of(withStatus(CustomerOrderStatus.Accepted)))
-        .mockReturnValueOnce(throwError(() => networkError))
-        .mockReturnValueOnce(throwError(() => networkError))
-        .mockReturnValueOnce(throwError(() => networkError))
-        .mockReturnValueOnce(throwError(() => networkError))
-        .mockReturnValue(of(withStatus(CustomerOrderStatus.Preparing)));
-      fixture = createFixture('1042');
-      await advance(0);
+    // Spec test 44
+    it('after a lost connection keeps the last state with its time, and backs off 10, 20, 40, 60 s', async () => {
+      answers(orderIn(Accepted), offline, offline, offline, offline, orderIn(Preparing));
+      await open(); // 8:46
+      expect(pageText()).not.toContain('Not up to date');
 
-      await advance(10000);
+      await advance(10_000);
       expect(api.getOrderDetails).toHaveBeenCalledTimes(2);
-      expect(component.viewState()).toBe('loaded');
-      expect(fixture.nativeElement.textContent).toContain('Order #1042');
-      expect(fixture.nativeElement.textContent).toContain("Couldn't refresh");
-
       for (const [delay, calls] of [
-        [20000, 3],
-        [40000, 4],
-        [60000, 5],
-        [60000, 6],
+        [20_000, 3],
+        [40_000, 4],
+        [60_000, 5],
+        [60_000, 6],
       ] as const) {
+        expect(headline()).toBe('Cairo Grill said yes!');
+        expect(pageText()).toContain('Not up to date since 8:46');
+        expect(pageText()).toContain('Trying again by itself.');
         await advance(delay - 1);
         expect(api.getOrderDetails).toHaveBeenCalledTimes(calls - 1);
         await advance(1);
         expect(api.getOrderDetails).toHaveBeenCalledTimes(calls);
       }
 
-      expect(fixture.nativeElement.textContent).not.toContain("Couldn't refresh");
-      await advance(10000);
+      expect(pageText()).not.toContain('Not up to date');
+      expect(headline()).toBe('Cairo Grill is cooking your food');
+      await advance(10_000);
       expect(api.getOrderDetails).toHaveBeenCalledTimes(7);
     });
 
-    it('OrderNotFound renders not-found and stops polling', async () => {
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
-      const notFound: AppError = {
-        status: 404,
-        code: AppErrorCode.OrderNotFound,
-        title: 'Order not found',
-        isNetworkError: false,
-      };
-      api.getOrderDetails
-        .mockReturnValueOnce(of(withStatus(CustomerOrderStatus.Placed)))
-        .mockReturnValue(throwError(() => notFound));
-      fixture = createFixture('1042');
-      await advance(0);
+    it('stops when the order can’t be found any more', async () => {
+      answers(orderIn(Placed), refusal(404, AppErrorCode.OrderNotFound));
+      await open();
+      await advance(10_000);
 
-      await advance(10000);
-      expect(fixture.nativeElement.textContent).toContain(
-        'We could not find this order for your account.',
-      );
-      expect(component.canRetry()).toBe(false);
-
-      await advance(300000);
+      expect(pageText()).toContain('We can’t find this order');
+      await advance(300_000);
       expect(api.getOrderDetails).toHaveBeenCalledTimes(2);
     });
 
-    it('aria-live announces a status change, not the first load nor an unchanged poll', async () => {
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
-      api.getOrderDetails
-        .mockReturnValueOnce(of(withStatus(CustomerOrderStatus.Accepted)))
-        .mockReturnValueOnce(of(withStatus(CustomerOrderStatus.Accepted)))
-        .mockReturnValueOnce(of(withStatus(CustomerOrderStatus.OnTheWay)));
-      fixture = createFixture('1042');
-      await advance(0);
-      const live = (): HTMLElement =>
-        fixture.nativeElement.querySelector('[aria-live="polite"]') as HTMLElement;
+    it('announces a new status politely and once, never the first one', async () => {
+      answers(orderIn(Accepted), orderIn(Accepted), orderIn(ReadyForPickup), orderIn(ReadyForPickup));
+      await open();
+      const live = host.querySelector('[aria-live="polite"]');
+      expect(live).not.toBeNull();
+      const announced: string[] = [];
+      const observer = new MutationObserver(() => announced.push(textOf(live)));
+      if (live) observer.observe(live, { childList: true, characterData: true, subtree: true });
 
-      expect(live()).not.toBeNull();
-      expect(live().textContent?.trim()).toBe('');
+      for (let i = 0; i < 4; i += 1) await advance(10_000);
+      observer.disconnect();
 
-      await advance(10000);
-      expect(live().textContent?.trim()).toBe('');
-
-      await advance(10000);
-      expect(live().textContent?.trim()).toBe('Your order is now On the way');
+      expect(announced).toEqual(['Your food is ready. Waiting for an agent']);
     });
 
-    it('no hard-coded "Order confirmed" chip remains', async () => {
-      const root = await render(withStatus(CustomerOrderStatus.Placed));
+    it('never moves the focus', async () => {
+      answers(orderIn(Placed), orderIn(Placed), orderIn(Accepted));
+      await open();
+      const back = host.querySelector<HTMLElement>('a[aria-label="Back to your orders"]');
+      back?.focus();
 
-      expect(root.textContent).not.toContain('Order confirmed');
-      expect(root.textContent).toContain('Cash on Delivery');
-      expect(root.textContent).toContain('Koshary Corner');
+      await advance(10_000);
+      expect(document.activeElement).toBe(back);
+      await advance(10_000);
+      expect(headline()).toBe('Cairo Grill said yes!');
+      expect(document.activeElement).toBe(back);
+    });
+
+    it('leaves the keyboard on the page when the button under it goes away', async () => {
+      answers(orderIn(Placed), orderIn(Accepted));
+      await open();
+      button('Cancel this order')?.focus();
+      await advance(10_000);
+
+      expect(button('Cancel this order')).toBeUndefined();
+      expect(document.activeElement).toBe(host.querySelector('h1'));
     });
   });
 
-  describe('customer cancel (T7)', () => {
-    const accepted = "The restaurant already accepted your order — it can't be cancelled now";
+  // Spec test 37
+  describe('cancelling', () => {
+    const TOO_LATE = 'Cairo Grill already said yes, so you can’t cancel any more.';
+    const cancelledByMe = orderIn(Cancelled, { cancelledBy: CancellationActor.Customer });
+    const cancelResponse = { orderId: 35, status: Cancelled, reasonCode: null, cancelledAt: tonight(20, 46) };
 
-    const cancelledByCustomer = withStatus(CustomerOrderStatus.Cancelled, {
-      cancelledBy: CancellationActor.Customer,
-      reasonCode: null,
-    });
-
-    const cancelResponse = {
-      orderId: 1042,
-      status: CustomerOrderStatus.Cancelled,
-      reasonCode: null,
-      cancelledAt: '2026-08-06T14:35:00Z',
-    };
-
-    const conflict = (code: AppErrorCode): AppError => ({
-      status: 409,
-      code,
-      title: 'Conflict',
-      isNetworkError: false,
-    });
-
-    const settle = async (): Promise<void> => {
-      for (let i = 0; i < 4; i += 1) await Promise.resolve();
-      fixture.detectChanges();
-      TestBed.tick();
-    };
-
-    const render = async (response: OrderDetailResponse): Promise<HTMLElement> => {
-      api.getOrderDetails.mockReturnValue(of(response));
-      fixture = createFixture('1042');
-      await settle();
-      return fixture.nativeElement as HTMLElement;
-    };
-
-    const cancelButton = (): HTMLButtonElement | null =>
-      fixture.nativeElement.querySelector('[data-testid="cancel-order"] button') as HTMLButtonElement | null;
-
-    const dialog = (): HTMLElement | null =>
-      document.querySelector<HTMLElement>('[data-testid="cancel-order-dialog"]');
-
-    const inDialog = <T extends Element>(selector: string): T => {
-      const found = dialog()?.querySelector<T>(selector) ?? null;
-      if (found === null) throw new Error(`missing ${selector} in the cancel dialog`);
+    const sheet = (): HTMLElement | null => document.querySelector<HTMLElement>('[role="dialog"]');
+    const inSheet = (): HTMLElement => {
+      const found = sheet();
+      if (!found) throw new Error('no sheet');
       return found;
     };
-
-    const confirmButton = (): HTMLButtonElement =>
-      inDialog<HTMLButtonElement>('[data-testid="cancel-confirm"] button');
-    const keepButton = (): HTMLButtonElement => inDialog<HTMLButtonElement>('[data-testid="cancel-keep"] button');
-    const reasonRadio = (value: string): HTMLInputElement =>
-      inDialog<HTMLInputElement>(`input[type="radio"][value="${value}"]`);
-
-    const openDialog = async (): Promise<void> => {
-      const button = cancelButton();
-      if (button === null) throw new Error('missing Cancel order button');
-      button.click();
+    const confirmButton = (): HTMLButtonElement | undefined => button('Cancel the order', inSheet());
+    const confirm = (): Promise<void> => press('Cancel the order', inSheet());
+    const choose = async (reason: string): Promise<void> => {
+      const label = Array.from(inSheet().querySelectorAll('label')).find((l) => textOf(l).startsWith(reason));
+      label?.querySelector('input')?.click();
       await settle();
     };
-
-    const chooseReason = async (value: string): Promise<void> => {
-      reasonRadio(value).click();
+    const writeNote = async (note: string): Promise<void> => {
+      const field = inSheet().querySelector('textarea');
+      if (!field) throw new Error('no note');
+      field.value = note;
+      field.dispatchEvent(new Event('input', { bubbles: true }));
       await settle();
     };
-
-    const typeNote = async (text: string): Promise<void> => {
-      const note = inDialog<HTMLTextAreaElement>('textarea');
-      note.value = text;
-      note.dispatchEvent(new Event('input', { bubbles: true }));
-      await settle();
+    const openSheet = async (): Promise<void> => {
+      await show(orderIn(Placed));
+      await press('Cancel this order');
     };
 
-    const confirm = async (): Promise<void> => {
-      confirmButton().click();
-      await settle();
-    };
+    it.each(Object.values(CustomerOrderStatus))('is there only while the kitchen hasn’t answered (%s)', async (status) => {
+      await show(orderIn(status));
 
-    afterEach(() => {
-      TestBed.inject(Dialog).closeAll();
-      vi.useRealTimers();
+      expect(button('Cancel this order') !== undefined).toBe(status === Placed);
+      expect(pageText().includes('Free until Cairo Grill says yes.')).toBe(status === Placed);
     });
 
-    it.each(Object.values(CustomerOrderStatus))(
-      'Cancel order button shows only while status is Placed (%s)',
-      async (status) => {
-        await render(withStatus(status));
+    it('asks first, with three reasons and the focus on "Keep it"', async () => {
+      await openSheet();
 
-        if (status === CustomerOrderStatus.Placed) {
-          expect(cancelButton()?.textContent).toContain('Cancel order');
-        } else {
-          expect(cancelButton()).toBeNull();
-        }
-      },
-    );
+      expect(textOf(inSheet().querySelector('h2'))).toBe('Cancel this order?');
+      expect(textOf(inSheet())).toContain(NOT_PAID);
+      const reasons = Array.from(inSheet().querySelectorAll('label'));
+      expect(reasons.map(textOf)).toEqual([
+        'I changed my mind',
+        'I ordered by mistake',
+        'Another reason Needs a short note',
+      ]);
+      expect(reasons.map((label) => label.querySelector('input')?.checked)).toEqual([true, false, false]);
+      expect(document.activeElement).toBe(button('Keep it', inSheet()));
 
-    it('dialog opens with Prefer not to say selected, Keep order focused and no validation message', async () => {
-      await render(withStatus(CustomerOrderStatus.Placed));
-      await openDialog();
-
-      expect(dialog()).not.toBeNull();
-      expect(dialog()?.textContent).toContain('You can cancel until the restaurant accepts your order.');
-      expect(reasonRadio(NO_REASON).checked).toBe(true);
-      expect(reasonRadio(FulfillmentReasonCode.ChangedMind).checked).toBe(false);
-      expect(reasonRadio(FulfillmentReasonCode.OrderedByMistake)).not.toBeNull();
-      expect(reasonRadio(FulfillmentReasonCode.Other)).not.toBeNull();
-      expect(document.activeElement).toBe(keepButton());
-      expect(dialog()?.querySelector('[role="alert"]')).toBeNull();
-      expect(confirmButton().disabled).toBe(false);
-    });
-
-    it('Prefer not to say sends reasonCode null', async () => {
-      await render(withStatus(CustomerOrderStatus.Placed));
-      api.cancelOrder.mockReturnValue(new Subject());
-      await openDialog();
-      await confirm();
-
-      expect(api.cancelOrder).toHaveBeenCalledWith({
-        orderId: 1042,
-        cancelOrderBody: { reasonCode: null, note: null },
-      });
-    });
-
-    it('Other requires a note, counts to 500 and blocks submit above 500', async () => {
-      await render(withStatus(CustomerOrderStatus.Placed));
-      api.cancelOrder.mockReturnValue(new Subject());
-      await openDialog();
-      await chooseReason(FulfillmentReasonCode.Other);
-
-      expect(dialog()?.textContent).toContain('0/500');
-      expect(dialog()?.querySelector('[role="alert"]')).toBeNull();
-
-      await confirm();
+      await press('Keep it', inSheet());
+      expect(sheet()).toBeNull();
       expect(api.cancelOrder).not.toHaveBeenCalled();
-      expect(dialog()?.querySelector('[role="alert"]')?.textContent).toContain('Tell us why');
+      expect(document.activeElement).toBe(button('Cancel this order'));
+    });
 
-      await typeNote('x'.repeat(501));
-      expect(dialog()?.textContent).toContain('501/500');
+    it('sends the reason once, however often the button is pressed', async () => {
+      await openSheet();
+      api.cancelOrder.mockReturnValue(new Subject());
+      await choose('I ordered by mistake');
+      await confirm();
+
+      expect(confirmButton()?.disabled).toBe(true);
+      confirmButton()?.click();
+      await settle();
+      expect(api.cancelOrder.mock.calls).toEqual([
+        [{ orderId: 35, cancelOrderBody: { reasonCode: FulfillmentReasonCode.OrderedByMistake, note: null } }],
+      ]);
+    });
+
+    it('needs a note of at most 500 characters for another reason', async () => {
+      await openSheet();
+      api.cancelOrder.mockReturnValue(new Subject());
+      await choose('Another reason');
+      expect(textOf(inSheet())).toContain('0/500');
+      expect(inSheet().querySelector('[role="alert"]')).toBeNull();
+
+      await confirm();
+      expect(textOf(inSheet().querySelector('[role="alert"]'))).toContain('Tell us why');
+      await writeNote('x'.repeat(501));
+      expect(textOf(inSheet())).toContain('501/500');
       await confirm();
       expect(api.cancelOrder).not.toHaveBeenCalled();
 
-      await typeNote('x'.repeat(500));
-      expect(dialog()?.textContent).toContain('500/500');
+      await writeNote('x'.repeat(500));
       await confirm();
       expect(api.cancelOrder).toHaveBeenCalledWith({
-        orderId: 1042,
+        orderId: 35,
         cancelOrderBody: { reasonCode: FulfillmentReasonCode.Other, note: 'x'.repeat(500) },
       });
     });
 
-    it('confirm is disabled with a spinner while submitting (no double submit)', async () => {
-      await render(withStatus(CustomerOrderStatus.Placed));
-      api.cancelOrder.mockReturnValue(new Subject());
-      await openDialog();
-      await chooseReason(FulfillmentReasonCode.ChangedMind);
+    it('closes the sheet and shows the cancelled order, with the focus on its headline', async () => {
+      await openSheet();
+      api.cancelOrder.mockReturnValue(of(cancelResponse));
+      answers(cancelledByMe);
       await confirm();
 
-      expect(confirmButton().disabled).toBe(true);
-      expect(confirmButton().getAttribute('aria-busy')).toBe('true');
-      confirmButton().click();
-      await settle();
-      expect(api.cancelOrder).toHaveBeenCalledTimes(1);
-      expect(api.cancelOrder).toHaveBeenCalledWith({
-        orderId: 1042,
-        cancelOrderBody: { reasonCode: FulfillmentReasonCode.ChangedMind, note: null },
+      expect(sheet()).toBeNull();
+      expect(api.getOrderDetails).toHaveBeenCalledTimes(2);
+      expect(headline()).toBe('You cancelled this order');
+      expect(button('Cancel this order')).toBeUndefined();
+      expect(document.activeElement).toBe(host.querySelector('h1'));
+    });
+
+    it('believes the answer to the cancel when the order can’t be read after it', async () => {
+      await openSheet();
+      api.cancelOrder.mockReturnValue(of(cancelResponse));
+      answers(offline);
+      await confirm();
+
+      expect(sheet()).toBeNull();
+      expect(headline()).toBe('You cancelled this order');
+      expect(button('Cancel this order')).toBeUndefined();
+    });
+
+    it('explains a 409 and shows the new state', async () => {
+      await openSheet();
+      api.cancelOrder.mockReturnValue(throwError(() => refusal(409, AppErrorCode.OrderNoLongerCancellable)));
+      answers(orderIn(Accepted));
+      await confirm();
+
+      expect(textOf(inSheet())).toContain(TOO_LATE);
+      expect(confirmButton()?.disabled).toBe(true);
+      expect(headline()).toBe('Cairo Grill said yes!');
+    });
+
+    it('explains a 409 also when the new state can’t be read', async () => {
+      await openSheet();
+      api.cancelOrder.mockReturnValue(throwError(() => refusal(409, AppErrorCode.OrderNoLongerCancellable)));
+      answers(offline);
+      await confirm();
+
+      expect(textOf(inSheet())).toContain('Cairo Grill already answered, so you can’t cancel any more.');
+      expect(confirmButton()?.disabled).toBe(true);
+    });
+
+    it('says so when the kitchen refused the order in the meantime', async () => {
+      await openSheet();
+      api.cancelOrder.mockReturnValue(throwError(() => refusal(409, AppErrorCode.OrderNoLongerCancellable)));
+      answers(orderIn(Rejected, { reasonCode: FulfillmentReasonCode.RestaurantBusy }));
+      await confirm();
+
+      expect(textOf(inSheet())).toContain('Cairo Grill can’t take this order, so there is nothing left to cancel.');
+      expect(textOf(inSheet())).not.toContain(TOO_LATE);
+      expect(headline()).toBe('Cairo Grill can’t take this order');
+    });
+
+    it('allows another try after a conflict while the kitchen still hasn’t answered', async () => {
+      await openSheet();
+      api.cancelOrder.mockReturnValue(throwError(() => refusal(409, AppErrorCode.ConcurrencyConflict)));
+      await confirm();
+
+      expect(api.getOrderDetails).toHaveBeenCalledTimes(2);
+      expect(textOf(inSheet())).toContain('Your order changed at the same moment. Please try again.');
+      expect(confirmButton()?.disabled).toBe(false);
+
+      answers(orderIn(Accepted));
+      await confirm();
+      expect(api.cancelOrder).toHaveBeenCalledTimes(2);
+      expect(textOf(inSheet())).toContain(TOO_LATE);
+      expect(confirmButton()?.disabled).toBe(true);
+    });
+
+    it('notices while it is open that the kitchen said yes, and keeps the focus where it is', async () => {
+      await openSheet();
+      const focused = document.activeElement;
+      answers(orderIn(Accepted));
+      await advance(10_000);
+
+      expect(textOf(inSheet())).toContain(TOO_LATE);
+      expect(confirmButton()?.disabled).toBe(true);
+      expect(document.activeElement).toBe(focused);
+    });
+
+    describe('when the answer gets lost', () => {
+      beforeEach(async () => {
+        await openSheet();
+        api.cancelOrder.mockReturnValue(throwError(() => offline));
+      });
+
+      it('reads the order again and finds it cancelled', async () => {
+        answers(cancelledByMe);
+        await confirm();
+
+        expect(sheet()).toBeNull();
+        expect(headline()).toBe('You cancelled this order');
+      });
+
+      it('reads the order again and finds it still waiting', async () => {
+        await confirm();
+
+        expect(api.getOrderDetails).toHaveBeenCalledTimes(2);
+        expect(textOf(inSheet())).toContain('It isn’t cancelled yet. Please try again.');
+        expect(confirmButton()?.disabled).toBe(false);
+      });
+
+      it('stops wondering once the order is read again and still waits', async () => {
+        answers(offline);
+        await confirm();
+        expect(textOf(inSheet())).toContain('We don’t know yet if it was cancelled.');
+        answers(orderIn(Placed));
+        await advance(20_000);
+
+        expect(textOf(inSheet())).toContain('It isn’t cancelled yet. Please try again.');
+        expect(textOf(inSheet())).not.toContain('We don’t know yet');
+      });
+
+      it('doesn’t call it failed when the order can’t be read either', async () => {
+        answers(offline, cancelledByMe);
+        await confirm();
+
+        expect(textOf(inSheet())).toContain('We don’t know yet if it was cancelled. We keep checking.');
+        expect(textOf(inSheet())).not.toContain('couldn’t cancel');
+
+        await advance(20_000);
+        expect(textOf(inSheet())).toContain('You cancelled this order');
+        expect(textOf(inSheet())).not.toContain('We don’t know yet');
+        expect(confirmButton()?.disabled).toBe(true);
       });
     });
 
-    it('success closes the dialog, refetches and shows the Cancelled card', async () => {
-      const root = await render(withStatus(CustomerOrderStatus.Placed));
-      api.cancelOrder.mockReturnValue(of(cancelResponse));
-      api.getOrderDetails.mockReturnValue(of(cancelledByCustomer));
-      await openDialog();
+    it('says plainly that another refusal didn’t cancel it', async () => {
+      await openSheet();
+      api.cancelOrder.mockReturnValue(throwError(() => refusal(400, AppErrorCode.Unknown)));
       await confirm();
-      await settle();
 
-      expect(dialog()).toBeNull();
-      expect(api.getOrderDetails).toHaveBeenCalledTimes(2);
-      expect(root.querySelector('[data-testid="order-stopped-card"]')?.textContent).toContain(
-        'You cancelled this order',
-      );
-      expect(cancelButton()).toBeNull();
-    });
-
-    it('OrderNoLongerCancellable refetches and shows already accepted when the order left Placed', async () => {
-      await render(withStatus(CustomerOrderStatus.Placed));
-      api.cancelOrder.mockReturnValue(throwError(() => conflict(AppErrorCode.OrderNoLongerCancellable)));
-      api.getOrderDetails.mockReturnValue(of(withStatus(CustomerOrderStatus.Accepted)));
-      await openDialog();
-      await confirm();
-      await settle();
-
-      expect(api.getOrderDetails).toHaveBeenCalledTimes(2);
-      expect(dialog()?.textContent).toContain(accepted);
-      expect(confirmButton().disabled).toBe(true);
-    });
-
-    it('ConcurrencyConflict refetches; still Placed allows retry, accepted shows already accepted', async () => {
-      await render(withStatus(CustomerOrderStatus.Placed));
-      api.cancelOrder.mockReturnValue(throwError(() => conflict(AppErrorCode.ConcurrencyConflict)));
-      await openDialog();
-      await confirm();
-      await settle();
-
-      expect(api.getOrderDetails).toHaveBeenCalledTimes(2);
-      expect(dialog()).not.toBeNull();
-      expect(dialog()?.textContent).not.toContain(accepted);
-      expect(confirmButton().disabled).toBe(false);
-
-      api.getOrderDetails.mockReturnValue(of(withStatus(CustomerOrderStatus.Accepted)));
-      await confirm();
-      await settle();
-
-      expect(api.cancelOrder).toHaveBeenCalledTimes(2);
-      expect(api.getOrderDetails).toHaveBeenCalledTimes(3);
-      expect(dialog()?.textContent).toContain(accepted);
-      expect(confirmButton().disabled).toBe(true);
-    });
-
-    it('a poll that moves the order out of Placed while the dialog is open disables confirm with the already accepted message', async () => {
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
-      await render(withStatus(CustomerOrderStatus.Placed));
-      await openDialog();
-      expect(confirmButton().disabled).toBe(false);
-
-      api.getOrderDetails.mockReturnValue(of(withStatus(CustomerOrderStatus.Accepted)));
-      await vi.advanceTimersByTimeAsync(10000);
-      await settle();
-
-      expect(api.getOrderDetails).toHaveBeenCalledTimes(2);
-      expect(dialog()?.textContent).toContain(accepted);
-      expect(confirmButton().disabled).toBe(true);
-    });
-
-    it('any other error keeps the dialog open with a generic message', async () => {
-      await render(withStatus(CustomerOrderStatus.Placed));
-      const offline: AppError = { status: 0, code: AppErrorCode.Unknown, title: 'Offline', isNetworkError: true };
-      api.cancelOrder.mockReturnValue(throwError(() => offline));
-      await openDialog();
-      await confirm();
-      await settle();
-
-      expect(dialog()).not.toBeNull();
-      expect(dialog()?.querySelector('[role="alert"]')?.textContent).toContain(
-        "We couldn't cancel your order. Please try again.",
-      );
-      expect(confirmButton().disabled).toBe(false);
-      expect(api.getOrderDetails).toHaveBeenCalledTimes(1);
+      expect(textOf(inSheet().querySelector('[role="alert"]'))).toBe('We couldn’t cancel your order. Please try again.');
+      expect(confirmButton()?.disabled).toBe(false);
+      expect(textOf(inSheet())).not.toContain('raw backend');
     });
   });
 });

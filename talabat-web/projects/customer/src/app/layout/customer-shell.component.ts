@@ -1,31 +1,33 @@
 import { DOCUMENT } from '@angular/common';
 import { Component, afterRenderEffect, computed, inject } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { Router, RouterOutlet, isActive } from '@angular/router';
 
+import { ActiveOrdersStore } from '../core/orders/active-orders.store';
 import { forgetAbandonedDish } from '../core/cart-entry/forget-abandoned-dish';
 import { settleUnansweredOrder } from '../core/placed-order/settle-unanswered-order';
 import { injectWideLayout } from '../core/viewport/wide-layout';
 import { TrayColumnComponent } from '../features/tray/tray-column.component';
 import { HeaderComponent } from './header.component';
+import { OrderStripComponent } from './order-strip.component';
 import { injectPageScene } from './page-scene';
 import { TabBarComponent } from './tab-bar.component';
 import { injectTrayColumn } from './tray-column-room';
 
 /**
  * The Customer shell (DESIGN.md §5.4): the header, the page and, on a phone, the tabs. The bottom area is sticky and in
- * the normal flow, so it takes its own height and never covers the end of a page. The order strip (T5) goes into it,
- * above the tabs. A kitchen and the tray on a phone have their own bar there instead of the tabs, and a way back on top
- * (boards 60 and 61). From 1280px the tray can stand beside the page (board 65); its code loads with it.
+ * the normal flow, so it takes its own height and never covers the end of a page. The live order rides in it,
+ * above the tabs, except on the Orders page, which shows it already. A kitchen and the tray on a phone have their own bar there instead of the tabs, and a way back on top
+ * (boards 60 and 61). One order fills a phone too, with a way back to the others (board 62). From 1280px the tray can stand beside the page (board 65); its code loads with it.
  */
 @Component({
   selector: 'tal-customer-shell',
-  imports: [HeaderComponent, RouterOutlet, TabBarComponent, TrayColumnComponent],
+  imports: [HeaderComponent, OrderStripComponent, RouterOutlet, TabBarComponent, TrayColumnComponent],
   template: `
     <div class="relative flex min-h-dvh flex-col" [class.tal-beside-tray]="hasTrayColumn()">
       <a href="#main-content" class="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:start-2 focus:top-2 focus:rounded-tal-sm focus:bg-action focus:px-3 focus:py-2 focus:text-white">
         Skip to main content
       </a>
-      @if (isWide() || scene() !== 'tray') {
+      @if (isWide() || !hasOwnTopRow()) {
         <tal-header [scene]="scene()" [besideTray]="hasTrayColumn()" />
       }
       <div class="flex flex-1">
@@ -56,6 +58,11 @@ import { injectTrayColumn } from './tray-column-room';
       </div>
       @if (showTabs()) {
         <div class="sticky bottom-0 z-30">
+          @if (showStrip()) {
+            @defer (on immediate) {
+              <tal-order-strip />
+            }
+          }
           <tal-tab-bar />
         </div>
       }
@@ -67,7 +74,12 @@ export class CustomerShellComponent {
   protected readonly isWide = injectWideLayout();
   protected readonly scene = injectPageScene();
   protected readonly hasTrayColumn = injectTrayColumn(this.scene);
-  protected readonly showTabs = computed(() => !this.isWide() && this.scene() !== 'kitchen' && this.scene() !== 'tray');
+  protected readonly hasOwnTopRow = computed(() => this.scene() === 'tray' || this.scene() === 'order');
+  protected readonly showTabs = computed(() => !this.isWide() && !this.hasOwnTopRow() && this.scene() !== 'kitchen');
+
+  private readonly customerId = inject(ActiveOrdersStore).customerId;
+  private readonly isOnOrders = isActive('/orders', inject(Router), { paths: 'subset', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored' });
+  protected readonly showStrip = computed(() => this.customerId() !== null && !this.isOnOrders());
 
   constructor() {
     forgetAbandonedDish();

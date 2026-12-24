@@ -356,7 +356,8 @@ With reduced motion, segments just change colour.
 - **Photos** come from the API. Real food, warm, close. Don't stretch them, and don't put text on one without a `night`
   fade.
 - **Drawings** (food, skyline, floor tiles, scooter) are inline SVG, use only palette colours, and are hidden from
-  screen readers. The sky and greeting that follow the hour come in Phase 9b.
+  screen readers. One exception: the skin of the scooter's rider (`#b9775a`, shaded `#a8674b`), as boards 62 and 65
+  draw it. The sky and greeting that follow the hour come in Phase 9b.
 - **Names:** people see "Otlob". Code, packages, namespaces, repositories and Identity client ids stay "Talabat".
 
 The screens use everyday words. Code, APIs and docs keep the glossary terms (backend `CONTEXT.md`):

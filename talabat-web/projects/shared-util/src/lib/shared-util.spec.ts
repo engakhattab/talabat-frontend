@@ -1,4 +1,5 @@
 import { formatClockTime } from './clock-time';
+import { formatStageTime } from './stage-time';
 import { CountPipe } from './count.pipe';
 import { formatDateTime } from './date-time-format';
 import { MoneyPipe } from './money.pipe';
@@ -25,6 +26,13 @@ describe('shared display utilities', () => {
     expect(formatClockTime('12:00:00')).toBe('12:00 PM');
     expect(formatClockTime('23:00:00')).toBe('11:00 PM');
     expect(formatClockTime('23:59:59.9999999')).toBe('11:59 PM');
+  });
+
+  it('writes the time of a stage without AM or PM, in the zone of the reader', () => {
+    expect(formatStageTime(new Date(2026, 11, 23, 20, 14).toISOString())).toBe('8:14');
+    expect(formatStageTime(new Date(2026, 11, 23, 0, 5).toISOString())).toBe('12:05');
+    expect(formatStageTime(null)).toBeNull();
+    expect(formatStageTime('soon')).toBeNull();
   });
 
   it('has no answer for a text that is not a clock time', () => {

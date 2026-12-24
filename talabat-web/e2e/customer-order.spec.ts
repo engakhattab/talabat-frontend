@@ -10,6 +10,7 @@ import {
 } from './support/network-audit';
 import {
   E2E_SPA_URL,
+  advanceOrder,
   assertRequiredCredentials,
   runProvisioner,
   type ProvisionMetadata,
@@ -32,9 +33,11 @@ test.afterAll(async () => {
   }
 });
 
-test('anonymous-to-order happy path uses live OIDC and dynamic order verification', async ({
+test('anonymous-to-order happy path uses live OIDC, follows the order to the door and orders it again', async ({
   page,
 }, testInfo) => {
+  // The backend tool that delivers the order starts a host of its own.
+  test.setTimeout(180_000);
   const audit = new NetworkAudit(page);
   try {
     const { restaurant, happyProduct } = prepared.catalog;
@@ -97,10 +100,10 @@ test('anonymous-to-order happy path uses live OIDC and dynamic order verificatio
     );
     const orderId = orderIdFromUrl(page.url());
 
-    await expect(page.getByRole('heading', { name: 'Order Details' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'has your order' })).toBeVisible();
     await expect(page.getByText(`Order #${orderId}`, { exact: true })).toBeVisible();
     await expect(page.getByText(happyProduct.name, { exact: true })).toBeVisible();
-    await expect(page.locator('tal-status-chip').first()).toHaveText('Placed');
+    await expect(page.getByRole('button', { name: 'Cancel this order' })).toBeVisible();
     await expect(page.getByRole('main').getByText(prepared.addresses.default.label)).toBeVisible();
 
     await page.goto(`${E2E_SPA_URL}/cart`);
@@ -112,6 +115,38 @@ test('anonymous-to-order happy path uses live OIDC and dynamic order verificatio
     await page.reload();
     await expect(page.getByText(`Order #${orderId}`, { exact: true })).toBeVisible();
     await expect(page.getByText(happyProduct.name, { exact: true })).toBeVisible();
+
+    // The list has it first, in a sentence, and it isn't something to order again yet.
+    await page.goto(`${E2E_SPA_URL}/orders`);
+    const row = page.getByRole('main').getByRole('listitem').filter({ hasText: `#${orderId}` });
+    await expect(row.getByText(`${restaurant.name} has your order`)).toBeVisible();
+    await expect(row.getByRole('button')).toHaveCount(0);
+    await assertAccessiblePage(page, testInfo, 'authenticated-orders');
+    await assertLiveStripOnPhone(page, orderId);
+
+    // The page follows the order by itself.
+    await page.goto(`${E2E_SPA_URL}/orders/${orderId}`);
+    await expect(page.getByRole('heading', { level: 1, name: 'has your order' })).toBeVisible();
+    expect(await advanceOrder(orderId, 'Delivered', credentials)).toBe('Delivered');
+    await expect(page.getByRole('heading', { level: 1, name: 'Bel hana wel shefa!' })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('order-detail')).toHaveText(/brought it at \d{1,2}:\d{2}/u);
+    await assertAccessiblePage(page, testInfo, 'authenticated-delivered');
+
+    const ordersBefore = await readOrderIds(page);
+    await expect(row.getByRole('button', { name: /^Order again/u })).toBeVisible();
+
+    // "Order again" fills the tray and never sends it.
+    await page.goto(`${E2E_SPA_URL}/orders/${orderId}`);
+    await page.getByRole('button', { name: 'Order this again' }).click();
+    await page.waitForURL((url) => url.origin === E2E_SPA_URL && url.pathname === '/cart');
+    await expect(main.getByRole('heading', { name: happyProduct.name, exact: true })).toBeVisible();
+    await expect(sendButton(page)).toBeEnabled();
+    expect(await readOrderIds(page)).toEqual(ordersBefore);
+
+    // The next test starts with an empty tray.
+    await page.goto(`${E2E_SPA_URL}/cart`);
+    await main.getByRole('button', { name: `Take ${happyProduct.name} off your tray`, exact: true }).click();
+    await expect(page.getByText('Your tray is empty', { exact: true })).toBeVisible();
 
     await signOutViaHeader(page);
     await expect(page.getByRole('banner').getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
@@ -238,10 +273,21 @@ async function addProductToCart(page: Page, menuPath: string, productName: strin
   await expect(card.getByText('On your tray: 1')).toBeVisible();
 }
 
+/** On a phone the order rides above the tabs of the market. */
+async function assertLiveStripOnPhone(page: Page, orderId: number): Promise<void> {
+  const originalViewport = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${E2E_SPA_URL}/restaurants`);
+  const strip = page.getByRole('status').getByRole('link').filter({ hasText: `Order #${orderId}` });
+  await expect(strip).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Orders', exact: true })).toBeVisible();
+  if (originalViewport) await page.setViewportSize(originalViewport);
+}
+
 async function readOrderIds(page: Page): Promise<string[]> {
   await page.goto(`${E2E_SPA_URL}/orders`);
-  await expect(page.getByRole('heading', { name: 'Your Orders' })).toBeVisible();
-  const links = page.locator('ul[role="list"] a');
+  await expect(page.getByRole('heading', { name: 'Your orders' })).toBeVisible();
+  const links = page.getByRole('main').getByRole('listitem').getByRole('link');
   await Promise.race([
     links.first().waitFor({ state: 'visible' }),
     page.getByText('No orders yet', { exact: true }).waitFor({ state: 'visible' }),

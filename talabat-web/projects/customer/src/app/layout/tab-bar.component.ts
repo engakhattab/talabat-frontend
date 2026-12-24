@@ -1,6 +1,7 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 
+import { ActiveOrdersStore } from '../core/orders/active-orders.store';
 import { MAIN_LINKS } from './main-links';
 
 /** The phone's navigation (DESIGN.md §5.4). The current tab is darker, bolder and announced, never only a colour. */
@@ -20,18 +21,27 @@ import { MAIN_LINKS } from './main-links';
               ariaCurrentWhenActive="page"
               [class]="active.isActive ? 'font-bold text-ink' : 'font-medium text-muted-ink hover:text-ink'"
             >
-              <svg
-                class="size-6"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path [attr.d]="link.icon"></path>
-              </svg>
+              <span class="relative">
+                <svg
+                  class="size-6"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path [attr.d]="link.icon"></path>
+                </svg>
+                @if (link.path === '/orders' && activeOrders().length > 0) {
+                  <span
+                    class="absolute -end-1.5 -top-0.5 size-3 rounded-full bg-saffron ring-2 ring-canvas"
+                    data-testid="orders-dot"
+                    aria-hidden="true"
+                  ></span>
+                }
+              </span>
               {{ link.label }}
             </a>
           </li>
@@ -42,4 +52,6 @@ import { MAIN_LINKS } from './main-links';
 })
 export class TabBarComponent {
   protected readonly links = MAIN_LINKS;
+  /** The dot on Orders. The strip and the list say the same in words. */
+  protected readonly activeOrders = inject(ActiveOrdersStore).orders;
 }
