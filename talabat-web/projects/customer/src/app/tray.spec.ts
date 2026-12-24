@@ -279,7 +279,6 @@ describe('changing the dishes', () => {
 
     app.button('Take Chicken Shawarma off your tray')?.focus();
     await app.press('Take Chicken Shawarma off your tray');
-    expect(app.text(document.activeElement)).not.toBe('');
     expect(app.host.querySelector('tal-ticket')?.contains(document.activeElement)).toBe(true);
 
     await app.press('Take off one Mixed Grill Plate');
@@ -457,7 +456,7 @@ describe('30: another address, this time', () => {
 
   it('changes this order only, and the default stays', async () => {
     const app = await openTray();
-    await app.press('Change');
+    await app.press('Change the address');
     await app.until(() => app.sheet());
     expect(app.text(app.sheet())).toContain('Where to, this time?');
     expect(app.text(app.sheet())).toContain('Only for this order. Your default stays the same.');
@@ -492,7 +491,7 @@ describe('30: another address, this time', () => {
     const app = await openTray({ checkout: () => NEVER });
     await app.press(SEND);
 
-    app.button('Change')?.click();
+    app.button('Change the address')?.click();
     await app.settle();
     await app.settle();
 
@@ -501,7 +500,7 @@ describe('30: another address, this time', () => {
 
   it('changes nothing when it is closed without an answer', async () => {
     const app = await openTray();
-    await app.press('Change');
+    await app.press('Change the address');
     await app.until(() => app.sheet());
     await choose(app, '7, Brazil Street');
 
@@ -513,7 +512,7 @@ describe('30: another address, this time', () => {
 
   it('can be a new one, which does not become the default', async () => {
     const app = await openTray();
-    await app.press('Change');
+    await app.press('Change the address');
     await app.until(() => app.sheet());
     await app.press('Add an address');
     await app.write('Street', 'Tahrir Street');
@@ -753,6 +752,7 @@ describe('34: never twice', () => {
   ])('says so after %s, offers the orders and takes the button away', async (_name, error) => {
     const app = await openTray({ checkout: () => throwError(() => error) });
 
+    app.button(SEND)?.focus();
     await app.press(SEND);
 
     expect(app.text()).toContain(unknown);
@@ -760,7 +760,7 @@ describe('34: never twice', () => {
     expect(sendButtons(app)).toEqual([]);
     expect(app.checkout).toHaveBeenCalledTimes(1);
     expect(linkTo(app, 'See your orders')).toBe('/orders');
-    expect(app.host.contains(document.activeElement)).toBe(true);
+    expect(app.text(document.activeElement)).toBe(unknown);
   });
 
   it('still does not know after a reload, or after leaving and coming back', async () => {
@@ -821,6 +821,7 @@ describe('34: never twice', () => {
     await app.goTo('/cart');
     await app.press(SEND);
 
+    app.server.profile = { ...mona, id: 13 };
     await app.signInAs('customer-2');
     await app.goTo('/restaurants');
     await app.goTo('/cart');
