@@ -1,7 +1,7 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { CustomerApiService } from '@talabat/api-customer';
-import { safeReturnUrl } from '@talabat/core-auth';
+import { AuthStore, safeReturnUrl } from '@talabat/core-auth';
 import { ErrorStateComponent, SpinnerComponent } from '@talabat/shared-ui';
 import { firstValueFrom } from 'rxjs';
 
@@ -11,14 +11,17 @@ import { adviceFor } from '../../../core/errors/error-advice';
 import { ProfileStore } from '../../../core/profile/profile.store';
 import { Person, PersonFormComponent } from '../../../ui/person-form.component';
 import { SignOutButtonComponent } from '../../../ui/sign-out-button.component';
+import { SignedOutComponent } from '../../../ui/signed-out.component';
 
 /** For an account that has no customer profile yet, such as a delivery agent's. Nobody else gets here (`onboardingGuard`). */
 @Component({
   selector: 'tal-onboarding-page',
-  imports: [ErrorStateComponent, PersonFormComponent, SignOutButtonComponent, SpinnerComponent],
+  imports: [ErrorStateComponent, PersonFormComponent, SignOutButtonComponent, SignedOutComponent, SpinnerComponent],
   template: `
     <div class="mx-auto w-full max-w-lg">
-      @if (unopened(); as error) {
+      @if (!signedIn()) {
+        <tal-signed-out />
+      } @else if (unopened(); as error) {
         <tal-error-state title="Saved, but we couldn’t open your account" [description]="adviceFor(error)" (retry)="open()" />
       } @else {
         <h1 class="tal-display m-0 text-[2.125rem]">What should we call you?</h1>
@@ -29,9 +32,11 @@ import { SignOutButtonComponent } from '../../../ui/sign-out-button.component';
           <tal-person-form submitLabel="Save and go on" [busy]="submitting()" [failure]="submitError()" (saved)="handleSubmit($event)" />
         }
       }
-      <div class="mt-8 border-t border-line pt-3">
-        <tal-sign-out-button />
-      </div>
+      @if (signedIn()) {
+        <div class="mt-8 border-t border-line pt-3">
+          <tal-sign-out-button />
+        </div>
+      }
     </div>
   `,
 })
@@ -41,6 +46,7 @@ export class OnboardingPage implements OnInit {
   private readonly customerApi = inject(CustomerApiService);
   private readonly profileStore = inject(ProfileStore);
 
+  protected readonly signedIn = inject(AuthStore).isAuthenticated;
   protected readonly adviceFor = adviceFor;
   protected readonly submitting = signal(false);
   protected readonly submitError = signal<AppError | null>(null);

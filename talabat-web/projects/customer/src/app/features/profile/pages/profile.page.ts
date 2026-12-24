@@ -1,5 +1,4 @@
-import { Component, ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { Component, ElementRef, Injector, afterNextRender, computed, inject, linkedSignal, signal } from '@angular/core';
 import { AddressResponse } from '@talabat/api-customer';
 import { AuthStore } from '@talabat/core-auth';
 import { ButtonComponent, DialogService, EmptyStateComponent, ErrorStateComponent } from '@talabat/shared-ui';
@@ -14,6 +13,7 @@ import { ProfileStore } from '../../../core/profile/profile.store';
 import { injectWideLayout } from '../../../core/viewport/wide-layout';
 import { Person, PersonFormComponent } from '../../../ui/person-form.component';
 import { SignOutButtonComponent } from '../../../ui/sign-out-button.component';
+import { SignedOutComponent } from '../../../ui/signed-out.component';
 import { AddressCardComponent } from '../components/address-card.component';
 import { RemoveAddressDialogComponent } from '../components/remove-address-dialog.component';
 
@@ -32,6 +32,7 @@ interface Failure {
     ErrorStateComponent,
     PersonFormComponent,
     SignOutButtonComponent,
+    SignedOutComponent,
   ],
   template: `
     <div class="mx-auto w-full max-w-2xl">
@@ -124,9 +125,7 @@ interface Failure {
         </div>
         <p class="tal-visually-hidden" role="status">{{ news() }}</p>
       } @else if (!signedIn()) {
-        <h1 class="tal-display m-0 text-[2.125rem]">You’re signed out</h1>
-        <p class="mt-2 mb-5 text-muted-ink">Sign in to see your name, phone and addresses.</p>
-        <tal-button size="lg" [busy]="auth.busy()" (pressed)="signIn()">Sign in</tal-button>
+        <tal-signed-out />
       } @else if (store.canRetry()) {
         <tal-error-state title="We couldn’t open your account" [description]="adviceFor(store.error())" (retry)="retry()" />
       } @else {
@@ -143,11 +142,10 @@ interface Failure {
   `,
 })
 export class ProfilePage {
-  protected readonly auth = inject(AuthStore);
+  private readonly auth = inject(AuthStore);
   protected readonly store = inject(ProfileStore);
   private readonly sheet = inject(AddressSheetService);
   private readonly dialog = inject(DialogService);
-  private readonly router = inject(Router);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly isWide = injectWideLayout();
@@ -158,14 +156,16 @@ export class ProfilePage {
   protected readonly initial = computed(() => Array.from(this.profile()?.fullName.trim() ?? '')[0]?.toUpperCase() ?? '');
   protected readonly hasDefault = computed(() => this.profile()?.addresses.some(({ isDefault }) => isDefault) ?? false);
 
+  /** Everything below starts anew with every customer. */
+  private readonly customer = computed(() => (this.auth.isAuthenticated() ? (this.auth.user()?.subject ?? null) : null));
   /** What the form started with, while it is open. */
-  protected readonly editing = signal<Person | null>(null);
+  protected readonly editing = linkedSignal<string | null, Person | null>({ source: this.customer, computation: () => null });
   protected readonly saving = signal(false);
-  protected readonly saveFailure = signal<AppError | null>(null);
+  protected readonly saveFailure = linkedSignal<string | null, AppError | null>({ source: this.customer, computation: () => null });
   protected readonly addressBusy = signal(false);
-  protected readonly addressFailure = signal<Failure | null>(null);
+  protected readonly addressFailure = linkedSignal<string | null, Failure | null>({ source: this.customer, computation: () => null });
   /** The last thing that worked, for somebody who listens to the page. */
-  protected readonly news = signal('');
+  protected readonly news = linkedSignal<string | null, string>({ source: this.customer, computation: () => '' });
 
   protected startEditing(): void {
     this.editing.set(this.profile());
@@ -181,14 +181,16 @@ export class ProfilePage {
 
   protected async save(person: Person): Promise<void> {
     if (this.saving()) return;
+    const customer = this.customer();
     this.saving.set(true);
     this.saveFailure.set(null);
     try {
       await this.store.updateProfile(person);
+      if (customer !== this.customer()) return;
       this.news.set('Saved.');
       this.stopEditing();
     } catch (error: unknown) {
-      this.saveFailure.set(asAppError(error));
+      if (customer === this.customer()) this.saveFailure.set(asAppError(error));
     } finally {
       this.saving.set(false);
     }
@@ -197,29 +199,25 @@ export class ProfilePage {
   protected async addAddress(): Promise<void> {
     this.addressFailure.set(null);
     this.news.set('');
+    const customer = this.customer();
     const door = await this.sheet.addToAddressBook();
-    if (!door) return;
+    if (!door || customer !== this.customer()) return;
     this.news.set(`${doorOf(door)} is saved.`);
     this.focusSoon('#your-addresses');
   }
 
   protected async makeDefault(address: AddressResponse): Promise<void> {
     const worked = await this.change('We couldn’t change your default', () => this.store.setDefaultAddress(address.id));
-    if (!worked) return;
-    this.news.set(`${doorOf(address)} is your default now.`);
+    // The button is gone, or was switched off meanwhile: either way the keyboard goes on at this address.
     this.focusSoon(`[data-focus="address-${address.id}"]`);
+    if (worked) this.news.set(`${doorOf(address)} is your default now.`);
   }
 
   protected async remove(address: AddressResponse): Promise<void> {
     if (this.addressBusy() || !(await this.confirmRemoval(address))) return;
     const worked = await this.change('We couldn’t remove that address', () => this.store.removeAddress(address.id));
-    if (!worked) return;
-    this.news.set(`${doorOf(address)} is gone.`);
-    this.focusSoon('#your-addresses');
-  }
-
-  protected signIn(): void {
-    void this.auth.signIn(this.router.url).catch(() => undefined);
+    this.focusSoon(worked ? '#your-addresses' : `[data-focus="address-${address.id}"]`);
+    if (worked) this.news.set(`${doorOf(address)} is gone.`);
   }
 
   protected retry(): void {
@@ -237,14 +235,15 @@ export class ProfilePage {
   /** One change at a time. Whether it worked. */
   private async change(failureTitle: string, act: () => Promise<void>): Promise<boolean> {
     if (this.addressBusy()) return false;
+    const customer = this.customer();
     this.addressBusy.set(true);
     this.addressFailure.set(null);
     this.news.set('');
     try {
       await act();
-      return true;
+      return customer === this.customer();
     } catch (error: unknown) {
-      this.addressFailure.set({ title: failureTitle, advice: adviceFor(asAppError(error)) });
+      if (customer === this.customer()) this.addressFailure.set({ title: failureTitle, advice: adviceFor(asAppError(error)) });
       return false;
     } finally {
       this.addressBusy.set(false);

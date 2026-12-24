@@ -34,6 +34,8 @@ export class ProfileStore {
 
   private inFlight: Promise<ProfileProbeResult> | undefined;
   private generation = 0;
+  /** Counts what the server has told about changes, so a read that started before one doesn't undo it here. */
+  private changes = 0;
 
   readonly state = this.stateState.asReadonly();
   readonly profile = this.profileState.asReadonly();
@@ -131,11 +133,19 @@ export class ProfileStore {
   async updateProfile(request: UpdateProfileRequest): Promise<ProfileResponse> {
     this.ensureLoadedProfile();
     const generation = this.generation;
-    const profile = await firstValueFrom(
-      this.customerApi.updateProfile({ updateProfileRequest: request }),
-    );
-    this.applyIfCurrent(profile, generation);
-    return profile;
+    try {
+      const profile = await firstValueFrom(
+        this.customerApi.updateProfile({ updateProfileRequest: request }),
+      );
+      this.applyIfCurrent(profile, generation);
+      return profile;
+    } catch (error: unknown) {
+      const profile = await this.readAfterUnclear(error, generation);
+      const isSaved =
+        profile?.fullName === request.fullName && profile.age === request.age && profile.phoneNumber === request.phoneNumber;
+      if (!isSaved) throw error;
+      return profile;
+    }
   }
 
   async addAddress(request: AddAddressRequest): Promise<AddressResponse> {
@@ -165,7 +175,7 @@ export class ProfileStore {
     try {
       this.applyIfCurrent(await firstValueFrom(this.addressesApi.setDefaultAddress({ addressId })), generation);
     } catch (error: unknown) {
-      const addresses = await this.lookAfter(error, generation);
+      const addresses = (await this.readAfterUnclear(error, generation))?.addresses;
       if (!addresses?.some(({ id, isDefault }) => id === addressId && isDefault)) throw error;
     }
   }
@@ -177,7 +187,7 @@ export class ProfileStore {
     try {
       await firstValueFrom(this.addressesApi.removeAddress({ addressId }));
     } catch (error: unknown) {
-      const addresses = await this.lookAfter(error, generation);
+      const addresses = (await this.readAfterUnclear(error, generation))?.addresses;
       if (!addresses || addresses.some(({ id }) => id === addressId)) throw error;
       return;
     }
@@ -188,13 +198,13 @@ export class ProfileStore {
   }
 
   /**
-   * The addresses as they are now, after a change that may have worked although it failed here: its answer got lost, or
+   * The profile as it is now, after a change that may have worked although it failed here: its answer got lost, or
    * another device was faster. `undefined` when the server plainly said no, or cannot be asked.
    */
-  private async lookAfter(error: unknown, generation: number): Promise<readonly AddressResponse[] | undefined> {
+  private async readAfterUnclear(error: unknown, generation: number): Promise<ProfileResponse | undefined> {
     const isGone = isAppError(error) && error.code === AppErrorCode.AddressNotFound;
     if (generation !== this.generation || (!isGone && !isUnclear(error))) return undefined;
-    return (await this.reloadProfile().catch(() => undefined))?.addresses;
+    return this.reloadProfile().catch(() => undefined);
   }
 
   private resetForSubjectChange(subject: string): void {
@@ -276,17 +286,21 @@ export class ProfileStore {
 
   /** Somebody else may have signed in while the answer was on its way. */
   private applyIfCurrent(profile: ProfileResponse, generation: number): void {
-    if (generation === this.generation) this.applyProfile(profile);
+    if (generation !== this.generation) return;
+    this.changes += 1;
+    this.applyProfile(profile);
   }
 
   private applyAddresses(addresses: AddressResponse[]): void {
+    this.changes += 1;
     this.profileState.update((profile) => profile && { ...profile, addresses });
   }
 
   private async reloadProfile(): Promise<ProfileResponse> {
     const generation = this.generation;
+    const changes = this.changes;
     const profile = await firstValueFrom(this.customerApi.getProfile());
-    this.applyIfCurrent(profile, generation);
+    if (changes === this.changes) this.applyIfCurrent(profile, generation);
     return profile;
   }
 }

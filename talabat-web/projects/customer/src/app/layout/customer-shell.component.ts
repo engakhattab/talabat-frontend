@@ -7,6 +7,7 @@ import { forgetAbandonedDish } from '../core/cart-entry/forget-abandoned-dish';
 import { settleUnansweredOrder } from '../core/placed-order/settle-unanswered-order';
 import { injectWideLayout } from '../core/viewport/wide-layout';
 import { TrayColumnComponent } from '../features/tray/tray-column.component';
+import { closeDialogsAfterSession } from './close-dialogs-after-session';
 import { HeaderComponent } from './header.component';
 import { OrderStripComponent } from './order-strip.component';
 import { injectPageScene } from './page-scene';
@@ -84,6 +85,7 @@ export class CustomerShellComponent {
   constructor() {
     forgetAbandonedDish();
     settleUnansweredOrder();
+    closeDialogsAfterSession();
 
     // The last dish went off, and the column with it: the keyboard goes on in the page.
     let hadColumn = false;

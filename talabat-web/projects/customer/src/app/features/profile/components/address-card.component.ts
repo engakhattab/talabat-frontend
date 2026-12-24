@@ -36,7 +36,7 @@ import { doorOf, placeOf } from '../../../core/delivery-address/address-copy';
         <div class="mt-0.5 flex flex-wrap items-center gap-x-6">
           @if (!address().isDefault) {
             <button type="button" [class]="action + ' text-hibiscus'" [disabled]="busy()" (click)="makeDefault.emit()">
-              Make it the default<span class="tal-visually-hidden">: {{ doorOf(address()) }}</span>
+              <span>Make it the default<span class="tal-visually-hidden">&ngsp;{{ doorOf(address()) }}</span></span>
             </button>
           }
           <button type="button" [class]="action + ' text-muted-ink'" [disabled]="busy()" (click)="remove.emit()">
