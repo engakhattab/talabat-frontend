@@ -1,4 +1,4 @@
-import { DialogRef } from '@angular/cdk/dialog';
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { Component, ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
 import { FieldTree, form, maxLength, required, validate } from '@angular/forms/signals';
 import { ButtonComponent, InputComponent } from '@talabat/shared-ui';
@@ -7,7 +7,8 @@ import { AppErrorCode, isAppError } from '../errors/app-error';
 import { adviceFor } from '../errors/error-advice';
 import { ProfileStore } from '../profile/profile.store';
 import { doorOf, placeOf } from './address-copy';
-import { DeliveryAddressStore } from './delivery-address.store';
+import { AddressSheetPurpose } from './address-sheet.service';
+import { DeliveryAddressStore, Door } from './delivery-address.store';
 
 /** The longest the API takes. */
 const MAX_STREET = 300;
@@ -24,7 +25,8 @@ interface DoorForm {
 
 /**
  * "Where to, this time?" with the saved addresses, and "Where’s your door?" for a new one (board 61). Without a saved
- * address it starts with the second. Whatever is chosen here is for this order only; the default changes in "You".
+ * address it starts with the second. Whatever is chosen here is for this order only; the default changes in "You". "You"
+ * opens the form alone, to save one more address: that chooses nothing and asks for no phone, which "You" has itself.
  */
 @Component({
   selector: 'tal-address-sheet',
@@ -34,7 +36,7 @@ interface DoorForm {
       <span class="mx-auto mb-4 block h-1.5 w-11 rounded-full bg-line md:hidden" aria-hidden="true"></span>
       @if (writing()) {
         <form (submit)="save($event)" novalidate>
-          <h2 tabindex="-1" class="tal-display text-[1.625rem] outline-none">Where’s your door?</h2>
+          <h2 tabindex="-1" class="tal-display text-[1.625rem] outline-none">{{ forOrder ? 'Where’s your door?' : 'Add an address' }}</h2>
           <div class="mt-3.5 grid grid-cols-2 gap-x-3 gap-y-3.5">
             <tal-input
               class="col-span-2"
@@ -100,7 +102,12 @@ interface DoorForm {
               </p>
             }
           </div>
-          <tal-button class="tal-button--fluid mt-4" size="lg" type="submit" [busy]="saving()">Save and deliver here</tal-button>
+          <tal-button class="tal-button--fluid mt-4" size="lg" type="submit" [busy]="saving()">{{
+            forOrder ? 'Save and deliver here' : 'Save address'
+          }}</tal-button>
+          @if (!forOrder) {
+            <tal-button class="tal-button--fluid mt-2" size="lg" variant="ghost" [disabled]="saving()" (pressed)="cancel()">Cancel</tal-button>
+          }
         </form>
       } @else {
         <form (submit)="deliverHere($event)" novalidate>
@@ -150,14 +157,15 @@ interface DoorForm {
 export class AddressSheetComponent {
   protected readonly store = inject(DeliveryAddressStore);
   private readonly profile = inject(ProfileStore);
-  private readonly dialogRef = inject<DialogRef<void>>(DialogRef);
+  private readonly dialogRef = inject<DialogRef<Door>>(DialogRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
 
   protected readonly doorOf = doorOf;
   protected readonly placeOf = placeOf;
 
-  protected readonly writing = signal(this.store.addresses().length === 0);
+  protected readonly forOrder = inject<AddressSheetPurpose>(DIALOG_DATA) === 'order';
+  protected readonly writing = signal(!this.forOrder || this.store.addresses().length === 0);
   protected readonly pickedId = signal(this.store.selected()?.id ?? null);
   protected readonly saving = signal(false);
   protected readonly failure = signal<string | null>(null);
@@ -165,7 +173,7 @@ export class AddressSheetComponent {
 
   private readonly savedPhone = this.profile.profile()?.phoneNumber ?? '';
   /** With the first address the number can still be checked; later it is only asked for while there is none. */
-  protected readonly asksPhone = this.writing() || this.savedPhone === '';
+  protected readonly asksPhone = this.forOrder && (this.writing() || this.savedPhone === '');
 
   protected readonly model = signal<DoorForm>({ street: '', buildingNumber: '', floor: '', city: '', phone: this.savedPhone });
   protected readonly door: FieldTree<DoorForm> = form(this.model, (field) => {
@@ -212,6 +220,10 @@ export class AddressSheetComponent {
     this.dialogRef.close();
   }
 
+  protected cancel(): void {
+    this.dialogRef.close();
+  }
+
   protected async save(event: Event): Promise<void> {
     event.preventDefault();
     if (this.saving()) return;
@@ -231,8 +243,9 @@ export class AddressSheetComponent {
     try {
       // The phone goes first: it can be said twice without harm, an address cannot.
       if (this.asksPhone && !(await this.savePhone())) return;
-      await this.store.saveAndChoose(this.written());
-      this.dialogRef.close();
+      if (this.forOrder) await this.store.saveAndChoose(this.written());
+      else await this.store.save(this.written());
+      this.dialogRef.close(this.written());
     } catch (error: unknown) {
       this.failure.set(adviceFor(isAppError(error) ? error : null));
     } finally {

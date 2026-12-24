@@ -53,3 +53,8 @@ export interface AppError {
   readonly isNetworkError: boolean;
   readonly rawError?: unknown;
 }
+
+/** Every failed request is an `AppError` already. Anything else is a fault of our own, and reads like any other failure. */
+export function asAppError(error: unknown): AppError {
+  return isAppError(error) ? error : { status: 0, code: AppErrorCode.Unknown, title: '', isNetworkError: false };
+}

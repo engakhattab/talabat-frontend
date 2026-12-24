@@ -1,34 +1,40 @@
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { CreateProfileRequest, CustomerApiService } from '@talabat/api-customer';
-import { SpinnerComponent } from '@talabat/shared-ui';
-import { safeReturnUrl } from '@talabat/core-auth';
-import { ProfileStore } from '../../../core/profile/profile.store';
-import { OnboardingFormComponent } from '../components/onboarding-form.component';
-import { CUSTOMER_AUTH_OPTIONS } from '../../../core/auth/customer-auth-options';
-import { AppError, AppErrorCode } from '../../../core/errors/app-error';
+import { CustomerApiService } from '@talabat/api-customer';
+import { AuthStore, safeReturnUrl } from '@talabat/core-auth';
+import { ErrorStateComponent, SpinnerComponent } from '@talabat/shared-ui';
+import { firstValueFrom } from 'rxjs';
 
+import { CUSTOMER_AUTH_OPTIONS } from '../../../core/auth/customer-auth-options';
+import { AppError, AppErrorCode, asAppError, isUnclear } from '../../../core/errors/app-error';
+import { adviceFor } from '../../../core/errors/error-advice';
+import { ProfileStore } from '../../../core/profile/profile.store';
+import { Person, PersonFormComponent } from '../../../ui/person-form.component';
+import { SignOutButtonComponent } from '../../../ui/sign-out-button.component';
+import { SignedOutComponent } from '../../../ui/signed-out.component';
+
+/** For an account that has no customer profile yet, such as a delivery agent's. Nobody else gets here (`onboardingGuard`). */
 @Component({
   selector: 'tal-onboarding-page',
-  imports: [OnboardingFormComponent, SpinnerComponent],
+  imports: [ErrorStateComponent, PersonFormComponent, SignOutButtonComponent, SignedOutComponent, SpinnerComponent],
   template: `
     <div class="mx-auto w-full max-w-lg">
-      <h1 class="font-display text-[1.75rem] leading-[2.125rem] font-bold text-ink">
-        Create your profile
-      </h1>
-      <p class="mt-2 text-sm leading-6 text-muted-ink">
-        Tell us a little about yourself to get started ordering.
-      </p>
-
-      @if (loading()) {
-        <div class="mt-6"><tal-spinner label="Checking your profile" /></div>
+      @if (!signedIn()) {
+        <tal-signed-out />
+      } @else if (unopened(); as error) {
+        <tal-error-state title="Saved, but we couldn’t open your account" [description]="adviceFor(error)" (retry)="open()" />
       } @else {
-        <div class="mt-6">
-          <tal-onboarding-form
-            [busy]="submitting()"
-            [serverError]="submitError()"
-            (onSubmitResult)="handleSubmit($event)"
-          />
+        <h1 class="tal-display m-0 text-[2.125rem]">What should we call you?</h1>
+        <p class="mt-2 mb-5 text-muted-ink">We ask this once. Then you can order.</p>
+        @if (loading()) {
+          <tal-spinner label="Checking your profile" />
+        } @else {
+          <tal-person-form submitLabel="Save and go on" [busy]="submitting()" [failure]="submitError()" (saved)="handleSubmit($event)" />
+        }
+      }
+      @if (signedIn()) {
+        <div class="mt-8 border-t border-line pt-3">
+          <tal-sign-out-button />
         </div>
       }
     </div>
@@ -40,43 +46,50 @@ export class OnboardingPage implements OnInit {
   private readonly customerApi = inject(CustomerApiService);
   private readonly profileStore = inject(ProfileStore);
 
-  private readonly submittingState = signal(false);
-  private readonly submitErrorState = signal<AppError | null>(null);
+  protected readonly signedIn = inject(AuthStore).isAuthenticated;
+  protected readonly adviceFor = adviceFor;
+  protected readonly submitting = signal(false);
+  protected readonly submitError = signal<AppError | null>(null);
+  /** The profile exists, but reading it failed. Creating it again would only be refused. */
+  protected readonly unopened = signal<AppError | null>(null);
+  /** Only the first look replaces the form. The one after saving keeps it, with what was typed. */
+  protected readonly loading = computed(() => this.profileStore.state() === 'loading' && !this.submitting());
 
-  private readonly returnUrl = computed(() => {
-    const fromQuery = this.route.snapshot.queryParams['returnUrl'];
-    return safeReturnUrl(fromQuery, CUSTOMER_AUTH_OPTIONS.fallbackUrl);
-  });
-
-  protected readonly loading = computed(() => this.profileStore.state() === 'loading');
-  protected readonly submitting = this.submittingState.asReadonly();
-  protected readonly submitError = this.submitErrorState.asReadonly();
+  private readonly returnUrl = computed(() =>
+    safeReturnUrl(this.route.snapshot.queryParams['returnUrl'], CUSTOMER_AUTH_OPTIONS.fallbackUrl),
+  );
 
   ngOnInit(): void {
     void this.profileStore.ensureLoaded();
   }
 
-  protected handleSubmit(request: CreateProfileRequest): void {
-    if (this.submittingState()) return;
+  protected async handleSubmit(person: Person): Promise<void> {
+    if (this.submitting()) return;
 
-    this.submittingState.set(true);
-    this.submitErrorState.set(null);
-
-    this.customerApi.createProfile({ createProfileRequest: request }).subscribe({
-      next: () => void this.onCreationSuccess(),
-      error: (error: AppError) => {
-        this.submittingState.set(false);
-        this.submitErrorState.set(error);
-      },
-    });
+    this.submitting.set(true);
+    this.submitError.set(null);
+    try {
+      await firstValueFrom(this.customerApi.createProfile({ createProfileRequest: person }));
+      await this.open();
+    } catch (error: unknown) {
+      const failure = asAppError(error);
+      // It may be there already: from this very request, or from another tab.
+      const mayExist = failure.code === AppErrorCode.ProfileAlreadyExists || isUnclear(failure);
+      if (!mayExist || (await this.profileStore.refreshAfterCreation()).kind !== 'loaded') this.submitError.set(failure);
+      else await this.goOn();
+    } finally {
+      this.submitting.set(false);
+    }
   }
 
-  private async onCreationSuccess(): Promise<void> {
+  /** Reads the new profile and leads back to where the customer was going. */
+  protected async open(): Promise<void> {
     const result = await this.profileStore.refreshAfterCreation();
-    this.submittingState.set(false);
+    if (result.kind === 'loaded') await this.goOn();
+    else this.unopened.set(result.kind === 'error' ? result.error : asAppError(null));
+  }
 
-    if (result.kind !== 'loaded') return;
-
+  private async goOn(): Promise<void> {
     await this.router.navigateByUrl(this.returnUrl(), { replaceUrl: true });
   }
 }

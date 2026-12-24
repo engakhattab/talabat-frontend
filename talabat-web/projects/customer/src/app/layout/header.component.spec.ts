@@ -92,12 +92,14 @@ describe('HeaderComponent', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Sign out');
   });
 
-  it('renders greeting and sign-out when authenticated', () => {
+  it('leaves "Sign out" to the "You" page when authenticated', () => {
     userSignal.set({ subject: 'auth0|123', displayName: 'Jane Doe', roles: [] as string[] });
     isAuthenticatedSignal.set(true);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Sign out');
+    expect(fixture.nativeElement.textContent).not.toContain('Sign in');
+    expect(fixture.nativeElement.textContent).not.toContain('Sign out');
+    expect(host().querySelector('a[href="/profile"]')).not.toBeNull();
   });
 
   it('links to Market, Orders and You in that order, for a guest and for a customer', () => {
@@ -118,33 +120,18 @@ describe('HeaderComponent', () => {
     expect(links()).toEqual(expected);
   });
 
-  it('greeting reactively updates to the authenticated profile name', async () => {
+  it('leaves the name to the "You" page', async () => {
     userSignal.set({ subject: 'auth0|123', displayName: 'IDP Display Name', roles: [] as string[] });
     isAuthenticatedSignal.set(true);
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Jane Doe');
+    expect(fixture.nativeElement.textContent).not.toContain('Jane Doe');
     expect(fixture.nativeElement.textContent).not.toContain('IDP Display Name');
   });
 
-  it('greeting reactively updates when the profile signal changes', async () => {
-    userSignal.set({ subject: 'auth0|123', displayName: null, roles: [] as string[] });
-    isAuthenticatedSignal.set(true);
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
-
-    const profileStore = TestBed.inject(ProfileStore);
-    await profileStore.updateProfile({ fullName: 'Jane Roe', age: 30, phoneNumber: '+20 100 123 4567' });
-
-    fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Jane Roe');
-    expect(fixture.nativeElement.textContent).not.toContain('Jane Doe');
-  });
-
-  it('leaves the links to the tabs on a phone, and keeps the logo and the way in or out', () => {
+  it('leaves the links to the tabs on a phone, and keeps the logo and the way in', () => {
     breakpointState.next(breakpoint(false));
     fixture.detectChanges();
 
@@ -155,7 +142,8 @@ describe('HeaderComponent', () => {
     signedIn();
     fixture.detectChanges();
     expect(host().querySelector('nav')).toBeNull();
-    expect(host().textContent).toContain('Sign out');
+    expect(host().textContent).not.toContain('Sign in');
+    expect(host().textContent).not.toContain('Sign out');
   });
 
   it('gives a customer the tray at every width, with the number of dishes on it, and a guest none', () => {
