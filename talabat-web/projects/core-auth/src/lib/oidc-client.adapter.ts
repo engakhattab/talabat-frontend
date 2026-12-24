@@ -25,7 +25,7 @@ export class OidcClientAdapter implements OidcAdapter {
     if (user && user.expired !== true) return this.toSession(user);
     // On the redirect callback the page itself completes sign-in; a parallel silent sign-in would race it (#54).
     if (window.location.pathname === SIGNIN_CALLBACK_PATH) return null;
-    return this.restoreSilently();
+    return this.renew();
   }
 
   startSignIn(returnUrl: string): Promise<void> {
@@ -57,7 +57,7 @@ export class OidcClientAdapter implements OidcAdapter {
    * Hidden-iframe prompt=none sign-in (D12). Identity answers login_required when it has no session, or when the
    * browser blocks its cookie in a third-party context (e.g. Incognito): both mean "stay a guest", never an error.
    */
-  private async restoreSilently(): Promise<OidcSession | null> {
+  async renew(): Promise<OidcSession | null> {
     try {
       const user = await this.manager.signinSilent();
       return user && user.expired !== true ? this.toSession(user) : null;
