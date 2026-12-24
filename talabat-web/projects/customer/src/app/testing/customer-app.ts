@@ -17,6 +17,8 @@ import {
   MenuProductDto,
   MenuResponse,
   OrderDetailResponse,
+  OrderListResponse,
+  OrderSummaryDto,
   OrdersApiService,
   ProfileResponse,
   RestaurantOpenState,
@@ -260,6 +262,12 @@ export interface AppOptions {
   /** The answer to "Send to the kitchen". Without it the order arrives and the server empties the tray. */
   readonly checkout?: () => Observable<unknown>;
   readonly subject?: string;
+  /** The order behind `/orders/…`. Without it, the one that was just sent. */
+  readonly order?: OrderDetailResponse;
+  /** The customer's orders, newest first, as they are at each request. */
+  readonly history?: () => readonly OrderSummaryDto[];
+  /** How often the order pages and the strip ask. Ten minutes, unless a test is about asking. */
+  readonly pollMs?: number;
 }
 
 /** Starts the app at a URL, as a browser does after a full page load. */
@@ -285,8 +293,13 @@ export async function openApp(url: string, options: AppOptions = {}) {
     return of({ orderId: sentOrder.id });
   });
   const orders = {
-    getOrders: vi.fn(() => of({ items: [], page: 1, pageSize: 10, totalCount: 0 })),
-    getOrderDetails: vi.fn(() => of(sentOrder)),
+    getOrders: vi.fn((): Observable<OrderListResponse> =>
+      defer(() => {
+        const items = [...(options.history?.() ?? [])];
+        return of({ items, page: 1, pageSize: 10, totalCount: items.length });
+      }),
+    ),
+    getOrderDetails: vi.fn((): Observable<OrderDetailResponse> => of(options.order ?? sentOrder)),
   };
 
   TestBed.configureTestingModule({
@@ -298,7 +311,7 @@ export async function openApp(url: string, options: AppOptions = {}) {
       { provide: AddressesApiService, useValue: server.addresses },
       { provide: CheckoutApiService, useValue: { checkout } },
       { provide: OrdersApiService, useValue: orders },
-      { provide: CUSTOMER_POLL_INTERVALS, useValue: { orderStatusPollMs: 600_000, orderListPollMs: 600_000 } },
+      { provide: CUSTOMER_POLL_INTERVALS, useValue: { orderStatusPollMs: options.pollMs ?? 600_000, orderListPollMs: options.pollMs ?? 600_000 } },
       {
         provide: APP_CONFIG,
         useValue: {
@@ -371,6 +384,11 @@ export async function openApp(url: string, options: AppOptions = {}) {
     /** Another width of the window, as after turning a tablet. */
     resizeTo: async (pixels: number): Promise<void> => {
       width.next(pixels);
+      await settle();
+    },
+    /** The session is over, for example because another tab signed out. */
+    signOut: async (): Promise<void> => {
+      signedIn.set(false);
       await settle();
     },
     /** Somebody else uses this browser: out, and in again with another account. */

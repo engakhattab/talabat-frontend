@@ -1,18 +1,24 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { Dialog } from '@angular/cdk/dialog';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { Observable, Subject, of, throwError } from 'rxjs';
+import { NEVER, Observable, Subject, of, throwError } from 'rxjs';
 
 import {
+  AddressesApiService,
   CancellationActor,
+  CartApiService,
+  CatalogApiService,
+  CustomerApiService,
   CustomerOrderStatus,
   FulfillmentReasonCode,
   OrderDetailResponse,
   OrderTimelineDto,
   OrdersApiService,
 } from '@talabat/api-customer';
+import { AuthStore } from '@talabat/core-auth';
 
 import { CUSTOMER_POLL_INTERVALS } from '../../../core/config/customer-poll-intervals';
 import { AppError, AppErrorCode } from '../../../core/errors/app-error';
@@ -178,6 +184,12 @@ describe('OrderDetailsPage', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: OrdersApiService, useValue: api },
+        // Nobody is signed in here: what "Order again" does with the tray is in after-the-order.spec.ts.
+        { provide: AuthStore, useValue: { isAuthenticated: signal(false), initialized: signal(true), user: signal(null) } },
+        { provide: AddressesApiService, useValue: {} },
+        { provide: CartApiService, useValue: {} },
+        { provide: CatalogApiService, useValue: { getRestaurantMenu: () => NEVER } },
+        { provide: CustomerApiService, useValue: {} },
         { provide: CUSTOMER_POLL_INTERVALS, useValue: { orderStatusPollMs: 10_000, orderListPollMs: 20_000 } },
         { provide: BreakpointObserver, useValue: { observe: () => of({ matches: false, breakpoints: {} }) } },
         provideRouter([{ path: 'orders/:orderId', component: OrderDetailsPage }], withComponentInputBinding()),
