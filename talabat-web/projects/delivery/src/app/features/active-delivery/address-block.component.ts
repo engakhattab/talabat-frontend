@@ -8,8 +8,9 @@ import { mapLink } from '../../ui/map-link';
   selector: 'tal-address-block',
   imports: [IconComponent],
   template: `
-    <p class="tal-ops-big">{{ building() }}, {{ street() }}</p>
-    <p class="mb-4 mt-2 text-xl">{{ place() }}</p>
+    <!-- An address keeps its own direction: "14, 26 July Street" must not turn into "July Street 26, 14". -->
+    <p class="tal-ops-big"><bdi>{{ building() }}, {{ street() }}</bdi></p>
+    <p class="mb-4 mt-2 text-xl"><bdi>{{ place() }}</bdi></p>
     <a class="tal-button tal-button--secondary w-full" [href]="href()" target="_blank" rel="noopener noreferrer">
       <tal-icon name="map" [size]="22" />Open the map<span class="sr-only"> in a new tab</span>
     </a>

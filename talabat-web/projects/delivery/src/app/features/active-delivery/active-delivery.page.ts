@@ -162,7 +162,8 @@ const WIDE_SCREEN = '(min-width: 48rem)';
                 @case ('door') {
                   <div class="py-3 text-center">
                     <p class="m-0 font-semibold">Take from {{ customer() }}</p>
-                    <p class="tal-ops-huge" data-testid="cash">{{ current.orderTotal | talCash: 'number' }}</p>
+                    @let cash = current.orderTotal | talCash: 'number';
+                    <p class="tal-ops-huge" data-testid="cash" [style.--characters]="cash.length">{{ cash }}</p>
                     <p class="m-0 font-semibold">Egyptian pounds, cash</p>
                   </div>
                   <p class="tal-ops-card tal-ops-card--mint mt-5">
@@ -178,7 +179,7 @@ const WIDE_SCREEN = '(min-width: 48rem)';
                 }
                 @default {
                   <tal-ticket behind="canvas" data-testid="bag">
-                    <p class="tal-ops-huge text-center"><span class="sr-only">Order </span>{{ current.orderId }}</p>
+                    <p class="tal-ops-huge text-center" [style.--characters]="current.orderId.toString().length"><span class="sr-only">Order </span>{{ current.orderId }}</p>
                     <p class="mb-2 mt-0 text-center text-lg font-semibold">for {{ customer() }}</p>
                     <p ticket-stub class="m-0 text-center font-semibold">{{ current.dishCount | talCount: 'dish' : 'dishes' }}</p>
                   </tal-ticket>

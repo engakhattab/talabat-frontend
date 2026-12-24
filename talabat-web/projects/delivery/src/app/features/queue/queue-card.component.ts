@@ -30,7 +30,7 @@ import { kitchenStage } from '../../ui/kitchen-stage';
         </div>
       </div>
       <p class="mb-0 mt-2 flex items-center gap-2">
-        <tal-icon name="pin" [size]="20" /><span class="min-w-0">{{ delivery().pickupStreet }}, {{ delivery().pickupCity }}</span>
+        <tal-icon name="pin" [size]="20" /><bdi class="min-w-0">{{ delivery().pickupStreet }}, {{ delivery().pickupCity }}</bdi>
       </p>
       <p class="mb-0 mt-1 flex items-center gap-2">
         <tal-icon name="cash" [size]="20" />

@@ -42,7 +42,7 @@ type HistoryLoadState = 'loading' | 'failed' | 'denied' | 'loaded';
                     <tal-order-ring class="shrink-0" [filled]="row.ending.filled" [state]="row.ending.state" [size]="44" />
                     <div class="min-w-0 flex-1">
                       <h3 class="m-0 break-words text-base font-semibold">
-                        {{ row.delivery.buildingNumber }}, {{ row.delivery.street }}
+                        <bdi>{{ row.delivery.buildingNumber }}, {{ row.delivery.street }}</bdi>
                       </h3>
                       <p class="m-0 text-muted-ink" data-testid="record-status">
                         {{ row.ending.words }}@if (row.ending.at; as at) {&ngsp;at <time [attr.datetime]="at">{{ timeOf(at) }}</time>}
