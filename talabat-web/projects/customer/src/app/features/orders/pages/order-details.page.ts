@@ -17,6 +17,8 @@ import { CUSTOMER_POLL_INTERVALS } from '../../../core/config/customer-poll-inte
 import { doorOf, placeOf } from '../../../core/delivery-address/address-copy';
 import { AppErrorCode, isAppError, isUnclear } from '../../../core/errors/app-error';
 import { adviceFor } from '../../../core/errors/error-advice';
+import { canOrderAgain } from '../../../core/order-again/can-order-again';
+import { ActiveOrdersStore } from '../../../core/orders/active-orders.store';
 import { agentName } from '../../../core/orders/agent-name';
 import { injectFreshDelivery } from '../../../core/orders/fresh-delivery';
 import { orderHeadline } from '../../../core/orders/order-headline';
@@ -28,12 +30,14 @@ import {
   CancelOrderDialogData,
   CancelOrderOutcome,
 } from '../components/cancel-order-dialog.component';
+import { OrderAgainComponent } from '../components/order-again.component';
 import { OrderDishesComponent } from '../components/order-dishes.component';
+import { OrderReceiptComponent } from '../components/order-receipt.component';
 import { OrderSceneComponent } from '../components/order-scene.component';
 import { OrderTopRowComponent } from '../components/order-top-row.component';
 import { orderDetailCopy } from '../copy/order-detail-copy';
 import { orderStageLine } from '../copy/order-stage-line';
-import { createPollScheduler } from '../polling/poll-scheduler';
+import { createPollScheduler } from '../../../core/polling/poll-scheduler';
 
 type OrderView = 'loading' | 'loaded' | 'not-found' | 'failed';
 type LoadMode = 'initial' | 'poll';
@@ -49,7 +53,9 @@ type LoadMode = 'initial' | 'poll';
     EmptyStateComponent,
     ErrorStateComponent,
     MoneyPipe,
+    OrderAgainComponent,
     OrderDishesComponent,
+    OrderReceiptComponent,
     OrderSceneComponent,
     OrderTopRowComponent,
     RouterLink,
@@ -109,28 +115,17 @@ type LoadMode = 'initial' | 'poll';
         </div>
       }
       @case ('loaded') {
-        @if (order(); as order) {
+        @if (receipt(); as order) {
+          <tal-order-receipt [order]="order" />
+        } @else if (order(); as order) {
           <div class="flex flex-1 flex-col md:grid md:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_30rem]">
-            @if (oldDelivery()) {
-              <!-- The receipt takes this place. -->
-              <div class="flex flex-col bg-soft">
-                <tal-order-top-row [orderId]="order.id" />
-                <div class="px-6 pt-3.5 pb-14 text-center md:my-auto">
-                  <h1 tabindex="-1" class="tal-display m-0 text-[2.125rem] outline-none">Delivered</h1>
-                  @if (detail(); as words) {
-                    <p class="mt-3 text-[1.0625rem]">{{ words }}</p>
-                  }
-                </div>
-              </div>
-            } @else {
-              <tal-order-scene [class.flex-1]="stage().ring !== 'ended'" [order]="order" [stale]="staleSince() !== null">
-                <tal-order-top-row [orderId]="order.id" />
-              </tal-order-scene>
-            }
+            <tal-order-scene [class.flex-1]="stage().ring !== 'ended'" [order]="order" [stale]="staleSince() !== null">
+              <tal-order-top-row [orderId]="order.id" />
+            </tal-order-scene>
 
             <section
               class="relative -mt-7 flex flex-col gap-4 rounded-t-tal-xl bg-canvas px-5 pt-5.5 pb-[calc(1.75rem+env(safe-area-inset-bottom))] md:mt-0 md:rounded-none md:px-7 md:pt-9 xl:px-10"
-              [class.flex-1]="stage().ring === 'ended' || oldDelivery()"
+              [class.flex-1]="stage().ring === 'ended'"
               aria-label="Your order"
             >
               @if (justPlaced() && order.status === placedStatus) {
@@ -247,12 +242,20 @@ type LoadMode = 'initial' | 'poll';
                   </p>
                 </div>
               }
-              @if (stage().ring === 'ended') {
-                <a
-                  class="tal-button tal-button--primary tal-button--size-lg mt-auto no-underline md:mt-2"
-                  routerLink="/restaurants"
-                  >Back to the market</a
-                >
+              @if (stage().isOver) {
+                <div class="mt-auto grid gap-3 md:mt-2">
+                  @if (canRepeat()) {
+                    <tal-order-again [order]="order" />
+                  }
+                  @if (stage().ring === 'ended') {
+                    <a
+                      class="tal-button tal-button--size-lg no-underline"
+                      [class]="canRepeat() ? 'tal-button--secondary' : 'tal-button--primary'"
+                      routerLink="/restaurants"
+                      >Back to the market</a
+                    >
+                  }
+                </div>
               }
             </section>
           </div>
@@ -265,6 +268,7 @@ export class OrderDetailsPage {
   readonly orderIdParam = input.required<string>({ alias: 'orderId' });
 
   private readonly ordersApi = inject(OrdersApiService);
+  private readonly activeOrders = inject(ActiveOrdersStore);
   private readonly dialog = inject(DialogService);
   private readonly placedOrderNotice = inject(PlacedOrderNoticeStore);
   private readonly isWide = injectWideLayout();
@@ -298,9 +302,11 @@ export class OrderDetailsPage {
 
   private readonly isFresh = injectFreshDelivery(this.order);
   /** Delivered more than two hours ago, or nobody knows when: no longer news, only a receipt (specs/008, D15). */
-  protected readonly oldDelivery = computed(
-    () => this.order()?.status === CustomerOrderStatus.Delivered && !this.isFresh(),
-  );
+  protected readonly receipt = computed(() => {
+    const order = this.order();
+    return order?.status === CustomerOrderStatus.Delivered && !this.isFresh() ? order : null;
+  });
+  protected readonly canRepeat = computed(() => this.about(canOrderAgain) ?? false);
   protected readonly staleSince = computed(() =>
     this.refreshFailed() ? formatStageTime(this.lastAnswer()?.toISOString()) : null,
   );
@@ -329,6 +335,12 @@ export class OrderDetailsPage {
         this.justPlaced.set(id !== null && this.placedOrderNotice.consume(id));
         void this.load('initial');
       });
+    });
+    effect(() => {
+      // The green screen turns into a receipt by itself. It runs before the render, so the lost focus is still there.
+      if (this.receipt() === null) return;
+      const page = this.element.nativeElement;
+      if (page.contains(page.ownerDocument.activeElement)) this.focusHeadlineAfterRender();
     });
   }
 
@@ -389,6 +401,8 @@ export class OrderDetailsPage {
           }
         : order,
     );
+    const cancelled = this.order();
+    if (cancelled) this.activeOrders.heard(cancelled);
   }
 
   /** Reads the order, and returns whether the page now shows a new answer. */
@@ -416,6 +430,7 @@ export class OrderDetailsPage {
       if (previous && previous.status !== order.status) this.announcement.set(inOneBreath(order));
       this.keepKeyboardOnPage(order);
       this.order.set(order);
+      this.activeOrders.heard(order);
       this.lastAnswer.set(new Date());
       this.refreshFailed.set(false);
       this.view.set('loaded');

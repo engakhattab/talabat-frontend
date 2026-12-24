@@ -7,7 +7,7 @@ import {
   CartResponse,
 } from '@talabat/api-customer';
 import { AuthStore } from '@talabat/core-auth';
-import { AppError, AppErrorCode, isUnclear } from '../errors/app-error';
+import { AppError, AppErrorCode, isAppError, isUnclear } from '../errors/app-error';
 import { adviceFor } from '../errors/error-advice';
 
 export type CartStatusState = 'uninitialized' | 'loading' | 'loaded' | 'error';
@@ -32,6 +32,22 @@ export type AddItemOutcome =
   | { readonly kind: 'added' }
   | { readonly kind: 'conflict' }
   | { readonly kind: 'error'; readonly error: AppError };
+
+/** What a tray has to hold in the end, however much of it is there already. */
+export interface TrayGoal {
+  readonly restaurantId: number;
+  /** The kitchen whose dishes the customer agreed to give up, or `null` when nobody asked. */
+  readonly mayEmpty: number | null;
+  /** How many of each dish, given what the server has now. */
+  readonly goal: (cart: CartResponse) => ReadonlyMap<number, number>;
+}
+
+export interface FillUpOutcome {
+  /** The dishes the kitchen turned out not to have. */
+  readonly refused: ReadonlySet<number>;
+  /** Why it stopped before the end, or `null`. */
+  readonly error: AppError | null;
+}
 
 export type ConflictResolution = 'clear-and-add' | 'keep-current';
 
@@ -204,6 +220,50 @@ export class CartStore {
   }
 
   /**
+   * Adds what is missing for a goal, as one change: nothing else gets in between, and nothing goes on for the next
+   * customer. It counts what the server has before it adds, so running it again after a lost answer doubles nothing.
+   */
+  async fillUp({ restaurantId, mayEmpty, goal }: TrayGoal): Promise<FillUpOutcome> {
+    const session = this.session;
+    const refused = new Set<number>();
+    const inTime = <T>(answer: T): T => {
+      if (session !== this.session) throw refusal(401, 'Another customer');
+      return answer;
+    };
+
+    const error = await this.change(
+      async () => {
+        let cart = inTime(await firstValueFrom(this.cartApi.getCart()));
+        if (cart.items.length > 0 && cart.restaurantId !== restaurantId) {
+          if (cart.restaurantId !== mayEmpty) throw { ...refusal(409, 'Another kitchen'), code: AppErrorCode.CrossRestaurantCart };
+          inTime(await firstValueFrom(this.cartApi.clearCart()));
+          this.applyEmptyCart();
+          cart = { ...cart, id: null, items: [] };
+        }
+        const before = new Map(cart.items.map(({ productId, quantity }) => [productId, quantity]));
+        for (const [productId, wanted] of goal(cart)) {
+          const quantity = wanted - (before.get(productId) ?? 0);
+          if (quantity < 1) continue;
+          try {
+            const addCartItemRequest = { restaurantId, productId, quantity };
+            cart = inTime(await firstValueFrom(this.cartApi.addCartItem({ addCartItemRequest })));
+            this.applyChangedCart(cart);
+          } catch (refusedDish) {
+            if (!isNotOnMenu(refusedDish)) throw refusedDish;
+            inTime(refused.add(productId));
+          }
+        }
+        return null;
+      },
+      (failed) => {
+        if (isUnclear(failed)) this.distrust();
+        return true;
+      },
+    );
+    return { refused, error };
+  }
+
+  /**
    * One more or one less of a dish. The number is worked out when its turn comes, so two taps on two places that show
    * the same dish make two. Resolves to whether it worked.
    */
@@ -256,6 +316,12 @@ export class CartStore {
     } finally {
       if (inTime()) this.changesState.update((changes) => changes - 1);
     }
+  }
+
+  /** Maybe only the answer got lost: ask what is on the tray before anybody trusts its amounts. */
+  private distrust(): void {
+    this.outdatedState.set(true);
+    void this.reload(true);
   }
 
   reset(): void {
@@ -359,13 +425,17 @@ export class CartStore {
           detail: adviceFor(error),
         });
         if (isUnclear(error)) {
-          // Maybe only the answer got lost: ask what is on the tray before anybody trusts its amounts.
-          this.outdatedState.set(true);
-          void this.reload(true);
+          this.distrust();
         }
         break;
     }
   }
+}
+
+/** The kitchen has no such dish now: it ran out, or it left the menu. */
+function isNotOnMenu(error: unknown): boolean {
+  if (!isAppError(error)) return false;
+  return error.code === AppErrorCode.ProductUnavailable || (error.status === 404 && error.code !== AppErrorCode.RestaurantNotFound);
 }
 
 function refusal(status: number, title: string): AppError {

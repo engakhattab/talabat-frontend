@@ -21,7 +21,7 @@ interface PollScheduler {
 }
 
 /**
- * Timer-driven polling for the order pages (spec D13). Must be created in an injection context:
+ * Timer-driven polling for the order pages and the order strip (spec D13). Must be created in an injection context:
  * it pauses while the tab is hidden, polls immediately when the tab is visible again, and stops
  * for good when the owning component is destroyed.
  */
