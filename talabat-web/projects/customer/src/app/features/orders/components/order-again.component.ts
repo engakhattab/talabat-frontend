@@ -87,7 +87,10 @@ export class OrderAgainComponent {
   }
 
   protected async start(): Promise<void> {
-    if (this.closed() || this.isRunning()) return;
+    if (this.isRunning()) return;
+    // It may have opened since.
+    if (this.closed()) await this.look(this.restaurantId());
+    if (this.closed()) return;
     await this.store.start(this.order());
     // The tap may have found out that the kitchen has closed.
     if (this.problem()) await this.look(this.restaurantId());

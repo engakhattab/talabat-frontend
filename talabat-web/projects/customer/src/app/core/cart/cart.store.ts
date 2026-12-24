@@ -435,7 +435,7 @@ export class CartStore {
 /** The kitchen has no such dish now: it ran out, or it left the menu. */
 function isNotOnMenu(error: unknown): boolean {
   if (!isAppError(error)) return false;
-  return error.code === AppErrorCode.ProductUnavailable || (error.status === 404 && error.code !== AppErrorCode.RestaurantNotFound);
+  return error.code === AppErrorCode.ProductUnavailable || error.code === AppErrorCode.ProductNotFound;
 }
 
 function refusal(status: number, title: string): AppError {

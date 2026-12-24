@@ -12,7 +12,7 @@ import { MoneyPipe } from '@talabat/shared-util';
       @for (item of items(); track $index) {
         <li class="flex items-baseline justify-between gap-4">
           <span class="min-w-0 break-words">{{ item.quantity }} ×&ngsp;<span>{{ item.productName }}</span></span>
-          <span class="flex-none font-semibold">&ngsp;{{ item.lineTotal | talMoney }}</span>
+          <span class="flex-none font-bold">&ngsp;{{ item.lineTotal | talMoney }}</span>
         </li>
       }
     </ul>

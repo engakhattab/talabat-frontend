@@ -1,7 +1,8 @@
-import { Component, computed, effect, inject, untracked } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CustomerOrderStatus, OrdersApiService } from '@talabat/api-customer';
 import { OrderRingComponent, StripComponent } from '@talabat/shared-ui';
+import { formatStageTime } from '@talabat/shared-util';
 import { firstValueFrom } from 'rxjs';
 
 import { CartStore } from '../core/cart/cart.store';
@@ -27,6 +28,7 @@ const NEWEST = 10;
     <div role="status">
       @if (newest(); as order) {
         <a
+          [class.grayscale]="staleSince()"
           class="mx-3 mb-2 block rounded-tal-lg text-inherit no-underline"
           data-testid="order-strip"
           [routerLink]="more() > 0 ? '/orders' : '/orders/' + order.id"
@@ -68,10 +70,15 @@ export class OrderStripComponent {
   protected readonly words = computed(() => {
     const order = this.newest();
     if (!order) return { heading: '', detail: null };
+    const time = this.staleSince();
+    if (time) return { heading: orderInShort(order).heading, detail: `Not up to date since ${time}` };
     // With a number beside it there is no room for more, and the tap opens the list, which has it.
     const { heading, detail } = orderInShort(order);
     return { heading, detail: `Order #${order.id}${detail && this.more() === 0 ? ` · ${detail}` : ''}` };
   });
+
+  private readonly askingFailed = signal(false);
+  protected readonly staleSince = computed(() => (this.askingFailed() ? formatStageTime(this.active.heardAt()?.toISOString()) : null));
 
   private generation = 0;
   private readonly poller = createPollScheduler({
@@ -98,10 +105,12 @@ export class OrderStripComponent {
       const { items } = await firstValueFrom(this.api.getOrders({ page: 1, pageSize: NEWEST }));
       if (generation !== this.generation) return;
       this.active.heardAll(customer, items);
+      this.askingFailed.set(false);
       this.poller.settled({ ok: true, keepPolling: this.newest() !== null });
     } catch (error) {
       if (generation !== this.generation) return;
-      // The last state stays, without a word: the order's own page says when it is old.
+      // The last state stays, greyed and with its time (specs/008, D34).
+      this.askingFailed.set(true);
       this.poller.settled({ ok: false, keepPolling: this.newest() !== null || isUnclear(error) });
     }
   }

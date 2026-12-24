@@ -1,4 +1,4 @@
-import { Component, computed, inject, resource, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, resource, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { OrdersApiService, OrderListResponse } from '@talabat/api-customer';
 import { ButtonComponent, EmptyStateComponent, ErrorStateComponent, OrderRingComponent } from '@talabat/shared-ui';
@@ -28,7 +28,7 @@ import { EarlierOrderRowComponent } from '../components/earlier-order-row.compon
   template: `
     <div class="mx-auto w-full max-w-2xl">
       <div class="flex min-h-11 flex-wrap items-center justify-between gap-x-3">
-        <h1 class="tal-display m-0 text-[1.8125rem]">Your orders</h1>
+        <h1 class="tal-display m-0 text-[2.125rem]">Your orders</h1>
         @if (orders.hasValue()) {
           <tal-button ariaLabel="Refresh orders" [disabled]="orders.isLoading()" variant="ghost" (pressed)="refresh()">
             Refresh
@@ -148,6 +148,13 @@ export class OrdersPage {
     poll: () => this.orders.reload(),
   });
 
+  private isGone = false;
+
+  constructor() {
+    // A late answer is for nobody: the strip has asked for itself by then.
+    inject(DestroyRef).onDestroy(() => (this.isGone = true));
+  }
+
   readonly orders = resource({
     params: () => this.currentPage(),
     loader: ({ params: page }) => this.loadOrders(page),
@@ -208,7 +215,7 @@ export class OrdersPage {
       this.lastLoaded = response;
       this.lastAnswer = new Date();
       this.staleSince.set(null);
-      if (page === 1) this.activeOrders.heardAll(customer, response.items);
+      if (page === 1 && !this.isGone) this.activeOrders.heardAll(customer, response.items);
       // One request for the current page, and only while it shows a non-terminal order (spec D13).
       this.poller.settled({ ok: true, keepPolling: hasActiveOrder(response) });
       return response;

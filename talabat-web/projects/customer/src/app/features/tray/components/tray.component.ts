@@ -96,7 +96,7 @@ import { TrayShapesComponent } from './tray-shapes.component';
             </p>
           </div>
         }
-        @if (hasDishes() && missing(); as news) {
+        @if (orderAgainNews(); as news) {
           <div class="mt-3 flex items-center gap-3 rounded-tal-lg bg-saffron-tint px-4 py-3">
             <svg
               class="size-6 flex-none"
@@ -310,8 +310,9 @@ export class TrayComponent {
   protected readonly placeOf = placeOf;
   protected readonly ordersLink = 'tal-button tal-button--secondary mt-2';
 
-  /** What "Order again" had to leave out. */
-  protected readonly missing = inject(OrderAgainStore).missing;
+  private readonly again = inject(OrderAgainStore);
+  /** What "Order again" had to leave out, or why it stopped. */
+  protected readonly orderAgainNews = computed(() => this.again.problem() ?? (this.hasDishes() ? this.again.missing() : null));
   protected readonly door = this.address.selected;
   protected readonly closedWords = this.tray.closedWords;
   protected readonly kitchen = computed(() => this.cart.cart()?.restaurantName ?? null);

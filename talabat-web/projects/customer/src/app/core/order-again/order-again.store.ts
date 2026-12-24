@@ -41,6 +41,8 @@ interface Unfinished {
   /** `null` when that tray did not exist yet. */
   readonly cartId: number | null;
   readonly goal: ReadonlyMap<number, number>;
+  /** Whether dishes were on that tray since. Until then "empty" may only mean that the lost dish is still on its way. */
+  sawDishes: boolean;
 }
 
 /**
@@ -64,7 +66,7 @@ export class OrderAgainStore {
 
   /** The order whose dishes are on their way to the tray. While there is one, no other can start. */
   readonly running = this.runningState.asReadonly();
-  /** Why the last try changed nothing, or not everything. It belongs beside the button of that order. */
+  /** Why the last try changed nothing, or not everything. It belongs beside the button of that order, or on the tray when the customer went there in the meantime. */
   readonly problem = this.problemState.asReadonly();
   /** For the tray: what isn't on it, because the kitchen doesn't have it today. */
   readonly missing = this.missingState.asReadonly();
@@ -80,8 +82,10 @@ export class OrderAgainStore {
       untracked(() => this.forget());
     });
     effect(() => {
+      if (this.cart.outdated() || this.cart.isMutating() || this.unfinished === null) return;
+      if (!this.cart.isEmpty()) this.unfinished.sawDishes = true;
       // The tray was sent or emptied: whatever comes next is a new tray.
-      if (this.cart.isEmpty() && !this.cart.outdated() && !this.cart.isMutating()) this.unfinished = null;
+      else if (this.unfinished.sawDishes) this.unfinished = null;
     });
     this.router.events
       .pipe(
@@ -89,10 +93,12 @@ export class OrderAgainStore {
         takeUntilDestroyed(),
       )
       .subscribe(({ urlAfterRedirects }) => {
+        // The tray is where a run leads anyway: it goes on for a customer who got there first.
+        if (isTray(urlAfterRedirects) && this.runningState() !== null) return;
         this.visit += 1;
         this.runningState.set(null);
         this.problemState.set(null);
-        if (!/^\/cart(?:[?#]|$)/.test(urlAfterRedirects)) this.missingState.set(null);
+        if (!isTray(urlAfterRedirects)) this.missingState.set(null);
       });
   }
 
@@ -123,23 +129,10 @@ export class OrderAgainStore {
     }
     if (!isHere()) return null;
 
-    let menu: MenuResponse;
-    try {
-      menu = await read(this.catalog.getRestaurantMenu({ restaurantId: order.restaurantId }));
-    } catch (error) {
-      return isAppError(error) && error.code === AppErrorCode.RestaurantNotFound
-        ? { title: `${order.restaurantName} isn’t on Otlob any more`, detail: null }
-        : couldNot('We couldn’t read today’s menu', error);
-    }
-    if (!isHere()) return null;
-
-    const closed = closedSentence(menu);
-    if (closed !== null) return { title: closed, detail: null };
-
     const wanted = inOne(lines);
-    const canCook = new Set(menu.products.filter(({ isAvailable }) => isAvailable).map(({ id }) => id));
-    const dishes = wanted.filter(({ id }) => canCook.has(id));
-    if (dishes.length === 0) return NOTHING_LEFT;
+    let today = await this.readToday(order, wanted);
+    if (!isHere()) return null;
+    if ('title' in today) return today;
 
     await this.cart.settled();
     if (!isHere()) return null;
@@ -149,6 +142,7 @@ export class OrderAgainStore {
     const onTray = this.cart.isEmpty() ? null : this.cart.restaurantId();
     const mayEmpty = onTray === order.restaurantId ? null : onTray;
     if (mayEmpty !== null) {
+      const { menu, dishes } = today;
       const [first] = dishes;
       const answer = await this.question.ask({
         dishName: dishes.length === 1 && first ? first.name : 'these dishes',
@@ -156,9 +150,15 @@ export class OrderAgainStore {
         imageUrl: menu.products.find(({ id, imageUrl }) => imageUrl && dishes.some((dish) => dish.id === id))?.imageUrl ?? null,
       });
       if (answer === 'keep-current' || !isHere()) return null;
+
+      // The question may have been open for a while, and the answer empties a tray.
+      today = await this.readToday(order, wanted);
+      if (!isHere()) return null;
+      if ('title' in today) return today;
     }
     if (this.isSending()) return SENDING;
 
+    const { menu, dishes } = today;
     const { refused, error } = await this.cart.fillUp({
       restaurantId: order.restaurantId,
       mayEmpty,
@@ -173,12 +173,34 @@ export class OrderAgainStore {
       return { title: 'We couldn’t finish your tray', detail: `${adviceFor(error)} No dish is added twice.` };
     }
     this.unfinished = null;
-    if (dishes.every(({ id }) => refused.has(id))) return NOTHING_LEFT;
+    const isAdded = ({ id }: Dish): boolean => dishes.some((dish) => dish.id === id) && !refused.has(id);
+    if (!wanted.some(isAdded)) {
+      return mayEmpty === null ? NOTHING_LEFT : { ...NOTHING_LEFT, detail: 'They ran out just now. Your tray is empty.' };
+    }
 
-    const missing = wanted.filter(({ id }) => !canCook.has(id) || refused.has(id)).map(({ name }) => name);
+    const missing = wanted.filter((dish) => !isAdded(dish)).map(({ name }) => name);
     this.missingState.set(missing.length > 0 ? notOnToday(missing) : null);
+    if (isTray(this.router.url)) return null;
     if (!(await this.router.navigateByUrl('/cart').catch(() => false))) this.missingState.set(null);
     return null;
+  }
+
+  /** Which of the dishes the kitchen has now, or why there is nothing to add. */
+  private async readToday(order: OrderToRepeat, wanted: readonly Dish[]): Promise<Today | OrderAgainNews> {
+    let menu: MenuResponse;
+    try {
+      menu = await read(this.catalog.getRestaurantMenu({ restaurantId: order.restaurantId }));
+    } catch (error) {
+      return isAppError(error) && error.code === AppErrorCode.RestaurantNotFound
+        ? { title: `${order.restaurantName} isn’t on Otlob any more`, detail: null }
+        : couldNot('We couldn’t read today’s menu', error);
+    }
+    const closed = closedSentence(menu);
+    if (closed !== null) return { title: closed, detail: null };
+
+    const canCook = new Set(menu.products.filter(({ isAvailable }) => isAvailable).map(({ id }) => id));
+    const dishes = wanted.filter(({ id }) => canCook.has(id));
+    return dishes.length === 0 ? NOTHING_LEFT : { menu, dishes };
   }
 
   /**
@@ -194,7 +216,7 @@ export class OrderAgainStore {
         return [id, (isSame ? before.goal.get(id) : undefined) ?? already + quantity];
       }),
     );
-    this.unfinished = { orderId, cartId: isSame ? before.cartId : cart.id, goal };
+    this.unfinished = { orderId, cartId: isSame ? before.cartId : cart.id, goal, sawDishes: cart.items.length > 0 };
     return goal;
   }
 
@@ -217,6 +239,12 @@ export class OrderAgainStore {
   }
 }
 
+interface Today {
+  readonly menu: MenuResponse;
+  /** What the customer had and the kitchen has today. Never empty. */
+  readonly dishes: readonly Dish[];
+}
+
 const SENDING: OrderAgainNews = {
   title: 'We don’t know yet if your last order was sent',
   detail: 'Look for it in your orders, then try again in a moment.',
@@ -225,6 +253,10 @@ const NOTHING_LEFT: OrderAgainNews = {
   title: 'Nothing from this order is on today',
   detail: 'We put nothing on your tray.',
 };
+
+function isTray(url: string): boolean {
+  return /^\/cart(?:[?#]|$)/.test(url);
+}
 
 function read<T>(answer: Parameters<typeof firstValueFrom<T>>[0]): Promise<T> {
   return firstValueFrom(answer.pipe(timeout(READ_TIMEOUT_MS)));

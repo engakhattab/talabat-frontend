@@ -19,7 +19,7 @@ import { ScooterDrawingComponent } from './scooter-drawing.component';
   imports: [FloorTilesComponent, OrderRingComponent, ScooterDrawingComponent],
   host: { class: 'flex flex-col' },
   template: `
-    <div class="relative flex flex-1 flex-col overflow-hidden" [class]="look().surface" [class.grayscale]="stale()">
+    <div class="relative flex flex-1 flex-col overflow-hidden" [class]="look().surface + ' ' + look().text" [class.grayscale]="stale()">
       @if (look().tiles; as colour) {
         <tal-floor-tiles [class]="colour" />
       }

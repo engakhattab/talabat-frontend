@@ -1,4 +1,4 @@
-import { Component, input } from '@angular/core';
+import { Component } from '@angular/core';
 
 let nextId = 0;
 
@@ -12,7 +12,7 @@ let nextId = 0;
   template: `
     <svg class="size-full" focusable="false">
       <defs>
-        <pattern [attr.id]="id" [attr.width]="size()" [attr.height]="size()" patternUnits="userSpaceOnUse" viewBox="0 0 100 100">
+        <pattern [attr.id]="id" width="78" height="78" patternUnits="userSpaceOnUse" viewBox="0 0 100 100">
           <g fill="none" stroke="currentColor" stroke-width="13.5">
             <circle cx="0" cy="0" r="40"></circle>
             <circle cx="100" cy="0" r="40"></circle>
@@ -33,8 +33,5 @@ let nextId = 0;
   `,
 })
 export class FloorTilesComponent {
-  /** Width and height of one tile in pixels. */
-  readonly size = input(78);
-
   protected readonly id = `tal-floor-tiles-${nextId++}`;
 }

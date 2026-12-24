@@ -7,7 +7,7 @@ import { MoneyPipe } from '@talabat/shared-util';
 import { canOrderAgain } from '../../../core/order-again/can-order-again';
 import { OrderAgainStore } from '../../../core/order-again/order-again.store';
 import { orderStage } from '../../../core/orders/order-stage';
-import { orderDay } from '../copy/order-dates';
+import { orderDay } from '../copy/order-day';
 import { orderOutcomeCopy } from '../copy/order-outcome-copy';
 
 /** An order that is over (board 63). The whole row leads to its page, except "Order again". */
@@ -33,7 +33,7 @@ import { orderOutcomeCopy } from '../copy/order-outcome-copy';
             <!-- Its own target, above the link that covers the row. -->
             <button
               type="button"
-              class="relative -my-1.5 -me-2 min-h-(--tal-touch-target) rounded-tal-sm px-2 text-[0.875rem] font-semibold text-hibiscus hover:underline aria-disabled:cursor-progress aria-disabled:text-muted-ink aria-disabled:no-underline"
+              class="relative -my-1.5 -me-2 min-h-(--tal-touch-target) rounded-tal-sm px-2 text-[0.9375rem] font-semibold text-hibiscus hover:underline aria-disabled:cursor-progress aria-disabled:text-muted-ink aria-disabled:no-underline"
               [attr.aria-label]="'Order again from ' + order().restaurantName + ', order #' + order().id"
               [attr.aria-disabled]="again.running() !== null ? 'true' : null"
               (click)="repeat()"

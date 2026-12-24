@@ -157,6 +157,9 @@ export class CancelOrderDialogComponent {
   protected readonly submitting = signal(false);
   protected readonly outcome = signal<CancelOrderOutcome | null>(null);
 
+  /** The order as it was when the outcome came. A later one tells more than "we don't know". */
+  private readonly orderAtOutcome = signal<unknown>(null);
+
   protected readonly otherSelected = computed(() => this.model().reason === FulfillmentReasonCode.Other);
   protected readonly noteLength = computed(() => this.model().note.length);
   protected readonly noteError = computed(() => this.cancelForm.note().errors()[0]?.message ?? '');
@@ -171,7 +174,8 @@ export class CancelOrderDialogComponent {
   protected readonly news = computed(() => {
     if (this.submitting()) return null;
     if (this.tooLate()) return this.whyTooLate();
-    const outcome = this.outcome();
+    const isReadSince = this.outcome() === 'unknown' && this.data.order() !== this.orderAtOutcome();
+    const outcome = isReadSince ? 'not-yet' : this.outcome();
     return (outcome && TRY_AGAIN[outcome]) ?? null;
   });
 
@@ -208,6 +212,7 @@ export class CancelOrderDialogComponent {
       this.dialogRef.close();
       return;
     }
+    this.orderAtOutcome.set(this.data.order());
     this.outcome.set(outcome);
     this.submitting.set(false);
   }

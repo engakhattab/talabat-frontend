@@ -1,4 +1,4 @@
-import { Component, ElementRef, Injector, afterNextRender, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
@@ -231,6 +231,7 @@ type LoadMode = 'initial' | 'poll';
                 <div>
                   <tal-button
                     class="tal-button--fluid"
+                    #cancelButton
                     data-testid="cancel-order"
                     size="lg"
                     variant="secondary"
@@ -272,6 +273,7 @@ export class OrderDetailsPage {
   private readonly dialog = inject(DialogService);
   private readonly placedOrderNotice = inject(PlacedOrderNoticeStore);
   private readonly isWide = injectWideLayout();
+  private readonly cancelButton = viewChild('cancelButton', { read: ElementRef<HTMLElement> });
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
 
@@ -316,7 +318,6 @@ export class OrderDetailsPage {
     return orderStage(order ?? { status: CustomerOrderStatus.Placed });
   });
   protected readonly stageLine = computed(() => this.about(orderStageLine) ?? []);
-  protected readonly detail = computed(() => this.about(orderDetailCopy));
   protected readonly agent = computed(() => this.about(agentName) ?? 'your agent');
   protected readonly door = computed(() => this.about(({ deliveryAddress }) => doorOf(deliveryAddress)));
   protected readonly place = computed(() => this.about(({ deliveryAddress }) => placeOf(deliveryAddress)));
@@ -329,6 +330,8 @@ export class OrderDetailsPage {
   });
 
   constructor() {
+    // A late answer is for nobody: the strip has asked for itself by then.
+    inject(DestroyRef).onDestroy(() => (this.generation += 1));
     effect(() => {
       const id = this.orderId();
       untracked(() => {
@@ -462,7 +465,7 @@ export class OrderDetailsPage {
 
   /** A poll never moves the focus. But when it takes away the button that has it, the keyboard goes on at the headline. */
   private keepKeyboardOnPage(next: OrderDetailResponse): void {
-    const cancel = this.element.nativeElement.querySelector('[data-testid="cancel-order"]');
+    const cancel = this.cancelButton()?.nativeElement;
     if (next.status === CustomerOrderStatus.Placed || !cancel?.contains(cancel.ownerDocument.activeElement)) return;
     this.focusHeadlineAfterRender();
   }

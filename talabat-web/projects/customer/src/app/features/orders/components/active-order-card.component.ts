@@ -17,7 +17,7 @@ import { orderLook } from './order-look';
   template: `
     <a
       class="relative flex items-center gap-4 overflow-hidden rounded-tal-lg px-4 py-4 no-underline"
-      [class]="look().surface + (look().surface.includes('text-') ? '' : ' text-ink')"
+      [class]="look().surface + ' ' + look().text"
       [routerLink]="['/orders', order().id]"
     >
       @if (look().tiles; as colour) {
@@ -25,13 +25,13 @@ import { orderLook } from './order-look';
       }
       <tal-order-ring class="relative" [filled]="stage().segments" [state]="stage().ring" [size]="68" onPlate />
       <span class="relative min-w-0 flex-1 break-words">
-        <span class="tal-display block text-[1.375rem]">{{ words().heading }}</span>
+        <span class="tal-display block text-[1.5rem]">{{ words().heading }}</span>
         @if (words().detail; as detail) {
           <span class="block text-[0.9375rem] font-semibold">{{ detail }}</span>
         }
         <span class="block text-[0.8125rem]"
           ><span class="tal-visually-hidden">Order&ngsp;</span>#{{ order().id }} ·
-          {{ order().itemCount | talCount: 'dish' : 'dishes' }} · {{ order().total | talMoney }}</span
+          {{ order().itemCount | talCount: 'dish' : 'dishes' }} · <b class="font-bold">{{ order().total | talMoney }}</b></span
         >
       </span>
       <svg

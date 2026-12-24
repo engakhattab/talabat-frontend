@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, linkedSignal } from '@angular/core';
+import { Injectable, computed, inject, linkedSignal, signal } from '@angular/core';
 import { OrderDetailResponse, OrderSummaryDto } from '@talabat/api-customer';
 
 import { ProfileStore } from '../profile/profile.store';
@@ -24,16 +24,21 @@ export class ActiveOrdersStore {
     computation: () => [],
   });
   readonly orders = this.ordersState.asReadonly();
+  /** When the server last said something about them. */
+  private readonly heardAtState = signal<Date | null>(null);
+  readonly heardAt = this.heardAtState.asReadonly();
 
   /** The newest page of the list. `customerId` is who asked for it. */
   heardAll(customerId: number | null, newest: readonly ActiveOrder[]): void {
     if (customerId === null || customerId !== this.customerId()) return;
+    this.heardAtState.set(new Date());
     this.ordersState.set(newest.filter((order) => !orderStage(order).isOver));
   }
 
   /** One order, from its own page. */
   heard(order: OrderDetailResponse): void {
     if (order.customerId !== this.customerId()) return;
+    this.heardAtState.set(new Date());
     this.ordersState.update((orders) => {
       const others = orders.filter(({ id }) => id !== order.id);
       if (orderStage(order).isOver) return others;

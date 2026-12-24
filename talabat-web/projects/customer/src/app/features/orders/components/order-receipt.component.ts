@@ -6,7 +6,8 @@ import { RouterLink } from '@angular/router';
 
 import { doorOf, placeOf } from '../../../core/delivery-address/address-copy';
 import { agentName } from '../../../core/orders/agent-name';
-import { orderDay, orderHour } from '../copy/order-dates';
+import { orderDay } from '../copy/order-day';
+import { orderHour } from '../copy/order-hour';
 import { OrderAgainComponent } from './order-again.component';
 import { OrderLinesComponent } from './order-lines.component';
 
