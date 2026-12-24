@@ -396,7 +396,7 @@ export class CartStore {
       case AppErrorCode.RestaurantInactive:
         this.noticeState.set({
           kind: 'restaurant-closed',
-          title: paused ? 'The kitchen isn’t taking orders for now' : 'The kitchen has closed',
+          title: paused ? 'The kitchen is closed for now' : 'The kitchen has closed',
           detail: 'Your tray is kept as it was.',
         });
         break;

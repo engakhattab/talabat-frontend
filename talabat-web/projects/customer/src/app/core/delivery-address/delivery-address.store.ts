@@ -36,8 +36,10 @@ export class DeliveryAddressStore {
     );
   });
 
+  /** Choosing the default is no choice of its own: the order goes to whatever is the default when it is sent. */
   choose(addressId: number): void {
-    this.chosenId.set(addressId);
+    const isDefault = this.addresses().some(({ id, isDefault }) => id === addressId && isDefault);
+    this.chosenId.set(isDefault ? null : addressId);
   }
 
   /** The order it was chosen for is over. */

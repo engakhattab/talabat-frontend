@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, inject, resource, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, resource, signal, untracked } from '@angular/core';
 import { Router } from '@angular/router';
 import { OrdersApiService, OrderListResponse } from '@talabat/api-customer';
 import { ButtonComponent, EmptyStateComponent, ErrorStateComponent, OrderRingComponent } from '@talabat/shared-ui';
@@ -10,6 +10,7 @@ import { AppError, AppErrorCode, isAppError } from '../../../core/errors/app-err
 import { adviceFor } from '../../../core/errors/error-advice';
 import { ActiveOrdersStore } from '../../../core/orders/active-orders.store';
 import { orderStage } from '../../../core/orders/order-stage';
+import { UnansweredOrderStore } from '../../../core/placed-order/unanswered-order.store';
 import { createPollScheduler } from '../../../core/polling/poll-scheduler';
 import { ActiveOrderCardComponent } from '../components/active-order-card.component';
 import { EarlierOrderRowComponent } from '../components/earlier-order-row.component';
@@ -135,6 +136,7 @@ export class OrdersPage {
   protected readonly adviceFor = adviceFor;
 
   private readonly activeOrders = inject(ActiveOrdersStore);
+  private readonly unanswered = inject(UnansweredOrderStore);
   private readonly pollIntervals = inject(CUSTOMER_POLL_INTERVALS);
 
   /** Since when the shown page is old, because the last poll or refresh failed (specs/008, D34). */
@@ -151,6 +153,14 @@ export class OrdersPage {
   private isGone = false;
 
   constructor() {
+    // An order without an answer turned out to have arrived: the list on the screen may be older than it.
+    let waitingFor: number | null = null;
+    effect(() => {
+      const customer = this.unanswered.exists() ? this.activeOrders.customerId() : null;
+      const isSettled = customer === null && waitingFor !== null && waitingFor === this.activeOrders.customerId();
+      waitingFor = customer;
+      if (isSettled) untracked(() => this.orders.reload());
+    });
     // A late answer is for nobody: the strip has asked for itself by then.
     inject(DestroyRef).onDestroy(() => (this.isGone = true));
   }
