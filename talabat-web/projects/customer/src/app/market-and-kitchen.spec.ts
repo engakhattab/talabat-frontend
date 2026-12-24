@@ -371,7 +371,7 @@ describe('the dish a guest chose', () => {
 
     await vi.waitFor(() => expect(document.querySelector('tal-cross-restaurant-dialog')).not.toBeNull());
     expect(tray.quantityOf(900)).toBe(3);
-    await back.press('Keep Current Cart');
+    await back.press('Keep my Somewhere tray');
 
     expect(tray.quantityOf(900)).toBe(3);
     expect(tray.quantityOf(101)).toBe(0);
@@ -385,7 +385,7 @@ describe('the dish a guest chose', () => {
     const back = await openApp(returnUrl, { signedIn: true, tray });
 
     await vi.waitFor(() => expect(document.querySelector('tal-cross-restaurant-dialog')).not.toBeNull());
-    await back.press('Clear Cart & Add');
+    await back.press('Start a Cairo Grill tray');
     await vi.waitFor(() => expect(tray.quantityOf(101)).toBe(1));
     await back.settle();
     expect(tray.quantityOf(900)).toBe(0);

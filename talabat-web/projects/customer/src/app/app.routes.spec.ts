@@ -115,7 +115,7 @@ describe('Routing and Navigation Architecture', () => {
   it('navigates to canonical /cart page when authenticated with profile', async () => {
     await harness.navigateByUrl('/cart');
     expect(router.url).toBe('/cart');
-    expect(harness.routeNativeElement?.querySelector('tal-cart-page')).toBeTruthy();
+    expect(harness.routeNativeElement?.querySelector('tal-tray-page')).toBeTruthy();
   });
 
   it('navigates to canonical /profile page when authenticated', async () => {
