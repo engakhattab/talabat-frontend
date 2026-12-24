@@ -10,8 +10,3 @@ export function fromResourceError(error: Error | undefined): AppError | undefine
   if (!error || isAppError(error)) return error;
   return { status: 0, code: AppErrorCode.Unknown, title: 'Something went wrong', isNetworkError: false };
 }
-
-/** The sentence under "We couldn’t load …": what the person can do about it. */
-export function loadErrorAdvice(error: AppError | undefined): string {
-  return error?.isNetworkError ? 'Check your connection and try again.' : 'Please try again in a moment.';
-}
