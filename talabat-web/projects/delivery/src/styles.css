@@ -87,8 +87,8 @@
   --tal-touch-target-lg: 4rem;
   /* A white gap, then plum: visible on every colour, hibiscus included (DESIGN.md §2.1). */
   /* The rider's skin in the scooter drawing, the one colour outside the palette (DESIGN.md §10). */
-  --tal-rider-skin: #b9775a;
-  --tal-rider-skin-shade: #a8674b;
+  --rider-skin: #b9775a;
+  --rider-skin-shade: #a8674b;
   --tal-focus-ring: 0 0 0 2px var(--color-canvas), 0 0 0 5px var(--color-ink);
   /* A work app: plum acts, so hibiscus always means trouble (DESIGN.md §2). */
   --tal-color-action: var(--color-ink);
@@ -191,6 +191,11 @@ a:focus-visible {
   box-shadow: var(--tal-focus-ring);
 }
 
+/* The dark ring of the page would disappear on the dark header. */
+.tal-ops-header :focus-visible {
+  box-shadow: 0 0 0 2px var(--color-night), 0 0 0 5px var(--color-canvas);
+}
+
 @layer components {
   /* Mobile-first for about 320-430px; wider screens show the same handset-width column, centred. */
   .tal-ops-shell {
@@ -209,8 +214,6 @@ a:focus-visible {
     min-block-size: calc(5rem + env(safe-area-inset-top));
     padding-inline: 1rem;
     padding-block-start: env(safe-area-inset-top);
-    /* The dark ring of the page would disappear on the dark header. */
-    --tal-focus-ring: 0 0 0 2px var(--color-night), 0 0 0 5px var(--color-canvas);
   }
 
   .tal-ops-header__title {
@@ -399,7 +402,6 @@ a:focus-visible {
     gap: 1rem;
     padding: calc(2.5rem + env(safe-area-inset-top)) 1rem 2.5rem;
     text-align: center;
-    --tal-focus-ring: none;
   }
 
   .tal-dialog-card {

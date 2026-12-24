@@ -27,9 +27,9 @@ import { Component } from '@angular/core';
       <path d="M84 86h34l8 34h-16l-6-16H88z" fill="var(--color-night-card)"></path>
       <path d="M110 118h22v8h-22z" fill="var(--color-night)"></path>
       <path d="M104 54c8 8 18 6 30-4" fill="none" stroke="var(--color-mint)" stroke-width="11"></path>
-      <circle cx="136" cy="49" r="6" fill="var(--tal-rider-skin)"></circle>
-      <path d="M98 40h14V30H98z" fill="var(--tal-rider-skin-shade)"></path>
-      <circle cx="107" cy="22" r="13" fill="var(--tal-rider-skin)"></circle>
+      <circle cx="136" cy="49" r="6" fill="var(--rider-skin)"></circle>
+      <path d="M98 40h14V30H98z" fill="var(--rider-skin-shade)"></path>
+      <circle cx="107" cy="22" r="13" fill="var(--rider-skin)"></circle>
       <path d="M90 24c-2-18 10-24 20-23 10 1 15 9 14 17l-18-2-4 10z" fill="var(--color-hibiscus)"></path>
       <path d="m118 17 12 4-3 4-10-2z" fill="var(--color-ink)"></path>
     </svg>

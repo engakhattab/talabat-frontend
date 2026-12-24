@@ -152,7 +152,7 @@ describe('History screen', () => {
     it('shows an empty state when the agent has no deliveries', async () => {
       await open(historyReads([]));
 
-      expect(screen().textContent).toContain('No deliveries yet');
+      expect(screen().textContent).toContain('Nothing here yet');
       expect(records()).toHaveLength(0);
     });
 

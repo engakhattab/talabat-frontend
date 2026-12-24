@@ -53,18 +53,18 @@ export const routes: Routes = [
       { path: '', pathMatch: 'full', canActivate: [availabilityHomeGuard], children: [] },
       {
         path: 'queue',
-        title: 'Queue · Otlob Agent',
+        title: 'Work · Otlob Agent',
         loadComponent: () => import('./features/queue/queue.page').then((m) => m.QueuePage),
       },
       {
         path: 'active',
-        title: 'Active delivery · Otlob Agent',
+        title: 'Delivery · Otlob Agent',
         loadComponent: () =>
           import('./features/active-delivery/active-delivery.page').then((m) => m.ActiveDeliveryPage),
       },
       {
         path: 'history',
-        title: 'Your deliveries · Otlob Agent',
+        title: 'History · Otlob Agent',
         loadComponent: () => import('./features/history/history.page').then((m) => m.HistoryPage),
       },
       {
