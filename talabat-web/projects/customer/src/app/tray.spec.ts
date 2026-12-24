@@ -67,6 +67,18 @@ const later = (milliseconds: number): void => {
   vi.spyOn(Date, 'now').mockReturnValue(now + milliseconds);
 };
 
+/** Catches the timers of exactly this length, to let them ring when the test says so and not when a busy machine does. */
+const holdTimers = (milliseconds: number): (() => void)[] => {
+  const held: (() => void)[] = [];
+  const setTimer = globalThis.setTimeout;
+  vi.spyOn(globalThis, 'setTimeout').mockImplementation(((ring: () => void, delay?: number, ...rest: unknown[]) => {
+    if (delay !== milliseconds) return setTimer(ring, delay, ...rest);
+    held.push(ring);
+    return 0;
+  }) as unknown as typeof setTimeout);
+  return held;
+};
+
 const forgetEverything = (): void => {
   vi.restoreAllMocks();
   sessionStorage.clear();
@@ -895,15 +907,20 @@ describe('34: never twice', () => {
 
   it('does not take a full tray for an answer while the server may still be working on the order', async () => {
     const app = await openTray({ checkout: () => throwError(() => lostAnswer) });
+    later(0); // The clock stands still, so what is left is exact.
     await app.press(SEND);
 
     later(29_900);
+    // 100 ms are left of the 30 seconds in which the server may still be working.
+    const timeIsUp = holdTimers(100);
     await app.goTo('/orders');
     await app.goTo('/cart');
+    await app.until(() => timeIsUp.length > 0);
     expect(app.text()).toContain(unknown);
     expect(sendButtons(app)).toEqual([]);
 
     // The look counts: when the time is up the tray is read once more, and that settles it.
+    timeIsUp.at(-1)?.();
     await app.until(() => app.button(SEND));
     expect(app.text()).not.toContain(unknown);
   });
