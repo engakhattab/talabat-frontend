@@ -3,7 +3,7 @@ import { Component, afterRenderEffect, computed, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 
 import { forgetAbandonedDish } from '../core/cart-entry/forget-abandoned-dish';
-import { settleUnansweredOrder } from '../core/placed-order/unanswered-order.store';
+import { settleUnansweredOrder } from '../core/placed-order/settle-unanswered-order';
 import { injectWideLayout } from '../core/viewport/wide-layout';
 import { TrayColumnComponent } from '../features/tray/tray-column.component';
 import { HeaderComponent } from './header.component';

@@ -33,12 +33,13 @@ export interface TrayNews {
 
 /** What the server said when it refused the tray. It knows better than a menu that was read a moment before. */
 interface Refusal {
+  readonly restaurantId: number | null;
   readonly missing: ReadonlySet<number>;
   /** The words of a kitchen that takes no orders, or `null` when that wasn't the reason. */
   readonly closedWords: string | null;
 }
 
-const NOTHING_REFUSED: Refusal = { missing: new Set(), closedWords: null };
+const NOTHING_REFUSED: Refusal = { restaurantId: null, missing: new Set(), closedWords: null };
 
 /**
  * Sending the tray (specs/008, D8 to D11). The page and the column show this one store, so there is one sending, one
@@ -56,7 +57,11 @@ export class TrayStore {
   private readonly router = inject(Router);
   private readonly unanswered = inject(UnansweredOrderStore);
 
-  private readonly refusal = signal(NOTHING_REFUSED);
+  private readonly lastRefusal = signal(NOTHING_REFUSED);
+  /** What the server refused, as long as the tray is still from that kitchen. */
+  private readonly refusal = computed(() =>
+    this.lastRefusal().restaurantId === this.cart.restaurantId() ? this.lastRefusal() : NOTHING_REFUSED,
+  );
   private readonly newsState = signal<TrayNews | null>(null);
   private readonly sentState = signal(false);
 
@@ -111,7 +116,7 @@ export class TrayStore {
   /** The tray appears on the screen: read it and today's menu again (D10). */
   async open(): Promise<void> {
     if (this.isSending()) return;
-    this.refusal.set(NOTHING_REFUSED);
+    this.lastRefusal.set(NOTHING_REFUSED);
     this.newsState.set(null);
     this.sentState.set(false);
     this.cart.dismissNotice();
@@ -134,13 +139,18 @@ export class TrayStore {
   async changeBy(line: TrayLine, step: 1 | -1): Promise<void> {
     if (this.isSending()) return;
     this.newsState.set(null);
-    await this.cart.changeQuantityBy(line.item.productId, step);
+    const isChanged = await this.cart.changeQuantityBy(line.item.productId, step);
+    // The kitchen may know more than the menu on the screen.
+    const kitchen = this.cart.restaurantId();
+    if (!isChanged && kitchen !== null) await this.menus.read(kitchen);
   }
 
   async takeOff(line: TrayLine): Promise<void> {
     if (this.isSending()) return;
     this.newsState.set(null);
-    await this.cart.removeItem(line.item.productId);
+    const { productId } = line.item;
+    await this.cart.removeItem(productId);
+    this.lastRefusal.update((refusal) => ({ ...refusal, missing: new Set([...refusal.missing].filter((id) => id !== productId)) }));
   }
 
   /**
@@ -168,12 +178,12 @@ export class TrayStore {
           this.unanswered.note(customer.id);
           return;
         }
-        this.unanswered.crossOut();
+        this.unanswered.crossOut(customer.id);
         if (isStillHere()) this.refuse(error);
         return;
       }
 
-      this.unanswered.crossOut();
+      this.unanswered.crossOut(customer.id);
       if (isStillHere()) await this.arrived(orderId);
     });
   }
@@ -190,14 +200,15 @@ export class TrayStore {
   private refuse(error: unknown): void {
     const code = isAppError(error) ? error.code : AppErrorCode.Unknown;
     const body = isAppError(error) ? error.rawError : undefined;
+    const restaurantId = this.cart.restaurantId();
 
     if (code === AppErrorCode.RestaurantClosed || code === AppErrorCode.RestaurantInactive) {
-      this.refusal.set({ missing: new Set(), closedWords: this.wordsOfClosed(code) });
+      this.lastRefusal.set({ restaurantId, missing: new Set(), closedWords: this.wordsOfClosed(code) });
     } else if (isUnavailableResponse(body)) {
-      this.refusal.set({ missing: new Set(body.unavailableItems.map(({ productId }) => productId)), closedWords: null });
+      this.lastRefusal.set({ restaurantId, missing: new Set(body.unavailableItems.map(({ productId }) => productId)), closedWords: null });
       this.newsState.set({ title: 'Nothing was sent', detail: 'Something on your tray ran out.' });
     } else {
-      this.newsState.set({ title: 'Nothing was sent', detail: whyNothingWasSent(code, error) });
+      this.newsState.set({ title: 'Nothing was sent', detail: whyNothingWasSent(code) });
     }
 
     // Whatever it was, something here is older than what the server knows.
@@ -229,13 +240,12 @@ export class TrayStore {
   }
 }
 
-function whyNothingWasSent(code: AppErrorCode, error: unknown): string {
+function whyNothingWasSent(code: AppErrorCode): string {
   if (code === AppErrorCode.AddressNotFound) return 'That address is gone. Please check where it goes.';
-  if (isAppError(error) && error.status === 401) return 'Please sign in again, then send it.';
   if (code === AppErrorCode.CartExpired || code === AppErrorCode.CartNotActive || code === AppErrorCode.CartNotFound) {
     return 'Your tray was open too long. Please start a new one.';
   }
-  return isAppError(error) && error.status === 409 ? 'Your tray changed. Please look at it once more.' : adviceFor(null);
+  return code === AppErrorCode.ConcurrencyConflict ? 'Your tray changed. Please look at it once more.' : adviceFor(null);
 }
 
 function isUnavailableResponse(value: unknown): value is { readonly unavailableItems: readonly UnavailableItemDto[] } {

@@ -55,7 +55,20 @@ const linkTo = (app: App, name: string, within: ParentNode = app.host): string |
 const deliveredTo = (app: App): unknown[] =>
   app.checkout.mock.calls.map((call: unknown[]) => (call[0] as { checkoutRequest: { deliveryAddressId: number } }).checkoutRequest);
 
+const choose = async (app: App, words: string): Promise<void> => {
+  const option = Array.from(app.sheet()?.querySelectorAll('label') ?? []).find((label) => app.text(label).includes(words));
+  option?.querySelector('input')?.click();
+  await app.settle();
+};
+
+/** Moves the clock, not the timers. */
+const later = (milliseconds: number): void => {
+  const now = Date.now();
+  vi.spyOn(Date, 'now').mockReturnValue(now + milliseconds);
+};
+
 const forgetEverything = (): void => {
+  vi.restoreAllMocks();
   sessionStorage.clear();
   localStorage.clear();
 };
@@ -112,6 +125,17 @@ describe('28: one page for the dishes, the door and the money', () => {
 
     expect(app.text(lineOf(app, plate.name))).toContain('5');
     expect(app.text()).toContain('Cairo Grill has closed');
+  });
+
+  it('reads both again when the customer comes back to this tab', async () => {
+    const app = await openTray();
+    app.tray.holds(7, plate.id, 5);
+    app.tray.total = 1020;
+
+    document.dispatchEvent(new Event('visibilitychange'));
+
+    await app.until(() => app.button('Send to the kitchen EGP 1,020'));
+    expect(app.catalog.getRestaurantMenu).toHaveBeenCalledTimes(2);
   });
 
   it('is where an old link to the checkout leads', async () => {
@@ -452,12 +476,6 @@ describe('29: the first address', () => {
 });
 
 describe('30: another address, this time', () => {
-  const choose = async (app: App, words: string): Promise<void> => {
-    const option = Array.from(app.sheet()?.querySelectorAll('label') ?? []).find((label) => app.text(label).includes(words));
-    option?.querySelector('input')?.click();
-    await app.settle();
-  };
-
   it('changes this order only, and the default stays', async () => {
     const app = await openTray();
     await app.press('Change the address');
@@ -617,6 +635,35 @@ describe('31: a dish that ran out', () => {
     await app.press('Take it off: Chicken Shawarma');
     expect(app.button(SEND)).toBeDefined();
   });
+
+  it('forgets that refusal with the dish: added again, it is a new one', async () => {
+    const refusal = { ...failure(422, AppErrorCode.Unknown), rawError: { unavailableItems: [{ productId: shawarma.id }] } };
+    const app = await openApp('/restaurants/7', {
+      signedIn: true,
+      tray: twoDishes(),
+      width: 1280,
+      checkout: () => throwError(() => refusal),
+    });
+    await app.until(() => app.button(SEND));
+    await app.press(SEND);
+    await app.press('Take it off: Chicken Shawarma');
+    await app.press('Add Chicken Shawarma to your tray');
+
+    expect(app.text(app.column())).not.toContain('Ran out');
+    expect(app.button(SEND)).toBeDefined();
+  });
+
+  it('asks for the menu again when one more of a dish is refused', async () => {
+    const app = await openTray();
+    app.tray.api.updateCartItemQuantity.mockReturnValueOnce(throwError(() => failure(422, AppErrorCode.ProductUnavailable)));
+    app.catalog.getRestaurantMenu.mockReturnValue(
+      of({ ...openMenu, products: openMenu.products.map((dish) => (dish.id === shawarma.id ? { ...dish, isAvailable: false } : dish)) }),
+    );
+
+    await app.press('Add one more Chicken Shawarma');
+
+    expect(app.button('Take off Chicken Shawarma to go on')).toBeDefined();
+  });
 });
 
 describe('32: a kitchen that closed', () => {
@@ -671,6 +718,22 @@ describe('32: a kitchen that closed', () => {
 });
 
 describe('33: two kitchens, one question', () => {
+  it('does not close the next kitchen because the one before had closed', async () => {
+    const app = await openPizza({ width: 1280, checkout: () => throwError(() => failure(422, AppErrorCode.RestaurantClosed)) });
+    await app.goTo('/restaurants');
+    await app.goTo('/restaurants/8');
+    await app.until(() => app.button(SEND));
+    await app.press(SEND);
+    expect(app.text(app.column())).toContain('Cairo Grill has closed');
+
+    await app.press('Add Margherita Pizza to your tray');
+    await app.until(() => app.sheet());
+    await app.press('Start a Nile Pizza tray');
+
+    await app.until(() => app.button(SEND));
+    expect(app.text(app.column())).not.toContain('has closed');
+  });
+
   const pizza = { ...plate, id: 201, name: 'Margherita Pizza', imageUrl: 'https://api.example.test/pizza.webp' };
   const pizzaMenu: MenuResponse = { ...openMenu, restaurantId: 8, restaurantName: 'Nile Pizza', products: [pizza] };
   const openPizza = async (options: AppOptions = {}): Promise<App> => {
@@ -797,8 +860,8 @@ describe('34: never twice', () => {
     const app = await openTray();
     expect(app.button(SEND)).toBeDefined();
 
-    localStorage.setItem('talabat.unansweredOrder', '12');
-    window.dispatchEvent(new StorageEvent('storage', { key: 'talabat.unansweredOrder', newValue: '12' }));
+    localStorage.setItem('talabat.unansweredOrder.12', String(Date.now()));
+    window.dispatchEvent(new StorageEvent('storage', { key: 'talabat.unansweredOrder.12' }));
 
     await app.until(() => app.text().includes(unknown));
     expect(sendButtons(app)).toEqual([]);
@@ -819,11 +882,47 @@ describe('34: never twice', () => {
     const app = await openTray({ checkout: () => throwError(() => lostAnswer) });
     await app.press(SEND);
 
+    later(31_000);
     await app.goTo('/orders');
     await app.goTo('/cart');
 
     expect(app.text()).not.toContain(unknown);
     expect(app.button(SEND)).toBeDefined();
+  });
+
+  it('does not take a full tray for an answer while the server may still be working on the order', async () => {
+    const app = await openTray({ checkout: () => throwError(() => lostAnswer) });
+    await app.press(SEND);
+
+    later(29_900);
+    await app.goTo('/orders');
+    await app.goTo('/cart');
+    expect(app.text()).toContain(unknown);
+    expect(sendButtons(app)).toEqual([]);
+
+    // The look counts: when the time is up the tray is read once more, and that settles it.
+    await app.until(() => app.button(SEND));
+    expect(app.text()).not.toContain(unknown);
+  });
+
+  it('keeps the question of one customer while another one sends', async () => {
+    const app = await openApp('/restaurants', { signedIn: true, tray: twoDishes(), checkout: () => throwError(() => lostAnswer) });
+    await app.goTo('/cart');
+    await app.press(SEND);
+
+    app.server.profile = { ...mona, id: 13 };
+    await app.signInAs('customer-2');
+    await app.goTo('/restaurants');
+    await app.goTo('/cart');
+    app.checkout.mockReturnValue(throwError(() => failure(409, AppErrorCode.ConcurrencyConflict)));
+    await app.press(SEND);
+    expect(app.text()).toContain('Nothing was sent');
+
+    app.server.profile = mona;
+    await app.signInAs('customer-1');
+    await app.goTo('/restaurants');
+    await app.goTo('/cart');
+    expect(app.text()).toContain(unknown);
   });
 
   it('shows an empty tray after that look when the order had arrived', async () => {
@@ -840,6 +939,40 @@ describe('34: never twice', () => {
     await app.goTo('/cart');
 
     expect(app.text()).toContain('Your tray is empty');
+  });
+
+  it('forgets the address chosen for that order when it had arrived', async () => {
+    const tray = twoDishes();
+    const app = await openTray({
+      tray,
+      checkout: () => {
+        tray.empty();
+        return throwError(() => lostAnswer);
+      },
+    });
+    await app.press('Change the address');
+    await app.until(() => app.sheet());
+    await choose(app, '7, Brazil Street');
+    await app.press('Deliver here');
+    await app.until(() => !app.sheet());
+    await app.press(SEND);
+    await app.goTo('/orders');
+    await app.goTo('/restaurants');
+
+    expect(app.text(app.host.querySelector('header'))).toContain('14, 26 July Street');
+  });
+
+  it('does not hold up the next customer while an order of the one before has no answer yet', async () => {
+    const app = await openTray({ checkout: () => NEVER });
+    await app.press(SEND);
+
+    app.server.profile = { ...mona, id: 13 };
+    await app.signInAs('customer-2');
+    await app.goTo('/restaurants');
+    await app.goTo('/cart');
+
+    expect(app.text()).not.toContain('Sending to the kitchen');
+    expect(app.button(SEND)).toBeDefined();
   });
 
   it('belongs to one customer: another one in the same browser is not asked', async () => {

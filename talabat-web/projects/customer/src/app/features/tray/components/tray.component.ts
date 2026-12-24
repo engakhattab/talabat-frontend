@@ -31,7 +31,11 @@ import { TrayShapesComponent } from './tray-shapes.component';
     TrayLineComponent,
     TrayShapesComponent,
   ],
-  host: { class: 'flex flex-1 flex-col', '(focusin)': 'remember($event)' },
+  host: {
+    class: 'flex flex-1 flex-col',
+    '(focusin)': 'remember($event)',
+    '(document:visibilitychange)': 'comeBack()',
+  },
   template: `
     @let isPage = place() === 'page';
     <div class="flex w-full flex-1 flex-col px-4" [class]="isPage ? 'mx-auto max-w-2xl pt-[calc(env(safe-area-inset-top)+0.75rem)] md:pt-6' : 'pt-5'">
@@ -343,6 +347,11 @@ export class TrayComponent {
       this.tray.step();
       untracked(() => this.keepFocus());
     });
+  }
+
+  /** The tray may have changed in another tab, and the kitchen may have closed: the amount to send has to be today's. */
+  protected comeBack(): void {
+    if (!this.document.hidden) void this.tray.open();
   }
 
   protected remember(event: FocusEvent): void {

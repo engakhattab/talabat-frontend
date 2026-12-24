@@ -217,7 +217,7 @@ No optimization was made: the baseline remains within budget and feature-free in
 
 ## Regression coverage audit (US8, T035)
 
-- `checkout.store.spec.ts` proves that a successful 201 clears the cart, clears the temporary address override, records the order ID, and navigates to that dynamic order; it also covers duplicate-submit suppression and default-address reconciliation when an override is removed.
+- `tray.spec.ts` (before Phase 6b: `checkout.store.spec.ts`) proves that a successful 201 clears the cart, clears the temporary address override, records the order ID, and navigates to that dynamic order; it also covers duplicate-submit suppression and default-address reconciliation when an override is removed.
 - The profile/address store and page coverage prove profile reload/update behavior and that set-default dispatches through the authoritative store response. No duplicate assertion was added for test count.
 - `order-confirmation.page.spec.ts` proves route-ID detail retrieval and reload safety: re-rendering reissues only the GET detail request.
 
