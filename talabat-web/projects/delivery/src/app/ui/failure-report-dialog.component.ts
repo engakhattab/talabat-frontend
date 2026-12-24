@@ -4,6 +4,7 @@ import { FormField, form, validate } from '@angular/forms/signals';
 import { FulfillmentReasonCode } from '@talabat/api-delivery';
 import { ButtonComponent } from '@talabat/shared-ui';
 
+import { capitalized } from './capitalized';
 import { FailureReportDialogData } from './failure-report-dialog-data';
 
 /** The note limit of backend rule BR-FUL-009 (`FulfillmentReasons.MaxNoteLength`). */
@@ -11,11 +12,11 @@ const NOTE_MAX = 500;
 
 /** The agent's failure reasons only (design D8, backend `FulfillmentReasons.DeliveryFail`), in words. */
 const REASONS = [
-  { value: 'CustomerUnreachable', label: 'Customer unreachable' },
-  { value: 'WrongAddress', label: 'Wrong address' },
-  { value: 'CustomerRefused', label: 'Customer refused the order' },
-  { value: 'Other', label: 'Other' },
-] as const satisfies readonly { value: FulfillmentReasonCode; label: string }[];
+  { value: 'CustomerUnreachable', label: 'Nobody answers', hint: null },
+  { value: 'WrongAddress', label: 'The address is wrong', hint: null },
+  { value: 'CustomerRefused', label: 'They don’t want it', hint: null },
+  { value: 'Other', label: 'Another reason', hint: 'Needs a short note' },
+] as const satisfies readonly { value: FulfillmentReasonCode; label: string; hint: string | null }[];
 
 type AgentReason = (typeof REASONS)[number]['value'];
 
@@ -35,40 +36,49 @@ interface ReportModel {
   imports: [ButtonComponent, FormField],
   template: `
     <div class="tal-dialog-card" data-testid="failure-dialog">
-      <h2 class="font-display text-xl font-semibold text-ink">Report a failed delivery</h2>
-      <p class="mt-2 text-ink">Tell operations why you could not hand this order over.</p>
+      <h2 class="tal-ops-title">Why can’t you deliver #{{ data.orderId }}?</h2>
+      <p class="mb-0 mt-2 text-muted-ink">This ends the order. {{ customer }} sees the reason.</p>
 
       <form class="mt-4" novalidate (submit)="$event.preventDefault(); send()">
-        <fieldset class="m-0 border-0 p-0" [disabled]="submitting()">
-          <legend class="mb-2 font-semibold text-ink">Reason</legend>
+        <fieldset class="m-0 flex flex-col gap-3 border-0 p-0" [disabled]="submitting()">
+          <legend class="sr-only">Reason</legend>
           @for (reason of reasons; track reason.value) {
-            <label class="flex min-h-(--tal-touch-target) cursor-pointer items-center gap-3 text-ink">
-              <input type="radio" class="size-6 accent-action" [value]="reason.value" [formField]="reportForm.reason" />
-              {{ reason.label }}
+            <label class="tal-ops-choice">
+              <input type="radio" class="size-6 shrink-0 accent-action" [value]="reason.value" [formField]="reportForm.reason" />
+              <span>
+                <span class="block font-semibold">{{ reason.label }}</span>
+                @if (reason.hint) {
+                  <span class="block text-sm text-muted-ink">{{ reason.hint }}</span>
+                }
+              </span>
             </label>
           }
 
-          <label class="mt-3 block font-medium text-ink" for="failure-note">
-            Note {{ otherSelected() ? '(required)' : '(optional)' }}
-          </label>
-          <textarea
-            id="failure-note"
-            rows="3"
-            class="tal-input mt-1 w-full"
-            aria-describedby="failure-note-count"
-            [formField]="reportForm.note"
-            [attr.aria-invalid]="showError() && noteInvalid() ? 'true' : null"
-          ></textarea>
-          <p id="failure-note-count" class="mt-1 text-end text-sm text-muted-ink">{{ noteLength() }}/{{ noteMax }}</p>
+          @if (reasonChosen()) {
+            <div>
+              <label class="block font-semibold" for="failure-note">
+                Note {{ otherSelected() ? '(required)' : '(optional)' }}
+              </label>
+              <textarea
+                id="failure-note"
+                rows="2"
+                class="tal-input mt-1 w-full"
+                aria-describedby="failure-message failure-note-count"
+                [formField]="reportForm.note"
+                [attr.aria-invalid]="showError() && noteInvalid() ? 'true' : null"
+              ></textarea>
+              <p id="failure-note-count" class="m-0 mt-1 text-end text-sm text-muted-ink">{{ noteLength() }}/{{ noteMax }}</p>
+            </div>
+          }
         </fieldset>
 
         @if (message(); as text) {
-          <p class="mt-3 font-semibold text-hibiscus" role="alert">{{ text }}</p>
+          <p id="failure-message" class="mt-3 font-semibold text-hibiscus" role="alert">{{ text }}</p>
         }
 
-        <div class="mt-5 flex flex-col gap-2">
-          <tal-button variant="secondary" (pressed)="cancel()">Keep the delivery</tal-button>
-          <tal-button type="submit" variant="destructive" [busy]="submitting()">Report the failure</tal-button>
+        <div class="mt-5 flex flex-col gap-3">
+          <tal-button class="tal-button--fluid" type="submit" variant="destructive" [busy]="submitting()">End order #{{ data.orderId }}</tal-button>
+          <tal-button class="tal-button--fluid" variant="secondary" [disabled]="submitting()" (pressed)="cancel()">Go back</tal-button>
         </div>
       </form>
     </div>
@@ -76,8 +86,9 @@ interface ReportModel {
 })
 export class FailureReportDialogComponent {
   private readonly dialogRef = inject<DialogRef<boolean>>(DialogRef);
-  private readonly data = inject<FailureReportDialogData>(DIALOG_DATA);
+  protected readonly data = inject<FailureReportDialogData>(DIALOG_DATA);
 
+  protected readonly customer = capitalized(this.data.customer);
   protected readonly reasons = REASONS;
   protected readonly noteMax = NOTE_MAX;
 
@@ -100,6 +111,8 @@ export class FailureReportDialogComponent {
   private readonly serverMessage = signal('');
   protected readonly submitting = signal(false);
 
+  /** The note appears once there is something to add it to. */
+  protected readonly reasonChosen = computed(() => this.model().reason !== '');
   protected readonly otherSelected = computed(() => this.model().reason === 'Other');
   protected readonly noteLength = computed(() => this.model().note.length);
   protected readonly noteInvalid = computed(() => this.reportForm.note().invalid());
@@ -126,8 +139,11 @@ export class FailureReportDialogComponent {
 
     const trimmed = note.trim();
     this.submitting.set(true);
+    // Escape or a tap outside would hide a refusal, and the agent's words with it.
+    this.dialogRef.disableClose = true;
     const outcome = await this.data.submit({ reasonCode: reason, note: trimmed === '' ? null : trimmed });
     this.submitting.set(false);
+    this.dialogRef.disableClose = false;
 
     if (outcome.kind === 'close') {
       this.dialogRef.close(true);

@@ -86,7 +86,7 @@ describe('Delivery agent access', () => {
     await harness.navigateByUrl('/queue');
 
     expect(router.url).toBe('/queue');
-    expect(root().querySelector('main h1')?.textContent?.trim()).toBe('Queue');
+    expect(root().querySelector('main h1')?.textContent?.trim()).toBe('Work');
     expect(auth.signIn).not.toHaveBeenCalled();
   });
 

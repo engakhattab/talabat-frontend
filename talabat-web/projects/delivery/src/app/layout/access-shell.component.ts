@@ -22,7 +22,7 @@ import { ButtonComponent, LogoComponent } from '@talabat/shared-ui';
           <tal-button class="ms-auto" variant="ghost" (pressed)="signOut()">Sign out</tal-button>
         }
       </header>
-      <main id="main-content" class="tal-ops-main">
+      <main id="main-content" class="tal-ops-main tal-ops-body">
         <router-outlet />
       </main>
     </div>

@@ -95,7 +95,7 @@ describe('Delivery Agent Application page', () => {
   it('shows a pending application as under review, without promising a time', async () => {
     await open(() => of({ applicationStatus: 'PendingApproval' }));
 
-    expect(heading()).toMatch(/under review/i);
+    expect(heading()).toMatch(/we’re reading your application/i);
     const copy = root().querySelector('main')?.textContent ?? '';
     expect(copy).not.toMatch(/\d|\bday|\bhour|\bweek|\bminute|\bsoon\b|\bwithin\b|\bshortly\b/i);
   });
@@ -114,18 +114,19 @@ describe('Delivery Agent Application page', () => {
   it('gives an approved applicant whose token lacks the role one Continue that signs in again', async () => {
     await open(() => of({ applicationStatus: 'Approved' }));
 
-    expect(heading()).toMatch(/approved/i);
-    expect(heading()).not.toMatch(/not approved/i);
+    expect(heading()).toBe('You’re in!');
 
     button('Continue')?.click();
 
     expect(auth.signIn).toHaveBeenCalledExactlyOnceWith('/queue');
   });
 
-  it('tells a person with no application that this account has none, with Sign out only', async () => {
+  it('tells a person without an application how to apply, with Sign out only', async () => {
     await open(() => throwError(() => failure(DeliveryErrorCode.DeliveryAgentApplicationNotFound, 404)));
 
-    expect(heading()).toMatch(/no delivery agent application/i);
+    expect(heading()).toMatch(/this isn’t an agent account/i);
+    const copy = root().querySelector('main')?.textContent ?? '';
+    expect(copy).toMatch(/to apply, sign out and choose “Create an account” with another email/i);
     expect(buttonLabels()).toEqual(['Sign out']);
     expect(root().querySelectorAll('main a')).toHaveLength(0);
   });
@@ -146,6 +147,6 @@ describe('Delivery Agent Application page', () => {
     await harness.fixture.whenStable();
 
     expect(getApplication).toHaveBeenCalledTimes(2);
-    expect(heading()).toMatch(/under review/i);
+    expect(heading()).toMatch(/we’re reading your application/i);
   });
 });

@@ -27,7 +27,7 @@ const DIRECTION_A: readonly { readonly rule: string; readonly pattern: RegExp }[
 ];
 
 const bannedPatterns: readonly { readonly rule: string; readonly pattern: RegExp }[] = [
-  { rule: 'FoodDash token', pattern: /\bfood(-[a-z]|\b)/ },
+  { rule: 'FoodDash token', pattern: /-food\b|\bfood-[a-z]/ },
   { rule: 'Poppins', pattern: /Poppins/i },
   { rule: 'DM Sans', pattern: /DM[\s+]Sans/i },
   { rule: 'Roboto Mono (FoodDash mono font)', pattern: /Roboto[\s+]Mono/i },

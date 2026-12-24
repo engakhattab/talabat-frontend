@@ -85,6 +85,9 @@
   /* Operations skin: every target 56px, the primary lifecycle action (shared size="lg" button) 64px. */
   --tal-touch-target: 3.5rem;
   --tal-touch-target-lg: 4rem;
+  /* The rider's skin in the scooter drawing, the one colour outside the palette (DESIGN.md §10). */
+  --rider-skin: #b9775a;
+  --rider-skin-shade: #a8674b;
   /* A white gap, then plum: visible on every colour, hibiscus included (DESIGN.md §2.1). */
   --tal-focus-ring: 0 0 0 2px var(--color-canvas), 0 0 0 5px var(--color-ink);
   /* A work app: plum acts, so hibiscus always means trouble (DESIGN.md §2). */
@@ -188,6 +191,11 @@ a:focus-visible {
   box-shadow: var(--tal-focus-ring);
 }
 
+/* The dark ring of the page would disappear on the dark header. */
+.tal-ops-header :focus-visible {
+  box-shadow: 0 0 0 2px var(--color-night), 0 0 0 5px var(--color-canvas);
+}
+
 @layer components {
   /* Mobile-first for about 320-430px; wider screens show the same handset-width column, centred. */
   .tal-ops-shell {
@@ -203,15 +211,262 @@ a:focus-visible {
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    min-block-size: 4.5rem;
+    min-block-size: calc(5rem + env(safe-area-inset-top));
     padding-inline: 1rem;
     padding-block-start: env(safe-area-inset-top);
   }
 
-  .tal-ops-main {
+  .tal-ops-header__title {
+    margin: 0;
+    outline: none;
+    overflow-wrap: anywhere;
+    font-family: var(--font-display);
+    font-size: 1.5rem;
+    font-weight: 800;
+    line-height: 1.1;
+  }
+
+  .tal-ops-header__small {
+    margin: 0;
+    color: var(--tal-color-text-muted);
+    font-size: 0.875rem;
+  }
+
+  .tal-ops-header__number {
+    flex: none;
+    color: var(--color-saffron);
+    font-size: 1.5rem;
+    font-weight: 700;
+  }
+
+  .tal-ops-header__tile {
+    display: grid;
+    flex: none;
+    inline-size: 3rem;
+    block-size: 3rem;
+    place-items: center;
+    border-radius: var(--radius-tal-md);
+    background: var(--color-saffron);
+    color: var(--color-ink);
+  }
+
+  /* The switch (DESIGN.md §5.3): 52 × 31px inside a full-size target, with the word beside it. */
+  .tal-ops-switch {
+    display: inline-flex;
+    flex: none;
+    min-block-size: var(--tal-touch-target);
+    min-inline-size: 6.5rem;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.75rem;
+    border-radius: var(--radius-tal-md);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .tal-ops-switch:disabled {
+    cursor: progress;
+  }
+
+  .tal-ops-switch__track {
+    display: flex;
+    inline-size: 3.25rem;
+    block-size: 1.9375rem;
+    align-items: center;
+    border: 1.5px solid var(--color-edge);
+    border-radius: 9999px;
+    background: var(--color-switch-off);
+    padding: 0.125rem;
+  }
+
+  .tal-ops-switch__track::before {
+    content: '';
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
+    border-radius: 9999px;
+    background: var(--color-canvas);
+  }
+
+  .tal-ops-switch[aria-checked='true'] .tal-ops-switch__track {
+    justify-content: flex-end;
+    border-color: transparent;
+    background: var(--color-mint);
+  }
+
+  .tal-ops-main,
+  .tal-ops-main > :not(router-outlet) {
+    display: flex;
+    min-inline-size: 0;
     flex: 1;
-    padding-block: 1.25rem;
+    flex-direction: column;
+  }
+
+  .tal-ops-main > router-outlet {
+    display: none;
+  }
+
+  /* Everything of a page below its header. It fills the screen, so the last block can sit in thumb reach. */
+  .tal-ops-body {
+    display: flex;
+    min-inline-size: 0;
+    flex: 1;
+    flex-direction: column;
+    padding: 1.25rem 1rem;
+  }
+
+  /* A page without a dark header starts below the notch by itself. */
+  .tal-ops-body--first {
+    padding-block-start: calc(1.25rem + env(safe-area-inset-top));
+  }
+
+  .tal-ops-title {
+    margin: 0;
+    outline: none;
+    overflow-wrap: anywhere;
+    font-family: var(--font-display);
+    font-size: 1.5rem;
+    font-weight: 800;
+    line-height: 1.1;
+  }
+
+  /* The answer to the question of the screen. */
+  .tal-ops-big {
+    margin: 0;
+    outline: none;
+    overflow-wrap: anywhere;
+    font-family: var(--font-display);
+    font-size: 2.25rem;
+    font-weight: 800;
+    line-height: 1.05;
+  }
+
+  /* The bag's number and the cash: readable at arm's length, and never wider than a 320px phone. */
+  .tal-ops-huge {
+    margin: 0;
+    font-family: var(--font-display);
+    /* A number never breaks over two lines, so a long one gets smaller: --characters says how long it is. */
+    font-size: min(7.5rem, calc(min(100vw, 30rem) * 1.3 / max(var(--characters), 4)));
+    font-weight: 800;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .tal-ops-back {
+    display: grid;
+    flex: none;
+    inline-size: var(--tal-touch-target);
+    block-size: var(--tal-touch-target);
+    margin-inline: -0.75rem -0.5rem;
+    place-items: center;
+    border-radius: var(--radius-tal-md);
+    cursor: pointer;
+  }
+
+  .tal-ops-card {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-block-end: 0;
+    border-radius: var(--radius-tal-lg);
+    padding: 1rem;
+  }
+
+  .tal-ops-card--saffron {
+    background: var(--color-saffron-tint);
+  }
+
+  .tal-ops-card--mint {
+    background: var(--color-mint-tint);
+    color: var(--color-mint-deep);
+  }
+
+  .tal-ops-text-button {
+    min-block-size: var(--tal-touch-target);
+    border-radius: var(--radius-tal-sm);
     padding-inline: 1rem;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 0.25rem;
+    cursor: pointer;
+  }
+
+  .tal-ops-text-button:disabled {
+    color: var(--color-muted-ink);
+    cursor: not-allowed;
+    text-decoration: none;
+  }
+
+  .tal-ops-ending {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+    padding: calc(2.5rem + env(safe-area-inset-top)) 1rem 2.5rem;
+    text-align: center;
+  }
+
+  .tal-dialog-card {
+    padding: 1.5rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom));
+  }
+
+  .tal-ops-choice {
+    display: flex;
+    min-block-size: 3.75rem;
+    align-items: center;
+    gap: 0.75rem;
+    border: 1.5px solid var(--color-edge);
+    border-radius: var(--radius-tal-md);
+    padding: 0.5rem 1rem;
+    cursor: pointer;
+  }
+
+  .tal-ops-choice:has(input:checked) {
+    border-color: var(--color-ink);
+    box-shadow: inset 0 0 0 1px var(--color-ink);
+  }
+
+  .tal-ops-list-head {
+    display: flex;
+    min-block-size: 4.5rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .tal-ops-state {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    padding-block: 1.5rem;
+    text-align: center;
+  }
+
+  /* Gone, or as it was before the connection dropped: grey, and still readable. */
+  .tal-ops-grey {
+    display: block;
+    color: var(--color-muted-ink);
+    filter: grayscale(1);
+  }
+
+  /* Stands where the button was, in the same height. */
+  .tal-ops-taken {
+    display: grid;
+    min-block-size: var(--tal-touch-target);
+    margin: 0.75rem 0 0;
+    place-items: center;
+    font-weight: 600;
+  }
+
+  /* The name of the app and Sign out: on every screen, below the work, so the header is free for the one question. */
+  .tal-ops-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-block-start: 1px solid var(--color-line);
+    padding-inline: 1rem 0;
   }
 
   .tal-ops-page-title {
