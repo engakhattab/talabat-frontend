@@ -13,12 +13,10 @@ source of truth, in two parts (constitution Principle VIII, [ADR-0003](../docs/a
   other one in the same PR.
 - **A board isn't a feature list.** Boards show the finished product, so some parts have no API yet. Leave those out.
   Never fake them with invented data.
-- **For Phase 6b, look at boards 60 to 68.** They show only what the APIs can send in the first version. The decisions
-  behind them are in [`specs/008-otlob-first-version/design.md`](../specs/008-otlob-first-version/design.md).
+- **Boards 60 to 68 show the first version,** which the Customer app, the Delivery app and the Identity pages follow. They
+  show only what the APIs can send. The decisions behind them are in
+  [`specs/008-otlob-first-version/design.md`](../specs/008-otlob-first-version/design.md).
 - No other design document may be followed.
-
-> **The code hasn't moved yet.** Until Phase 6b ships, `styles.css` in both apps still holds the previous design,
-> direction A. [§11](#11-moving-the-code-from-direction-a) says what to do in the meantime.
 
 ## 1. Character
 
@@ -376,38 +374,11 @@ The screens use everyday words. Code, APIs and docs keep the glossary terms (bac
 - Never show a status code, an enum name or a raw backend message.
 - Arabic is Egyptian and needs a native writer before it ships.
 
-## 11. Moving the code from direction A
-
-Phase 6b moves the code: T2 the tokens and shared parts, T3 to T6 the Customer screens, T7 the Delivery screens.
-**Delete this section at the Phase 6b gate.**
-
-- **Before Phase 6b ships,** a fix on `master` uses the tokens already in `styles.css`. Don't mix Otlob values into an
-  old screen. The old rules:
-  [last direction A version of this file](https://github.com/engakhattab/talabat-frontend/blob/4e45418cdfbe028891b1b53f767b66b1b251f5c4/talabat-web/DESIGN.md).
-- **New screens are Otlob from their first commit.**
-- Both apps change their tokens together, because `delivery/src/design-tokens.spec.ts` compares them.
-- Some tests encode direction A: the gradient ban, the chip colours and the button sizes. They change under ROADMAP
-  working rule 3, and the commit names ADR-0003.
-
-| Direction A | Otlob |
-|---|---|
-| `cream` | `canvas` |
-| `sand` | `soft` |
-| `muted` | `edge` |
-| `clay`, `clay-ink` | `hibiscus` |
-| `saffron-ink` | `saffron-deep` |
-| `open`, `open-ink` | `mint`, `mint-deep` |
-| `action-tint`, `action-line` | `hibiscus-tint`, `hibiscus` |
-| `ink`, `ink-hover`, `line`, `muted-ink`, `saffron` | The same names, new values |
-| `action`, `action-hover` | The same names, now set by each app |
-| `rounded-tal-sm`, `-md`, `-lg` | The same names, new values, plus `-xs` and `-xl` |
-| Fraunces | Baloo Bhaijaan 2 |
-| Pill buttons, `--spacing: 0.375rem` | Radius 16, `--spacing: 0.25rem` |
-
-## 12. Changing the design
+## 11. Changing the design
 
 Change the value here, in the report if it appears there, and in `styles.css`, all in one reviewed PR. A colour or a
 size needs no constitution amendment. Reversing a decision in ADR-0003 needs a new ADR.
+Both apps change their tokens together: `delivery/src/design-tokens.spec.ts` compares them.
 
 **Added in this file.** The boards don't show these, or draw them weaker, so change them freely if a better answer
 appears: the focus ring, `ink-hover` as a button hover, the `edge` border on inputs and on a switch that is off, 42px
