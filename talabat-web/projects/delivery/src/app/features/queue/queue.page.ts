@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { DeliveriesApiService, PendingDeliveryResponse } from '@talabat/api-delivery';
 import {
@@ -182,6 +182,7 @@ export class QueuePage {
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly queueNotice = inject(QueueNoticeStore);
   private readonly noticeBox = viewChild<ElementRef<HTMLElement>>('noticeBox');
   private readonly queueHeading = viewChild<ElementRef<HTMLElement>>('queueHeading');
   private readonly poller = createPollScheduler({
@@ -192,7 +193,7 @@ export class QueuePage {
   private inflight: Promise<void> | null = null;
 
   /** Starts with the message the Delivery screen left (delivered, given back, ended), if any. */
-  protected readonly notice = signal<WorkNotice | null>(inject(QueueNoticeStore).take());
+  protected readonly notice = signal<WorkNotice | null>(this.queueNotice.take());
   /** The server's list as last read, in the server's order. */
   private readonly latest = signal<readonly PendingDeliveryResponse[]>([]);
   /** The list on the screen, or null before the first read. */
@@ -200,6 +201,8 @@ export class QueuePage {
   protected readonly queueState = signal<QueueLoadState>('loading');
   /** The delivery whose claim is in flight; while set, no other claim can start. */
   protected readonly claimingId = signal<number | null>(null);
+  /** A claim whose answer got lost, until the server can say who has that delivery. */
+  private unsureClaim: number | null = null;
   /** The queue read refused this account (403). */
   private readonly queueDenied = signal(false);
   /** Either read was refused with 403: the access-unavailable view, with no retry (specs/007, test 32). */
@@ -233,6 +236,10 @@ export class QueuePage {
   });
 
   constructor() {
+    // The answer to the last step may come after the agent opened this screen.
+    effect(() => {
+      if (this.queueNotice.waiting() !== null) this.notice.set(this.queueNotice.take());
+    });
     void this.availability.refresh();
     void this.loadQueue();
   }
@@ -271,8 +278,16 @@ export class QueuePage {
         code === DeliveryErrorCode.AgentNotAvailableException ? Promise.resolve() : this.reloadQueue(),
         code === DeliveryErrorCode.DeliveryAlreadyAssignedException ? Promise.resolve() : this.availability.refresh(),
       ]);
-      this.notice.set(arrived === 'unknown' ? UNKNOWN_CLAIM : claimNotice(code));
-      if (code === DeliveryErrorCode.DeliveryAlreadyAssignedException) this.grey(deliveryId);
+      if (arrived === 'unknown') {
+        this.unsureClaim = deliveryId;
+        this.notice.set(UNKNOWN_CLAIM);
+      } else {
+        const gone = this.queueState() === 'loaded' && !this.isWaiting(deliveryId);
+        // Two agents tapped at the same moment: the server answers with a conflict, and the delivery is gone.
+        const taken = code === DeliveryErrorCode.ConcurrencyConflict && gone;
+        this.notice.set(claimNotice(taken ? DeliveryErrorCode.DeliveryAlreadyAssignedException : code));
+        if (gone || code === DeliveryErrorCode.DeliveryAlreadyAssignedException) this.grey(deliveryId);
+      }
       this.focusAfterRender(this.noticeBox);
     } finally {
       this.claimingId.set(null);
@@ -305,6 +320,7 @@ export class QueuePage {
     }
     this.refreshFailed.set(!ok && this.shown() !== null);
     this.poller.settled(ok);
+    if (ok && this.claimingId() === null) await this.settleUnsureClaim();
   }
 
   /** Every card keeps its place. Only an empty screen takes the new list at once: nothing on it can be tapped. */
@@ -320,12 +336,33 @@ export class QueuePage {
       shown.map((item) => {
         const delivery = byId.get(item.delivery.id);
         // The one this agent is claiming leaves the list too, and nobody else took it.
-        return { delivery: delivery ?? item.delivery, taken: delivery === undefined && item.delivery.id !== this.claimingId() };
+        const mayBeMine = item.delivery.id === this.claimingId() || item.delivery.id === this.unsureClaim;
+        return { delivery: delivery ?? item.delivery, taken: delivery === undefined && !mayBeMine };
       }),
     );
   }
 
-  /** The server named this delivery as someone else's, whatever an older list said. */
+  private isWaiting(deliveryId: number): boolean {
+    return this.latest().some((delivery) => delivery.id === deliveryId);
+  }
+
+  /** The connection is back: find out what became of the claim whose answer got lost. */
+  private async settleUnsureClaim(): Promise<void> {
+    const deliveryId = this.unsureClaim;
+    if (deliveryId === null) return;
+    const arrived = await this.claimArrived(deliveryId);
+    // The agent may have left, or tapped another card, while the server was asked.
+    if (arrived === 'unknown' || this.destroyRef.destroyed || this.claimingId() !== null) return;
+    this.unsureClaim = null;
+    if (arrived === 'yes') return this.openActiveDelivery();
+    if (!this.isWaiting(deliveryId)) this.grey(deliveryId);
+    if (this.notice() !== UNKNOWN_CLAIM) return;
+    this.notice.set(
+      claimNotice(this.isWaiting(deliveryId) ? DeliveryErrorCode.Unknown : DeliveryErrorCode.DeliveryAlreadyAssignedException),
+    );
+  }
+
+  /** This delivery is no longer there to take, whatever an older list said. */
   private grey(deliveryId: number): void {
     this.shown.update((shown) =>
       (shown ?? []).map((item) => (item.delivery.id === deliveryId ? { ...item, taken: true } : item)),

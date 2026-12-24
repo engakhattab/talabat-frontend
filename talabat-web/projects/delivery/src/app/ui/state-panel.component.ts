@@ -14,7 +14,6 @@ import { IconComponent } from './icon.component';
     @if (icon(); as name) {
       <tal-icon [name]="name" [size]="48" />
     }
-    <ng-content select="[state-picture]" />
     @if (level() === 1) {
       <h1 class="tal-ops-title">{{ heading() }}</h1>
     } @else {

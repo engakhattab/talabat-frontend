@@ -4,6 +4,7 @@ import { FormField, form, validate } from '@angular/forms/signals';
 import { FulfillmentReasonCode } from '@talabat/api-delivery';
 import { ButtonComponent } from '@talabat/shared-ui';
 
+import { capitalized } from './capitalized';
 import { FailureReportDialogData } from './failure-report-dialog-data';
 
 /** The note limit of backend rule BR-FUL-009 (`FulfillmentReasons.MaxNoteLength`). */
@@ -62,7 +63,7 @@ interface ReportModel {
                 id="failure-note"
                 rows="2"
                 class="tal-input mt-1 w-full"
-                aria-describedby="failure-note-count"
+                aria-describedby="failure-message failure-note-count"
                 [formField]="reportForm.note"
                 [attr.aria-invalid]="showError() && noteInvalid() ? 'true' : null"
               ></textarea>
@@ -72,7 +73,7 @@ interface ReportModel {
         </fieldset>
 
         @if (message(); as text) {
-          <p class="mt-3 font-semibold text-hibiscus" role="alert">{{ text }}</p>
+          <p id="failure-message" class="mt-3 font-semibold text-hibiscus" role="alert">{{ text }}</p>
         }
 
         <div class="mt-5 flex flex-col gap-3">
@@ -87,7 +88,7 @@ export class FailureReportDialogComponent {
   private readonly dialogRef = inject<DialogRef<boolean>>(DialogRef);
   protected readonly data = inject<FailureReportDialogData>(DIALOG_DATA);
 
-  protected readonly customer = this.data.customer.charAt(0).toUpperCase() + this.data.customer.slice(1);
+  protected readonly customer = capitalized(this.data.customer);
   protected readonly reasons = REASONS;
   protected readonly noteMax = NOTE_MAX;
 
@@ -138,8 +139,11 @@ export class FailureReportDialogComponent {
 
     const trimmed = note.trim();
     this.submitting.set(true);
+    // Escape or a tap outside would hide a refusal, and the agent's words with it.
+    this.dialogRef.disableClose = true;
     const outcome = await this.data.submit({ reasonCode: reason, note: trimmed === '' ? null : trimmed });
     this.submitting.set(false);
+    this.dialogRef.disableClose = false;
 
     if (outcome.kind === 'close') {
       this.dialogRef.close(true);

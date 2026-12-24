@@ -33,9 +33,13 @@ import { IconComponent } from '../../ui/icon.component';
         <span class="tal-ops-header__tile"><tal-icon [name]="status() === 'Suspended' ? 'lock' : 'bike'" [size]="28" /></span>
         <div class="min-w-0 flex-1">
           <h1 class="tal-ops-header__title">{{ words().heading }}</h1>
-          <p class="tal-ops-header__small">{{ words().detail }}</p>
+          <p class="tal-ops-header__small" [attr.role]="state() === 'failed' ? 'alert' : null">
+            {{ state() === 'failed' ? 'We couldn’t check. This may be old.' : words().detail }}
+          </p>
         </div>
-        @if (switchable()) {
+        @if (state() === 'failed') {
+          <tal-button variant="secondary" (pressed)="retry.emit()">Try again</tal-button>
+        } @else if (switchable()) {
           <button
             type="button"
             role="switch"

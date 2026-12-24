@@ -1,6 +1,8 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { AuthStore } from '@talabat/core-auth';
 
+import { PhoneStorage } from '../storage/phone-storage';
+
 const STORAGE_KEY = 'otlob.delivery.at-the-door';
 
 interface Door {
@@ -15,7 +17,8 @@ interface Door {
 @Injectable({ providedIn: 'root' })
 export class DoorStore {
   private readonly auth = inject(AuthStore);
-  private readonly door = signal<Door | null>(readDoor());
+  private readonly storage = inject(PhoneStorage);
+  private readonly door = signal<Door | null>(this.read());
 
   isAt(deliveryId: number): boolean {
     const door = this.door();
@@ -26,32 +29,16 @@ export class DoorStore {
     const agent = this.auth.user()?.subject;
     if (agent === undefined) return;
     this.door.set({ agent, deliveryId });
-    write(JSON.stringify(this.door()));
+    this.storage.write(STORAGE_KEY, this.door());
   }
 
   leave(): void {
     this.door.set(null);
-    write(null);
+    this.storage.write(STORAGE_KEY, null);
   }
-}
 
-/** A browser may refuse storage (private mode, full). Then the door is remembered until the page is closed. */
-function write(value: string | null): void {
-  try {
-    if (value === null) localStorage.removeItem(STORAGE_KEY);
-    else localStorage.setItem(STORAGE_KEY, value);
-  } catch {
-    // Nothing to do: the signal still holds it.
-  }
-}
-
-function readDoor(): Door | null {
-  try {
-    const value: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
-    if (typeof value !== 'object' || value === null || !('agent' in value) || !('deliveryId' in value)) return null;
-    const { agent, deliveryId } = value;
+  private read(): Door | null {
+    const { agent, deliveryId } = this.storage.read(STORAGE_KEY) ?? {};
     return typeof agent === 'string' && typeof deliveryId === 'number' ? { agent, deliveryId } : null;
-  } catch {
-    return null;
   }
 }

@@ -1,7 +1,7 @@
 import { DeliveryHistoryResponse } from '@talabat/api-delivery';
 import { formatDateTime } from '@talabat/shared-util';
 
-export interface HistoryDay {
+interface HistoryDay {
   readonly title: string;
   readonly deliveries: readonly DeliveryHistoryResponse[];
 }

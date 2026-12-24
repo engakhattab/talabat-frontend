@@ -1,11 +1,10 @@
 import { DeliveryError } from '../../core/errors/delivery-error';
 import { DeliveryErrorCode } from '../../core/errors/delivery-error-code';
+import { CONNECTION_LOST } from '../../ui/connection-lost';
 
 /** The message after a refused or failed step (specs/007 D16, D22): the typed code only, never the status or text. */
 export function stepNotice(error: DeliveryError | null): string {
-  if (error?.isNetworkError) {
-    return 'We couldn’t reach the server. Look at your connection, then try again.';
-  }
+  if (error?.isNetworkError) return CONNECTION_LOST;
   switch (error?.code) {
     case DeliveryErrorCode.FulfillmentNotReady:
       return 'The kitchen isn’t ready yet. Wait for the bag.';

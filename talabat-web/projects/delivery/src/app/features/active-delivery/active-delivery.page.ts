@@ -12,6 +12,7 @@ import {
   DialogService,
   ErrorStateComponent,
   OrderRingComponent,
+  OrderRingSegments,
   SlideComponent,
   SpinnerComponent,
   TicketComponent,
@@ -26,11 +27,15 @@ import { DeliveryError } from '../../core/errors/delivery-error';
 import { DeliveryErrorCode } from '../../core/errors/delivery-error-code';
 import { isAccessDenied } from '../../core/errors/is-access-denied';
 import { isDeliveryError } from '../../core/errors/is-delivery-error';
+import { LastDelivery } from '../../core/last-delivery/last-delivery';
+import { LastDeliveryStore } from '../../core/last-delivery/last-delivery.store';
 import { QueueNotice } from '../../core/notices/queue-notice';
 import { QueueNoticeStore } from '../../core/notices/queue-notice.store';
 import { createPollScheduler } from '../../core/polling/poll-scheduler';
 import { AccessUnavailableComponent } from '../../ui/access-unavailable.component';
+import { capitalized } from '../../ui/capitalized';
 import { CashPipe } from '../../ui/cash.pipe';
+import { CONNECTION_LOST } from '../../ui/connection-lost';
 import { FailureReportDialogComponent } from '../../ui/failure-report-dialog.component';
 import { FailureReportDialogData } from '../../ui/failure-report-dialog-data';
 import { FailureReportOutcome } from '../../ui/failure-report-outcome';
@@ -39,7 +44,8 @@ import { kitchenStage } from '../../ui/kitchen-stage';
 import { StaleNoticeComponent } from '../../ui/stale-notice.component';
 import { StatePanelComponent } from '../../ui/state-panel.component';
 import { AddressBlockComponent } from './address-block.component';
-import { Ending, endingOf } from './ending';
+import { Ending } from './ending';
+import { endingOf } from './ending-of';
 import { ReleaseDialogComponent } from './release-dialog.component';
 import { StepHeaderComponent } from './step-header.component';
 import { stepNotice } from './step-notice';
@@ -286,6 +292,7 @@ export class ActiveDeliveryPage {
   private readonly deliveriesApi = inject(DeliveriesApiService);
   private readonly availability = inject(AvailabilityStore);
   private readonly door = inject(DoorStore);
+  private readonly lastDelivery = inject(LastDeliveryStore);
   private readonly queueNotice = inject(QueueNoticeStore);
   private readonly router = inject(Router);
   private readonly dialog = inject(DialogService);
@@ -319,7 +326,7 @@ export class ActiveDeliveryPage {
   /** The delivery is gone, and this is why. */
   protected readonly ending = signal<Ending | null>(null);
   /** How far the order had got when it was last seen. */
-  protected readonly endingSegments = signal<0 | 1 | 2 | 3 | 4>(0);
+  protected readonly endingSegments = signal<OrderRingSegments>(0);
   /** The server refused this account (403): the access-unavailable view, with no retry (specs/007, test 32). */
   protected readonly accessDenied = computed(() => this.loadState() === 'denied');
   /** A re-read failed while an older state is shown. */
@@ -357,7 +364,7 @@ export class ActiveDeliveryPage {
     const current = this.delivery();
     const kitchen = this.kitchen();
     const place = current?.restaurantName ?? '';
-    const customer = this.customer().charAt(0).toUpperCase() + this.customer().slice(1);
+    const customer = capitalized(this.customer());
     const floor = current?.dropOffFloor?.trim();
     const cooking = { filled: kitchen.filled, ready: kitchen.state === 'ready' };
     switch (this.step()) {
@@ -536,7 +543,7 @@ export class ActiveDeliveryPage {
   private async stillStandsAt(before: ActiveDeliveryResponse): Promise<boolean> {
     await this.reload();
     if (this.uncertain) {
-      this.notice.set('We couldn’t reach the server. Look at your connection, then try again.');
+      this.notice.set(CONNECTION_LOST);
       return false;
     }
     return this.delivery()?.status === before.status;
@@ -551,6 +558,7 @@ export class ActiveDeliveryPage {
   /** The delivery is over for this agent: go to Work, which shows the message. */
   private async leaveForWork(notice: QueueNotice): Promise<void> {
     this.door.leave();
+    this.lastDelivery.forget();
     this.queueNotice.leave(notice);
     // The agent may have opened another tab meanwhile: Work shows the message when they go there.
     if (this.destroyRef.destroyed) return;
@@ -577,13 +585,16 @@ export class ActiveDeliveryPage {
       const current = await firstValueFrom(this.deliveriesApi.getActiveDelivery());
       if (startedAt !== this.commandCount) return;
       this.readAt.set(Date.now());
+      // A message about the step before says nothing about this one.
+      if (current.status !== this.delivery()?.status) this.notice.set('');
       this.delivery.set(current);
+      this.lastDelivery.remember(current);
       this.ending.set(null);
       this.loadState.set('loaded');
     } catch (error) {
       if (startedAt !== this.commandCount) return;
       if (isDeliveryError(error) && error.code === DeliveryErrorCode.DeliveryNotFound) {
-        const last = this.delivery();
+        const last = this.delivery() ?? this.lastDelivery.forThisAgent();
         this.refreshFailed.set(false);
         this.poller.settled(true, false);
         if (last === null) this.loadState.set('none');
@@ -604,8 +615,8 @@ export class ActiveDeliveryPage {
     this.poller.settled(ok, !ok || this.step() !== 'nothing');
   }
 
-  /** The delivery on the screen is no longer active (specs/008 D25): History says what became of it. */
-  private async explainWhereItWent(last: ActiveDeliveryResponse): Promise<void> {
+  /** The delivery this agent last saw is no longer active (specs/008 D25): History says what became of it. */
+  private async explainWhereItWent(last: LastDelivery): Promise<void> {
     const wayOut = this.lostWayOut;
     const [history] = await Promise.all([this.readHistory(), this.availability.refresh()]);
     const record = history?.find((entry) => entry.id === last.id) ?? null;
@@ -616,8 +627,11 @@ export class ActiveDeliveryPage {
     // An order given back isn't in History (D28), so its absence there is the answer.
     if (wayOut === 'release' && history !== null && record === null) return this.leaveForWork(releasedNotice(last));
 
+    // Nobody read it: the next visit says it.
+    if (this.destroyRef.destroyed) return;
     this.door.leave();
-    this.endingSegments.set(this.header().filled);
+    this.lastDelivery.forget();
+    this.endingSegments.set(this.delivery() === null ? segmentsLastSeen(last) : this.header().filled);
     this.ending.set(endingOf(last, record));
     this.delivery.set(null);
     this.loadState.set('none');
@@ -661,16 +675,22 @@ function explainsItself(
   return isLost(error) && now.status !== before.status;
 }
 
-function deliveredNotice(delivery: ActiveDeliveryResponse, online: boolean): QueueNotice {
+/** The kitchen's progress isn't remembered over a reload, so before the pickup the ring claims nothing. */
+function segmentsLastSeen(last: LastDelivery): OrderRingSegments {
+  if (last.status === 'OutForDelivery') return 3;
+  return last.status === 'PickedUp' ? 2 : 0;
+}
+
+function deliveredNotice(delivery: LastDelivery, online: boolean): QueueNotice {
   const heading = `#${delivery.orderId} is delivered`;
   return online ? { kind: 'delivered', heading, detail: 'You’re online again' } : { kind: 'delivered', heading };
 }
 
-function releasedNotice(delivery: ActiveDeliveryResponse): QueueNotice {
+function releasedNotice(delivery: LastDelivery): QueueNotice {
   return { heading: `You gave order #${delivery.orderId} back`, detail: 'Another agent can take it now.' };
 }
 
-function closedNotice(delivery: ActiveDeliveryResponse): QueueNotice {
+function closedNotice(delivery: LastDelivery): QueueNotice {
   return { heading: `Order #${delivery.orderId} is closed`, detail: 'We saved why you couldn’t deliver it.' };
 }
 
@@ -679,7 +699,7 @@ function closedNotice(delivery: ActiveDeliveryResponse): QueueNotice {
  * moved on (the sheet closes and the page explains and re-reads).
  */
 function failureKeepMessage(error: DeliveryError | null): string | null {
-  if (error?.isNetworkError) return 'We couldn’t reach the server. Look at your connection, then try again.';
+  if (error?.isNetworkError) return CONNECTION_LOST;
   switch (error?.code) {
     case DeliveryErrorCode.ReasonCodeNotAllowedException:
     case DeliveryErrorCode.ReasonCodeRequiredException:
