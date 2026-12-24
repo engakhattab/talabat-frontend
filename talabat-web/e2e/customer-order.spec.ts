@@ -198,7 +198,7 @@ test('a dish that runs out while the tray is open is refused, stays on the tray 
 
     await page.goto(`${E2E_SPA_URL}/restaurants`);
     await signInViaIdentity(page, credentials, '/restaurants');
-    await expect(page.getByText(prepared.customer.displayName, { exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Your tray, empty', exact: true })).toBeVisible();
 
     const baselineOrders = await readOrderIds(page);
 
@@ -221,7 +221,7 @@ test('a dish that runs out while the tray is open is refused, stays on the tray 
     await expect(main.getByRole('heading', { name: negativeProduct.name, exact: true })).toBeVisible();
     await expect(sendButton(page)).toHaveCount(0);
     await expect(main.getByRole('button', { name: `Take off ${negativeProduct.name} to go on` })).toBeDisabled();
-    await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'You', exact: true })).toBeVisible();
     await assertAccessiblePage(page, testInfo, 'authenticated-tray-ran-out');
 
     // The menu says so by itself when the tray is opened again.
