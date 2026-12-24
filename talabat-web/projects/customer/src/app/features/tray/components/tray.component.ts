@@ -11,6 +11,7 @@ import { AddressSheetService } from '../../../core/delivery-address/address-shee
 import { DeliveryAddressStore } from '../../../core/delivery-address/delivery-address.store';
 import { AppErrorCode } from '../../../core/errors/app-error';
 import { adviceFor } from '../../../core/errors/error-advice';
+import { closedHeading } from '../../../core/kitchen/closed-heading';
 import { OrderAgainStore } from '../../../core/order-again/order-again.store';
 import { TrayStore } from '../tray.store';
 import { TrayLineComponent } from './tray-line.component';
@@ -120,7 +121,7 @@ import { TrayShapesComponent } from './tray-shapes.component';
           <div class="mt-3 flex items-center gap-3 rounded-tal-lg bg-canvas px-4 py-3 shadow-tal-sm">
             <tal-plate [open]="false" [size]="36" [label]="words" labelHidden aria-hidden="true" />
             <p class="min-w-0">
-              <b class="block font-semibold">{{ kitchen() ?? 'The kitchen' }} has closed</b>
+              <b class="block font-semibold">{{ closedHeading() }}</b>
               <span class="text-[0.8125rem]">Your tray will be here when it opens.</span>
             </p>
           </div>
@@ -315,6 +316,10 @@ export class TrayComponent {
   protected readonly orderAgainNews = computed(() => this.again.problem() ?? (this.hasDishes() ? this.again.missing() : null));
   protected readonly door = this.address.selected;
   protected readonly closedWords = this.tray.closedWords;
+  protected readonly closedHeading = computed(() => {
+    const closed = this.tray.closed();
+    return closed && closedHeading(this.kitchen() ?? 'The kitchen', closed.openState);
+  });
   protected readonly kitchen = computed(() => this.cart.cart()?.restaurantName ?? null);
   protected readonly kitchenLink = computed(() => {
     const id = this.cart.restaurantId();
@@ -362,8 +367,8 @@ export class TrayComponent {
   constructor() {
     void this.tray.open();
     effect(() => {
-      const kitchen = this.cart.restaurantId();
-      if (kitchen !== null) untracked(() => this.tray.meetKitchen(kitchen));
+      const kitchen = this.cart.isEmpty() ? null : this.cart.restaurantId();
+      untracked(() => (kitchen === null ? this.tray.leaveKitchen() : this.tray.meetKitchen(kitchen)));
     });
     afterRenderEffect(() => {
       this.view();

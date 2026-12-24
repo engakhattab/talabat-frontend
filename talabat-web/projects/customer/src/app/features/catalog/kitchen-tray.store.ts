@@ -1,6 +1,6 @@
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { MenuProductDto, MenuResponse } from '@talabat/api-customer';
+import { MenuProductDto, MenuResponse, RestaurantOpenState } from '@talabat/api-customer';
 import { AuthStore } from '@talabat/core-auth';
 
 import { CartStore } from '../../core/cart/cart.store';
@@ -8,6 +8,7 @@ import { DishWords } from '../../core/cart-entry/cart-entry-request';
 import { CartEntryCoordinator } from '../../core/cart-entry/cart-entry-coordinator.service';
 import { RememberedDishStore } from '../../core/cart-entry/remembered-dish.store';
 import { AppError, AppErrorCode } from '../../core/errors/app-error';
+import { closedHeading } from '../../core/kitchen/closed-heading';
 import { isClosed } from '../../core/kitchen/open-state-copy';
 import { firstNameOf } from '../../core/profile/first-name';
 import { ProfileStore } from '../../core/profile/profile.store';
@@ -107,7 +108,7 @@ export class KitchenTrayStore {
 
       const dish = menu.products.find((product) => product.id === chosen.productId);
       if (!dish) return this.tell('That dish isn’t on the menu any more', NOT_ADDED);
-      if (isClosed(menu)) return this.tell(`${menu.restaurantName} has closed`, NOT_ADDED);
+      if (isClosed(menu)) return this.tell(closedHeading(menu.restaurantName, menu.openState), NOT_ADDED);
       if (!dish.isAvailable) return this.tell(`${dish.name} ran out`, NOT_ADDED);
 
       const outcome = await this.coordinator.handle(chosen, wordsFor(menu, dish));
@@ -201,8 +202,9 @@ function whyNot(error: AppError | null, menu: MenuResponse, dish: MenuProductDto
     case AppErrorCode.ProductUnavailable:
       return [`${dish.name} ran out`, NOT_ADDED];
     case AppErrorCode.RestaurantClosed:
+      return [closedHeading(menu.restaurantName, RestaurantOpenState.OutsideOpeningHours), NOT_ADDED];
     case AppErrorCode.RestaurantInactive:
-      return [`${menu.restaurantName} has closed`, NOT_ADDED];
+      return [closedHeading(menu.restaurantName, RestaurantOpenState.ClosedForNow), NOT_ADDED];
     default:
       return [
         `We couldn’t add ${dish.name}`,

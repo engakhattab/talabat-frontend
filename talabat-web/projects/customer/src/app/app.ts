@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { AuthStore } from '@talabat/core-auth';
 
@@ -9,6 +9,12 @@ import { AuthStore } from '@talabat/core-auth';
   styleUrl: './app.css',
 })
 export class App {
-  protected readonly auth = inject(AuthStore);
+  private readonly auth = inject(AuthStore);
+
+  /** What is wrong with the session. A request the server refused belongs to the page that sent it, which says so. */
+  protected readonly problem = computed(() => {
+    const error = this.auth.error();
+    return error?.code === 'authorization_failed' ? null : error;
+  });
 }
 

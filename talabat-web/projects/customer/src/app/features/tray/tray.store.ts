@@ -36,10 +36,10 @@ interface Refusal {
   readonly restaurantId: number | null;
   readonly missing: ReadonlySet<number>;
   /** The words of a kitchen that takes no orders, or `null` when that wasn't the reason. */
-  readonly closedWords: string | null;
+  readonly closed: OpenHours | null;
 }
 
-const NOTHING_REFUSED: Refusal = { restaurantId: null, missing: new Set(), closedWords: null };
+const NOTHING_REFUSED: Refusal = { restaurantId: null, missing: new Set(), closed: null };
 
 /**
  * Sending the tray (specs/008, D8 to D11). The page and the column show this one store, so there is one sending, one
@@ -82,10 +82,16 @@ export class TrayStore {
   });
   private readonly missing = computed(() => this.lines().filter(({ problem }) => problem !== null));
 
+  /** The hours of the kitchen while it takes no orders, or `null` while it does. */
+  readonly closed = computed<OpenHours | null>(() => {
+    const menu = this.menus.menu();
+    return menu && isClosed(menu) ? menu : this.refusal().closed;
+  });
+
   /** "Opens at 10:00 AM" or "Closed for now", while the kitchen takes no orders. */
   readonly closedWords = computed(() => {
-    const menu = this.menus.menu();
-    return menu && isClosed(menu) ? openStateWords(menu) : this.refusal().closedWords;
+    const closed = this.closed();
+    return closed && (openStateWords(closed) ?? 'Closed');
   });
 
   /** "Changes when you take it off", while the total still has a dish that cannot be cooked. */
@@ -126,6 +132,11 @@ export class TrayStore {
   /** The tray belongs to a kitchen nobody asked about yet, because its first dish has just arrived. */
   meetKitchen(restaurantId: number): void {
     void this.menus.ensure(restaurantId);
+  }
+
+  /** The tray is empty. The next one may be from the same kitchen, much later. */
+  leaveKitchen(): void {
+    this.menus.forget();
   }
 
   async tryAgain(): Promise<void> {
@@ -203,9 +214,9 @@ export class TrayStore {
     const restaurantId = this.cart.restaurantId();
 
     if (code === AppErrorCode.RestaurantClosed || code === AppErrorCode.RestaurantInactive) {
-      this.lastRefusal.set({ restaurantId, missing: new Set(), closedWords: this.wordsOfClosed(code) });
+      this.lastRefusal.set({ restaurantId, missing: new Set(), closed: this.hoursOfClosed(code) });
     } else if (isUnavailableResponse(body)) {
-      this.lastRefusal.set({ restaurantId, missing: new Set(body.unavailableItems.map(({ productId }) => productId)), closedWords: null });
+      this.lastRefusal.set({ restaurantId, missing: new Set(body.unavailableItems.map(({ productId }) => productId)), closed: null });
       this.newsState.set({ title: 'Nothing was sent', detail: 'Something on your tray ran out.' });
     } else {
       this.newsState.set({ title: 'Nothing was sent', detail: whyNothingWasSent(code) });
@@ -217,14 +228,13 @@ export class TrayStore {
   }
 
   /** The hours come from the menu on the screen; the one that is read next may not arrive. */
-  private wordsOfClosed(code: AppErrorCode): string {
+  private hoursOfClosed(code: AppErrorCode): OpenHours {
     const menu = this.menus.menu();
-    const hours: OpenHours = {
+    return {
       openState: code === AppErrorCode.RestaurantInactive ? RestaurantOpenState.ClosedForNow : RestaurantOpenState.OutsideOpeningHours,
       opensAt: menu?.opensAt ?? '',
       closesAt: menu?.closesAt ?? '',
     };
-    return openStateWords(hours) ?? 'Closed';
   }
 
   private async readAgain(): Promise<void> {

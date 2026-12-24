@@ -3,7 +3,7 @@ import { AuthStore } from '@talabat/core-auth';
 
 import { PhoneStorage } from '../storage/phone-storage';
 
-const STORAGE_KEY = 'otlob.delivery.at-the-door';
+const STORAGE_KEY = 'talabat.delivery.at-the-door';
 
 interface Door {
   readonly agent: string;

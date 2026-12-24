@@ -12,14 +12,14 @@ import { RememberedDishStore } from '../../core/cart-entry/remembered-dish.store
     <main class="mx-auto grid min-h-[60vh] max-w-xl place-items-center px-3 py-8">
       <section class="text-center" aria-live="polite">
         @if (failed()) {
-          <h1 class="font-display text-xl font-semibold text-ink">Sign-in was not completed</h1>
-          <p class="mt-2 text-sm text-muted-ink">
+          <h1 class="tal-display m-0 text-[2.125rem]">Sign-in was not completed</h1>
+          <p class="mt-2 mb-0 text-muted-ink">
             The response could not be verified. Start sign-in again safely.
           </p>
-          <div class="mt-4"><tal-button (pressed)="retry()">Try sign-in again</tal-button></div>
+          <tal-button class="tal-button--fluid mt-5" size="lg" (pressed)="retry()">Try sign-in again</tal-button>
         } @else {
           <tal-spinner label="Completing sign-in" />
-          <h1 class="mt-3 font-display text-xl font-semibold text-ink">Completing sign-in</h1>
+          <h1 class="tal-display mt-3 mb-0 text-[1.625rem]">Completing sign-in</h1>
         }
       </section>
     </main>

@@ -13,6 +13,8 @@ export interface OidcAdapter {
   initialize(): Promise<OidcSession | null>;
   startSignIn(returnUrl: string): Promise<void>;
   completeSignInCallback(callbackUrl: string): Promise<OidcSession>;
+  /** A new token for the session that is there, without leaving the page, or `null` when that isn’t possible. */
+  renew(): Promise<OidcSession | null>;
   startSignOut(): Promise<void>;
   completeSignOutCallback(callbackUrl: string): Promise<void>;
   clearSession(): Promise<void>;

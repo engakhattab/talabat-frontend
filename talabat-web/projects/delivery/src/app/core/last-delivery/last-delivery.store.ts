@@ -4,7 +4,7 @@ import { AuthStore } from '@talabat/core-auth';
 import { PhoneStorage } from '../storage/phone-storage';
 import { LastDelivery } from './last-delivery';
 
-const STORAGE_KEY = 'otlob.delivery.last-delivery';
+const STORAGE_KEY = 'talabat.delivery.last-delivery';
 
 /**
  * The delivery this agent last saw as theirs and wasn't told the end of (specs/008 D25). When it disappears while they

@@ -288,6 +288,7 @@ export async function openApp(url: string, options: AppOptions = {}) {
   const tray = options.tray ?? new TrayServer();
   const signIn = vi.fn<(returnUrl: string) => Promise<void>>().mockResolvedValue(undefined);
   const askedToSignOut = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
+  const renew = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
   const subject = signal(options.subject ?? 'customer-1');
   const width = new BehaviorSubject(options.width ?? (options.wide ? 1024 : 390));
   const catalog = {
@@ -344,6 +345,7 @@ export async function openApp(url: string, options: AppOptions = {}) {
           user: () => (signedIn() ? { subject: subject(), displayName: null, roles: [] } : null),
           initialize: vi.fn().mockResolvedValue(undefined),
           signIn,
+          renew,
           signOut: askedToSignOut,
         },
       },
@@ -387,6 +389,7 @@ export async function openApp(url: string, options: AppOptions = {}) {
     button,
     tray,
     signIn,
+    renew,
     askedToSignOut,
     catalog,
     customer,

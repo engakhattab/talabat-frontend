@@ -7,6 +7,7 @@ import { firstValueFrom } from 'rxjs';
 
 import { CUSTOMER_AUTH_OPTIONS } from '../../../core/auth/customer-auth-options';
 import { AppError, AppErrorCode, asAppError, isUnclear } from '../../../core/errors/app-error';
+import { CartStore } from '../../../core/cart/cart.store';
 import { adviceFor } from '../../../core/errors/error-advice';
 import { ProfileStore } from '../../../core/profile/profile.store';
 import { Person, PersonFormComponent } from '../../../ui/person-form.component';
@@ -46,7 +47,10 @@ export class OnboardingPage implements OnInit {
   private readonly customerApi = inject(CustomerApiService);
   private readonly profileStore = inject(ProfileStore);
 
-  protected readonly signedIn = inject(AuthStore).isAuthenticated;
+  private readonly auth = inject(AuthStore);
+  private readonly cart = inject(CartStore);
+
+  protected readonly signedIn = this.auth.isAuthenticated;
   protected readonly adviceFor = adviceFor;
   protected readonly submitting = signal(false);
   protected readonly submitError = signal<AppError | null>(null);
@@ -89,7 +93,13 @@ export class OnboardingPage implements OnInit {
     else this.unopened.set(result.kind === 'error' ? result.error : asAppError(null));
   }
 
+  /** The server lets only a customer order, and the access from the sign-in is older than the profile. */
   private async goOn(): Promise<void> {
+    if (!(await this.auth.renew())) {
+      await this.auth.signIn(this.returnUrl());
+      return;
+    }
+    void this.cart.reload();
     await this.router.navigateByUrl(this.returnUrl(), { replaceUrl: true });
   }
 }

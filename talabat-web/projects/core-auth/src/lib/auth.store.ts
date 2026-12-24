@@ -56,6 +56,17 @@ export class AuthStore {
     return this.signInCallbackOperation;
   }
 
+  /**
+   * Fetches a new token for this session, for example after the account got a new role. Resolves to whether it worked;
+   * without one the session stays as it was.
+   */
+  async renew(): Promise<boolean> {
+    const session = await this.oidc.renew();
+    if (session === null) return false;
+    this.applySession(session);
+    return this.isAuthenticated();
+  }
+
   signOut(): Promise<void> {
     if (this.signOutOperation) return this.signOutOperation;
     this.signOutOperation = this.runSignOut();

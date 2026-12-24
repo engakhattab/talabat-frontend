@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { CartResponse, MenuResponse, ProfileResponse, RestaurantOpenState } from '@talabat/api-customer';
+import { CartResponse, MenuResponse, OrderSummaryDto, ProfileResponse, RestaurantOpenState } from '@talabat/api-customer';
 import { NEVER, Observable, Subject, of, throwError } from 'rxjs';
 
 import { AppErrorCode } from './core/errors/app-error';
@@ -565,6 +565,20 @@ describe('30: another address, this time', () => {
     expect(deliveredTo(app)).toEqual([{ deliveryAddressId: 92 }]);
   });
 
+  it('follows a new default, also after the old one was chosen here by hand', async () => {
+    const app = await openTray();
+    await app.press('Change the address');
+    await app.until(() => app.sheet());
+    await choose(app, '14, 26 July Street');
+    await app.press('Deliver here');
+    await app.until(() => !app.sheet());
+
+    await app.goTo('/profile');
+    await app.press('Make it the default 7, Brazil Street');
+    await app.goTo('/cart');
+    expect(app.text(app.host.querySelector('tal-ticket'))).toContain('7, Brazil Street');
+  });
+
   it('is the same choice behind "Deliver to" in the market', async () => {
     const app = await openApp('/restaurants', { signedIn: true, kitchens: [cairoGrill], tray: twoDishes() });
     const door = Array.from(app.host.querySelectorAll<HTMLButtonElement>('header button')).find((b) =>
@@ -702,20 +716,22 @@ describe('32: a kitchen that closed', () => {
   it('gives a paused kitchen no time anywhere', async () => {
     const app = await openTray({ menu: of(pausedMenu) });
 
+    expect(app.text()).toContain('Cairo Grill is closed for now');
+    expect(app.text()).not.toContain('has closed');
     expect(blockedWords(app)).toEqual(['Closed for now']);
     expect(app.text()).not.toMatch(/\d{1,2}:\d{2}/);
     expect(lines(app)).toHaveLength(2);
   });
 
   it.each([
-    [AppErrorCode.RestaurantClosed, 'Opens at 10:00 AM'],
-    [AppErrorCode.RestaurantInactive, 'Closed for now'],
-  ])('looks the same when only the server knew (%s)', async (code, words) => {
+    [AppErrorCode.RestaurantClosed, 'Cairo Grill has closed', 'Opens at 10:00 AM'],
+    [AppErrorCode.RestaurantInactive, 'Cairo Grill is closed for now', 'Closed for now'],
+  ])('looks the same when only the server knew (%s)', async (code, heading, words) => {
     const app = await openTray({ checkout: () => throwError(() => failure(422, code)) });
 
     await app.press(SEND);
 
-    expect(app.text()).toContain('Cairo Grill has closed');
+    expect(app.text()).toContain(heading);
     expect(blockedWords(app)).toEqual([words]);
     expect(lines(app)).toHaveLength(2);
     expect(app.catalog.getRestaurantMenu).toHaveBeenCalledTimes(2);
@@ -945,6 +961,24 @@ describe('34: never twice', () => {
     expect(app.text()).toContain(unknown);
   });
 
+  it('shows the order in the list as soon as it is known to have arrived', async () => {
+    const tray = twoDishes();
+    const summary: OrderSummaryDto = { ...sentOrder, itemCount: 3 };
+    const app = await openTray({
+      tray,
+      // The list is read before the order is there, and the tray is found empty after it.
+      history: () => (localStorage.length === 0 ? [summary] : []),
+      checkout: () => {
+        tray.empty();
+        return throwError(() => lostAnswer);
+      },
+    });
+    await app.press(SEND);
+    await app.goTo('/orders');
+
+    await app.until(() => app.text(app.host.querySelector('main')).includes('Cairo Grill'));
+  });
+
   it('shows an empty tray after that look when the order had arrived', async () => {
     const tray = twoDishes();
     const app = await openTray({
@@ -1141,6 +1175,17 @@ describe('35: the tray as a column', () => {
     await app.press(SEND);
     await app.until(() => app.url() === `/orders/${sentOrder.id}`);
     expect(app.checkout).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads the menu again for the first dish of the next tray: the one from before may be old', async () => {
+    const app = await inKitchen({ tray: new TrayServer().holds(7, plate.id, 1) });
+    await app.until(() => app.button(SEND));
+    await app.press('Take Mixed Grill Plate off your tray');
+    await app.until(() => app.text(app.column()).includes('Your tray is empty'));
+
+    app.catalog.getRestaurantMenu.mockReturnValue(of(closedMenu));
+    await app.press('Add Mixed Grill Plate to your tray');
+    await app.until(() => app.text(app.column()).includes('Cairo Grill has closed'));
   });
 
   it('counts a tap on the menu and a tap on the tray as two', async () => {

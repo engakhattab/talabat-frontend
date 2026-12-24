@@ -13,7 +13,7 @@ const deliveryStylesheet = join(workspaceRoot, deliveryRoot, 'styles.css');
 const customerStylesheet = join(workspaceRoot, 'projects/customer/src/styles.css');
 const scannedExtensions = ['.css', '.ts', '.html'];
 
-/** What DESIGN.md §11 retires. The old values are listed because a copied hex would survive a rename. */
+/** What the Otlob look replaced (ADR-0003). The old values are listed because a copied hex would survive a rename. */
 const DIRECTION_A: readonly { readonly rule: string; readonly pattern: RegExp }[] = [
   {
     rule: 'direction A token',

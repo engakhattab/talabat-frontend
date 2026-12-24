@@ -41,6 +41,11 @@ export class TrayMenuStore {
     return this.latest?.restaurantId === restaurantId ? this.latest.done : this.read(restaurantId);
   }
 
+  /** The next one who asks gets today’s answer, not the one from before. */
+  forget(): void {
+    this.latest = null;
+  }
+
   private async load(restaurantId: number): Promise<void> {
     this.readsState.update((reads) => reads + 1);
     let menu: MenuResponse | null = null;
