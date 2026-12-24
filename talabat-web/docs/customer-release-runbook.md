@@ -180,13 +180,14 @@ What the suite does, in order (serial: the agent holds one active delivery at a 
 
 1. `beforeAll`: `prepare`, then `prepare-delivery`. This creates the `notReady` (kitchen Accepted) and
    `readyForPickup` fixture orders and returns their delivery ids. Each queue card carries `data-delivery-id`.
-2. #67 runs on `notReady`: go offline, go online, claim, arrive. "Picked up" stays disabled and shows the kitchen
-   status. Then `advance-order --to ReadyForPickup` runs, and "Picked up" enables through the 10 s poll without a
-   reload. The scenario continues: out for delivery, then delivered. History shows the delivery as Delivered.
-3. #68 runs on `readyForPickup`: claim, then release. The delivery is back in the queue.
-4. #69: `prepare-delivery` heals the fixtures (`healed: true`), then the agent claims, arrives and picks up, and
-   reports a failure with the reason CustomerUnreachable. History shows "Delivery failed" and then "Reason: Customer
-   unreachable". The reason needs backend Talabat_API#63 (merged in PR #64).
+2. #67 runs on `notReady`: switch to Off and back to On, take the order, check the map link, arrive. "Wait for the
+   bag" stands where the slide will be. Then `advance-order --to ReadyForPickup` runs, and the slide "I have the bag"
+   appears through the 10 s poll without a reload. Half a drag sends nothing; the whole drag sends `picked-up` and
+   `out-for-delivery`. "I'm at the door", then Enter on "Cash in, food out". History shows "Delivered at …".
+3. #68 runs on `readyForPickup`: take it, then "Give this order back". The delivery is back in the list.
+4. #69: `prepare-delivery` heals the fixtures (`healed: true`), then the agent takes it, arrives, confirms "I have the
+   bag" with two taps, and ends the order because nobody answers. History shows "Not delivered: nobody answered". The
+   reason needs backend Talabat_API#63 (merged in PR #64).
 5. Every scenario ends with the network audit (#70). Each request with a bearer token went only to
    `https://localhost:7225` under `/api/agent`, and no OIDC token was persisted in browser storage.
 6. `afterAll`: `restore-delivery` runs, also after a failure. It ends every fixture order and frees the agent.

@@ -22,7 +22,7 @@ export async function signInAsAgent(page: Page, email: string, password: string)
   for (const key of SENSITIVE_QUERY_KEYS) {
     expect(url.searchParams.has(key), `callback URL still contains '${key}'`).toBe(false);
   }
-  await expect(page.getByRole('heading', { name: 'Queue', level: 1 })).toBeVisible();
+  await expect(page.getByTestId('queue')).toBeVisible();
 }
 
 /** Moves with the app's bottom navigation (keeps the in-memory session). */
