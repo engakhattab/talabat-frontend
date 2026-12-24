@@ -39,7 +39,9 @@ export async function completeIdentitySignIn(
   expect(new URL(page.url()).pathname).toBe(expectedPath);
 }
 
-export async function signOutViaHeader(page: Page): Promise<void> {
+/** "Sign out" is on the "You" page only (specs/008, board 63). */
+export async function signOutViaYou(page: Page): Promise<void> {
+  await page.getByRole('link', { name: 'You', exact: true }).click();
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
 
   await page.waitForURL(

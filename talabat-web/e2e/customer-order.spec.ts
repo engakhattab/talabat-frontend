@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { assertAccessiblePage } from './support/accessibility';
-import { completeIdentitySignIn, signInViaIdentity, signOutViaHeader, type SignInCredentials } from './support/auth';
+import { completeIdentitySignIn, signInViaIdentity, signOutViaYou, type SignInCredentials } from './support/auth';
 import {
   attachFailureArtifacts,
   assertNoBearerLeakage,
@@ -57,19 +57,13 @@ test('anonymous-to-order happy path uses live OIDC, follows the order to the doo
 
     await signInViaIdentity(page, credentials, menuPath);
 
-    await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'You', exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Orders', exact: true })).toBeVisible();
-    await expect(page.getByText(prepared.customer.displayName, { exact: true })).toBeVisible();
-
     await page.goto(`${E2E_SPA_URL}/profile`);
-    await expect(page.getByRole('heading', { name: 'Your Profile' })).toBeVisible();
-    await expect(
-      page.getByLabel('Account details').getByText(prepared.customer.displayName, { exact: true }),
-    ).toBeVisible();
-    const savedAddresses = page.locator('section[aria-label="Saved delivery addresses"]');
-    await expect(savedAddresses.getByText(prepared.addresses.default.label)).toBeVisible();
-    await expect(savedAddresses.getByText('Default', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: prepared.customer.displayName, exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
+    const defaultDoor = page.getByRole('list', { name: 'Your addresses' }).getByRole('listitem').filter({ hasText: prepared.addresses.default.label });
+    await expect(defaultDoor.getByText('Default', { exact: true })).toBeVisible();
 
     await addProductToCart(page, menuPath, happyProduct.name);
     await page.goto(`${E2E_SPA_URL}/cart`);
@@ -148,7 +142,7 @@ test('anonymous-to-order happy path uses live OIDC, follows the order to the doo
     await main.getByRole('button', { name: `Take ${happyProduct.name} off your tray`, exact: true }).click();
     await expect(page.getByText('Your tray is empty', { exact: true })).toBeVisible();
 
-    await signOutViaHeader(page);
+    await signOutViaYou(page);
     await expect(page.getByRole('banner').getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
 
     assertNoBearerLeakage(audit);
