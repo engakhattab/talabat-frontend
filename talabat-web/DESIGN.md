@@ -387,7 +387,7 @@ The screens use everyday words. Code, APIs and docs keep the glossary terms (bac
 
 Change the value here, in the report if it appears there, and in `styles.css`, all in one reviewed PR. A colour or a
 size needs no constitution amendment. Reversing a decision in ADR-0003 needs a new ADR.
-Both apps change their tokens together: `delivery/src/design-tokens.spec.ts` compares them.
+All apps change their tokens together: `design-tokens.spec.ts` in `delivery` and `owner` compares them with the Customer's.
 
 **Added in this file.** The boards don't show these, or draw them weaker, so change them freely if a better answer
 appears: the focus ring, `ink-hover` as a button hover, the `edge` border on inputs and on a switch that is off, 42px

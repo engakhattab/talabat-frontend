@@ -68,6 +68,28 @@ describe('isProtectedApiRequest with the Delivery prefix', () => {
   });
 });
 
+describe('isProtectedApiRequest with the Owner prefix', () => {
+  const base = 'https://localhost:7410';
+
+  it.each(['https://localhost:7410/api/owner', 'https://localhost:7410/api/owner/restaurants/1/orders/active'])(
+    'accepts %s',
+    (url) => {
+      expect(isProtectedApiRequest(url, base, '/api/owner')).toBe(true);
+    },
+  );
+
+  it.each([
+    'https://localhost:7410/api/ownerx',
+    'https://localhost:7410/api/ownerx/restaurants',
+    'https://localhost:7410/api/agent/status',
+    'https://localhost:7225/api/owner/restaurants',
+    'https://localhost:7410.evil.example/api/owner/restaurants',
+    'http://localhost:7410/api/owner/restaurants',
+  ])('rejects %s', (url) => {
+    expect(isProtectedApiRequest(url, base, '/api/owner')).toBe(false);
+  });
+});
+
 describe('authInterceptor', () => {
   let http: HttpClient;
   let httpTesting: HttpTestingController;

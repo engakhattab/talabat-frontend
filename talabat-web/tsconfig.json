@@ -46,6 +46,12 @@
       "path": "./projects/delivery/tsconfig.spec.json"
     },
     {
+      "path": "./projects/owner/tsconfig.app.json"
+    },
+    {
+      "path": "./projects/owner/tsconfig.spec.json"
+    },
+    {
       "path": "./projects/core-config/tsconfig.lib.json"
     },
     {
