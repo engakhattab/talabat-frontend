@@ -21,8 +21,8 @@ have. Build only what the roadmap gives to the current phase, and leave out what
 
 **Building Phase 6b? Use boards 60 to 68.** They show only what the APIs can send in the first version. The reasons are in
 its [design document](../../specs/008-otlob-first-version/design.md). The other Customer and Delivery boards show the
-finished product. Restaurant owner boards 30 to 34, 38, 39 and 45 do the same job for
-Phase 7, with their reasons in [its design document](../../specs/009-restaurant-owner-app/design.md).
+finished product. Restaurant owner boards 30 to 34, 38, 39 and 45 do the same job for Phase 7,
+with their reasons in [its design document](../../specs/009-restaurant-owner-app/design.md).
 
 - The identity works all year. Nothing in it depends on a season.
 - "Otlob" (أطلب) was a real Egyptian food-ordering brand. Read [What you should know](#what-you-should-know) before any
@@ -31,6 +31,8 @@ Phase 7, with their reasons in [its design document](../../specs/009-restaurant-
 - **Updated on 23 December 2026 after a senior design review.** It changed the ring, the colours, the fonts for numbers
   and most of the restaurant owner app. Customer, agent and admin screens took the new ring, colours and fonts; their
   flows are the same.
+- **Three boards added on 28 December 2026,** all for the restaurant owner app on day one: 38 (the phone and an upright
+  tablet), 39 (new dishes, past orders and small windows) and 45 (before a kitchen is open, and page not found).
 
 **Contents:** [The idea](#the-idea) · [Customer](#customer) · [Delivery agent](#delivery-agent) ·
 [Signing in](#signing-in) · [Restaurant owner](#restaurant-owner) · [Admin](#admin) · [Design system](#design-system) ·
@@ -312,6 +314,7 @@ kitchen](otlob-2026-12/34-owner-states.webp)
 
 - When the connection drops, the last board stays, greyed out and with its time. Its buttons are off.
 - When someone else changed the order first (`409`), the app says what happened and refreshes that ticket.
+- **Choosing a kitchen and "No kitchen on this account"** keep these words, but board 45 shows the page around them.
 
 #### The phone, a tablet held upright, and the small windows
 
