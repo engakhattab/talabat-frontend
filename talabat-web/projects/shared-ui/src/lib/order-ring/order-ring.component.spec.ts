@@ -85,6 +85,14 @@ describe('OrderRingComponent', () => {
     expect(ring().getAttribute('aria-label')).toBe('Late by 3 minutes');
   });
 
+  it('still shows the red segment when all four were filled', () => {
+    show({ filled: 4, state: 'stuck' });
+
+    expect(segments('filled')).toHaveLength(3);
+    expect(segments('stuck')).toHaveLength(1);
+    expect(segments('empty')).toHaveLength(0);
+  });
+
   it('slips the stuck segment outwards, away from the centre', () => {
     // The first quarter is top right on the page and the third bottom left, whatever the reading direction.
     for (const [filled, right, down] of [

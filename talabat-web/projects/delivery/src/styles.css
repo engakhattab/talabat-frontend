@@ -158,6 +158,7 @@
   --tal-shadow-md: var(--shadow-tal-md);
   --tal-shadow-lg: var(--shadow-tal-lg);
   --tal-font-display: var(--font-display);
+  --tal-font-sans: var(--font-sans);
   /* Field and button sizes (DESIGN.md §5.3): everything a gloved thumb presses is 56px or more. */
   --tal-field-size: 3.5rem;
   --tal-button-radius: var(--radius-tal-md);

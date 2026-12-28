@@ -12,7 +12,7 @@
  *            --tal-color-{night,night-raised,on-night,on-night-muted}
  *   tags:    --tal-chip-{new,warning,info,success,error,neutral}-{bg,text}
  *   ring:    --tal-ring-{1,2,3,4,ended,stuck,edge,line,empty,on-edge} and the same names under --tal-ring-night-
- *   shape:   --tal-radius-{xs,sm,md,lg,xl}, --tal-shadow-{sm,md,lg}, --tal-font-display, --tal-focus-ring
+ *   shape:   --tal-radius-{xs,sm,md,lg,xl}, --tal-shadow-{sm,md,lg}, --tal-font-{display,sans}, --tal-focus-ring
  */
 
 .tal-visually-hidden {
@@ -392,6 +392,7 @@ tal-plate {
   /* A number with fixed-width digits (DESIGN.md §3.1). */
   tal-fixed-number {
     position: relative;
+    font-family: var(--tal-font-sans);
     font-weight: 700;
     white-space: nowrap;
   }

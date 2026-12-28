@@ -1,7 +1,7 @@
 import { EnvironmentInjector, createEnvironmentInjector, runInInjectionContext } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { PollScheduler, createPollScheduler } from './poll-scheduler';
+import { createPollScheduler } from './poll-scheduler';
 
 /** Test catalogue 1 to 3 (specs/009): one scheduler for every app. */
 describe('createPollScheduler', () => {
@@ -10,7 +10,7 @@ describe('createPollScheduler', () => {
   let owner: EnvironmentInjector;
   let poll: ReturnType<typeof vi.fn<() => void>>;
 
-  const create = (options: { readonly pollWhileHidden?: boolean } = {}): PollScheduler =>
+  const create = (options: { readonly pollWhileHidden?: boolean } = {}): ReturnType<typeof createPollScheduler> =>
     runInInjectionContext(owner, () => createPollScheduler({ intervalMs: INTERVAL, poll, ...options }));
 
   const setVisibility = (state: DocumentVisibilityState): void => {

@@ -5,7 +5,8 @@ import { Component, booleanAttribute, input, output } from '@angular/core';
  * all work.
  *
  * It sends `switched` with the state the person asks for and stays as it is. The app calls the server, sets `busy`
- * meanwhile, and then changes `checked`.
+ * meanwhile, and then changes `checked`. While `busy` it ignores presses but keeps the keyboard focus, which a browser
+ * would take away from a disabled button.
  */
 @Component({
   selector: 'tal-switch',
@@ -17,8 +18,9 @@ import { Component, booleanAttribute, input, output } from '@angular/core';
       [attr.aria-label]="label()"
       [attr.aria-checked]="checked()"
       [attr.aria-busy]="busy() ? 'true' : null"
-      [disabled]="disabled() || busy()"
-      (click)="switched.emit(!checked())"
+      [attr.aria-disabled]="busy() ? 'true' : null"
+      [disabled]="disabled()"
+      (click)="toggle()"
     >
       <span aria-hidden="true">{{ checked() ? 'On' : 'Off' }}</span>
       <span class="tal-switch__track" aria-hidden="true"></span>
@@ -34,4 +36,8 @@ export class SwitchComponent {
 
   /** The state the person asks for. */
   readonly switched = output<boolean>();
+
+  protected toggle(): void {
+    if (!this.busy()) this.switched.emit(!this.checked());
+  }
 }

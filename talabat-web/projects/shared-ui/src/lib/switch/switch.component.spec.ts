@@ -16,8 +16,9 @@ describe('SwitchComponent', () => {
     fixture.detectChanges();
   }
 
+  const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const control = (): HTMLButtonElement => {
-    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[role="switch"]');
+    const button = host().querySelector<HTMLButtonElement>('[role="switch"]');
     if (!button) throw new Error('there is no switch');
     return button;
   };
@@ -60,14 +61,28 @@ describe('SwitchComponent', () => {
     }
   });
 
-  it('cannot be pressed while the server answers, or when it is off limits', () => {
-    show({ checked: true, busy: true });
+  it('keeps the keyboard focus while the server answers, and cannot be pressed twice', () => {
+    show({ checked: true });
+    document.body.append(host());
+    control().focus();
+
+    fixture.componentRef.setInput('busy', true);
+    fixture.detectChanges();
     control().click();
+
     expect(asked).toEqual([]);
     expect(control().getAttribute('aria-busy')).toBe('true');
+    expect(control().getAttribute('aria-disabled')).toBe('true');
+    // A browser takes the focus away from a disabled button, so a busy one must not be disabled.
+    expect(control().disabled).toBe(false);
+    expect(document.activeElement).toBe(control());
+  });
+
+  it('cannot be pressed or reached when it is disabled', () => {
 
     show({ checked: true, disabled: true });
     control().click();
+    expect(control().disabled).toBe(true);
     expect(asked).toEqual([]);
     expect(control().hasAttribute('aria-busy')).toBe(false);
   });

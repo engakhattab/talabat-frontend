@@ -3,8 +3,8 @@ import { DOCUMENT, DestroyRef, inject } from '@angular/core';
 /** Upper bound of the failure backoff: the interval doubles per failed poll, up to 60 s. */
 const MAX_BACKOFF_MS = 60_000;
 
-export interface PollSchedulerOptions {
-  /** The normal interval, from the runtime config of the app. */
+interface PollSchedulerOptions {
+  /** The normal interval, from the runtime config of the app. At most 60 s: the upper bound of the backoff caps it too. */
   readonly intervalMs: number;
   /** Starts one poll. Its outcome must be reported back through `settled`. */
   readonly poll: () => void;
@@ -15,13 +15,13 @@ export interface PollSchedulerOptions {
   readonly pollWhileHidden?: boolean;
 }
 
-export interface PollOutcome {
+interface PollOutcome {
   readonly ok: boolean;
   /** `false` stops polling, because nothing is left to watch, until a later `settled` resumes it. Default: `true`. */
   readonly keepPolling?: boolean;
 }
 
-export interface PollScheduler {
+interface PollScheduler {
   /** Reports that a load finished and plans the next poll: a success resets the interval, a failure doubles it. */
   settled(outcome: PollOutcome): void;
   /** Stops polling until a later `settled`, for an error that the page handles itself. */
