@@ -1,9 +1,12 @@
 import { Component, inject, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { AuthStore } from '@talabat/core-auth';
-import { ButtonComponent, SpinnerComponent } from '@talabat/shared-ui';
+import { ButtonComponent } from '@talabat/shared-ui';
 
 import { OWNER_AUTH_OPTIONS } from '../../core/auth/owner-auth-options';
+import { BusyPanelComponent } from '../../ui/busy-panel.component';
+import { StateDiscComponent } from '../../ui/state-disc.component';
+import { StatePanelComponent } from '../../ui/state-panel.component';
 
 /**
  * Identity redirects here after sign-in (code + PKCE). The route has no guard: a guard here would start another
@@ -11,22 +14,22 @@ import { OWNER_AUTH_OPTIONS } from '../../core/auth/owner-auth-options';
  */
 @Component({
   selector: 'tal-signin-callback-page',
-  imports: [ButtonComponent, SpinnerComponent],
+  imports: [BusyPanelComponent, ButtonComponent, StateDiscComponent, StatePanelComponent],
   template: `
-    <section class="text-center" aria-live="polite">
+    <div aria-live="polite">
       @if (failed()) {
-        <h1 class="tal-display m-0 text-[2.125rem]">Sign-in was not completed</h1>
-        <p class="text-muted-ink">The response could not be verified. Start sign-in again safely.</p>
-        <tal-button class="tal-button--fluid mt-6" size="lg" (pressed)="retry()">Try sign-in again</tal-button>
+        <tal-state-panel heading="Sign-in didn’t finish" detail="You aren’t signed in yet. Start again." [level]="1">
+          <tal-state-disc panel-picture icon="warning" />
+          <tal-button class="tal-button--fluid mt-2" size="lg" [busy]="auth.busy()" (pressed)="retry()">Sign in again</tal-button>
+        </tal-state-panel>
       } @else {
-        <tal-spinner label="Completing sign-in" />
-        <h1 class="tal-display mb-0 mt-3 text-[2.125rem]">Completing sign-in</h1>
+        <tal-busy-panel heading="Signing you in" />
       }
-    </section>
+    </div>
   `,
 })
 export class SigninCallbackPage implements OnInit {
-  private readonly auth = inject(AuthStore);
+  protected readonly auth = inject(AuthStore);
   private readonly router = inject(Router);
   protected readonly failed = () => this.auth.error()?.code === 'callback_failed';
 

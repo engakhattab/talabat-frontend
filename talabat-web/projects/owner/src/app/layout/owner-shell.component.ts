@@ -3,13 +3,17 @@ import { BreakpointObserver } from '@angular/cdk/layout';
 import { Component, ElementRef, computed, effect, inject, viewChild } from '@angular/core';
 import { Router, RouterOutlet, isActive } from '@angular/router';
 import { AuthStore } from '@talabat/core-auth';
-import { DialogService, ErrorStateComponent, LogoComponent, SpinnerComponent, StatusChipComponent } from '@talabat/shared-ui';
+import { ButtonComponent, DialogService, LogoComponent, StatusChipComponent } from '@talabat/shared-ui';
 
 import { OwnerAccessStore } from '../core/access/owner-access.store';
 import { KitchenStore } from '../core/kitchen/kitchen.store';
+import { BusyPanelComponent } from '../ui/busy-panel.component';
 import { IconComponent } from '../ui/icon.component';
 import { KitchenListComponent } from '../ui/kitchen-list.component';
 import { kitchenState } from '../ui/kitchen-state';
+import { NoRingNoteComponent } from '../ui/no-ring-note.component';
+import { StateDiscComponent } from '../ui/state-disc.component';
+import { StatePanelComponent } from '../ui/state-panel.component';
 import { AccessFrameComponent } from './access-frame.component';
 import { AccountDialogComponent } from './account-dialog.component';
 import { NavigationComponent } from './navigation.component';
@@ -29,27 +33,31 @@ const RAIL_WIDTH = '(min-width: 48rem)';
   selector: 'tal-owner-shell',
   imports: [
     AccessFrameComponent,
-    ErrorStateComponent,
+    BusyPanelComponent,
+    ButtonComponent,
     IconComponent,
     KitchenListComponent,
     LogoComponent,
     NavigationComponent,
+    NoRingNoteComponent,
     RouterOutlet,
-    SpinnerComponent,
+    StateDiscComponent,
+    StatePanelComponent,
     StatusChipComponent,
   ],
   template: `
     @if (sessionEnded()) {
       <tal-access-frame>
         @if (auth.busy()) {
-          <div class="tal-owner-state"><tal-spinner label="One moment" /></div>
+          <tal-busy-panel heading="One moment" />
         } @else {
-          <tal-error-state
-            title="Your session has ended"
-            description="Sign in again to go on."
-            retryLabel="Sign in again"
-            (retry)="signIn()"
-          />
+          <div role="alert">
+            <tal-state-panel heading="Your session has ended" detail="Sign in to carry on where you were." [level]="1">
+              <tal-state-disc panel-picture icon="clock" />
+              <tal-no-ring-note />
+              <tal-button class="tal-button--fluid mt-2" size="lg" (pressed)="signIn()">Sign in again</tal-button>
+            </tal-state-panel>
+          </div>
         }
       </tal-access-frame>
     } @else if (kitchens.chosen(); as kitchen) {
@@ -81,13 +89,15 @@ const RAIL_WIDTH = '(min-width: 48rem)';
     } @else {
       <tal-access-frame withSignOut>
         @if (kitchens.loading() || access.refused()) {
-          <div class="tal-owner-state"><tal-spinner label="Loading your kitchen" /></div>
+          <tal-busy-panel heading="Loading your kitchen" />
         } @else if (kitchens.failed()) {
-          <tal-error-state
-            title="We couldn’t load your kitchen"
-            description="Check your connection and try again."
-            (retry)="retry()"
-          />
+          <div role="alert">
+            <tal-state-panel heading="We couldn’t load your kitchen" detail="Check your connection and try again." [level]="1">
+              <tal-state-disc panel-picture icon="store" />
+              <tal-no-ring-note />
+              <tal-button class="tal-button--fluid mt-2" size="lg" (pressed)="retry()">Try again</tal-button>
+            </tal-state-panel>
+          </div>
         } @else {
           <h1 class="tal-display mb-4 mt-0 text-[2.125rem]">Which kitchen is this device for?</h1>
           <tal-kitchen-list [kitchens]="kitchens.kitchens()" (chosen)="choose($event)" />

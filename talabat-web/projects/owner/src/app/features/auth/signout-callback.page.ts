@@ -1,8 +1,11 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { AuthStore } from '@talabat/core-auth';
-import { ButtonComponent, SpinnerComponent } from '@talabat/shared-ui';
+import { ButtonComponent } from '@talabat/shared-ui';
 
 import { OWNER_AUTH_OPTIONS } from '../../core/auth/owner-auth-options';
+import { BusyPanelComponent } from '../../ui/busy-panel.component';
+import { StateDiscComponent } from '../../ui/state-disc.component';
+import { StatePanelComponent } from '../../ui/state-panel.component';
 
 /**
  * Identity redirects here after sign-out. The Owner app has no public screen to land on, and sending a signed-out
@@ -10,22 +13,26 @@ import { OWNER_AUTH_OPTIONS } from '../../core/auth/owner-auth-options';
  */
 @Component({
   selector: 'tal-signout-callback-page',
-  imports: [ButtonComponent, SpinnerComponent],
+  imports: [BusyPanelComponent, ButtonComponent, StateDiscComponent, StatePanelComponent],
   template: `
-    <section class="text-center" aria-live="polite">
+    <div aria-live="polite">
       @if (completed()) {
-        <h1 class="tal-display m-0 text-[2.125rem]">You are signed out</h1>
-        <p class="text-muted-ink">Nobody can act as you on this device until you sign in again.</p>
-        <tal-button class="tal-button--fluid mt-6" size="lg" (pressed)="signIn()">Sign in</tal-button>
+        <tal-state-panel
+          heading="You’re signed out"
+          detail="New orders don’t ring on this device until someone signs in."
+          [level]="1"
+        >
+          <tal-state-disc panel-picture icon="tick" tone="done" />
+          <tal-button class="tal-button--fluid mt-2" size="lg" [busy]="auth.busy()" (pressed)="signIn()">Sign in</tal-button>
+        </tal-state-panel>
       } @else {
-        <tal-spinner label="Completing sign-out" />
-        <h1 class="tal-display mb-0 mt-3 text-[2.125rem]">Signing you out</h1>
+        <tal-busy-panel heading="Signing you out" />
       }
-    </section>
+    </div>
   `,
 })
 export class SignoutCallbackPage implements OnInit {
-  private readonly auth = inject(AuthStore);
+  protected readonly auth = inject(AuthStore);
   protected readonly completed = signal(false);
 
   ngOnInit(): void {

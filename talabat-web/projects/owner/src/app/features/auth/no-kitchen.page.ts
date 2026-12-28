@@ -12,7 +12,7 @@ import { StatePanelComponent } from '../../ui/state-panel.component';
   template: `
     <tal-state-panel heading="No kitchen on this account" detail="Ask the control room to connect yours." [level]="1">
       <tal-icon panel-picture name="store" [size]="56" />
-      <tal-button class="mt-2" [busy]="auth.busy()" (pressed)="signOut()">Sign out</tal-button>
+      <tal-button class="tal-button--fluid mt-2" size="lg" [busy]="auth.busy()" (pressed)="signOut()">Sign out</tal-button>
     </tal-state-panel>
   `,
 })

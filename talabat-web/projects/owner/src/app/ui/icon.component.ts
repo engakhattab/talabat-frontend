@@ -1,6 +1,6 @@
 import { Component, computed, input } from '@angular/core';
 
-/** The line icons of boards 30, 34 and 38, on a 24 × 24 grid. */
+/** The line icons of boards 30, 34, 38 and 45, on a 24 × 24 grid. */
 const ICONS = {
   bell: 'M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10.5 21h3',
   clock: 'M20.5 12a8.5 8.5 0 1 1-17 0 8.5 8.5 0 0 1 17 0zM12 7v5.3l3.3 2',
@@ -9,9 +9,13 @@ const ICONS = {
   list: 'M9 6h11M9 12h11M9 18h11M4.5 6h.1M4.5 12h.1M4.5 18h.1',
   person: 'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM4.5 20.5c.8-4 3.8-6 7.5-6s6.7 2 7.5 6',
   receipt: 'M5.5 3.5h13v17l-2.2-1.6-2.1 1.6-2.2-1.6-2.2 1.6-2.1-1.6-2.2 1.6zM9 8.5h6M9 12.5h6',
+  search: 'M17.5 11a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0zM16 16l4.5 4.5',
   store: 'M4.5 10.5V20h15v-9.5M5 4h14l1.5 5a2.8 2.8 0 0 1-5.6 0 2.9 2.9 0 0 1-5.8 0 2.8 2.8 0 0 1-5.6 0z',
   tick: 'm5 12.5 4.5 4.5L19 7.5',
+  warning: 'M12 4 21 20H3zM12 10v4.5M12 17v.3',
 } as const;
+
+export type IconName = keyof typeof ICONS;
 
 /** A line icon beside a word. It says nothing itself, so screen readers never hear it. */
 @Component({
@@ -34,7 +38,7 @@ const ICONS = {
   `,
 })
 export class IconComponent {
-  readonly name = input.required<keyof typeof ICONS>();
+  readonly name = input.required<IconName>();
   readonly size = input(24);
 
   protected readonly path = computed(() => ICONS[this.name()]);

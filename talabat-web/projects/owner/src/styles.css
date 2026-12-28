@@ -192,10 +192,6 @@ a:focus-visible {
 }
 
 /* The dark ring of the page would disappear on night. */
-.tal-owner-access__bar :focus-visible {
-  box-shadow: 0 0 0 2px var(--color-night), 0 0 0 5px var(--color-canvas);
-}
-
 @media (min-width: 48rem) {
   .tal-owner-rail :focus-visible {
     box-shadow: 0 0 0 2px var(--color-night), 0 0 0 5px var(--color-canvas);
@@ -336,30 +332,74 @@ a:focus-visible {
     text-align: center;
   }
 
+  /* In the sheet the message starts at the top, under the logo. */
+  .tal-owner-access__sheet .tal-owner-state {
+    padding-block: 0;
+  }
+
+  /* The shared spinner, as large as the pictures of the other messages. */
+  .tal-owner-spinner {
+    zoom: 2.25;
+  }
+
+  .tal-owner-disc {
+    display: grid;
+    inline-size: 5.5rem;
+    block-size: 5.5rem;
+    place-items: center;
+    border-radius: 9999px;
+  }
+
+  .tal-owner-disc--attention {
+    background: var(--color-saffron);
+  }
+
+  .tal-owner-disc--done {
+    background: var(--color-mint-tint);
+    color: var(--color-mint-deep);
+  }
+
+  .tal-owner-disc--quiet {
+    background: var(--color-aubergine-tint);
+  }
+
+  /* Before a kitchen is open (board 45): the logo on night tiles, then a white sheet. */
   .tal-owner-access {
+    position: relative;
     display: flex;
     min-block-size: 100dvh;
     flex-direction: column;
+    align-items: center;
+    background: var(--color-night);
   }
 
-  .tal-owner-access__bar {
+  .tal-owner-access__tiles {
+    --tal-tiles-dot: var(--color-saffron);
+    color: var(--color-canvas);
+    opacity: 0.14;
+  }
+
+  /* The night around the logo hides the tiles behind it. */
+  .tal-owner-access__mark {
+    position: relative;
     display: flex;
-    min-block-size: calc(5rem + env(safe-area-inset-top));
     align-items: center;
     gap: 0.75rem;
-    padding-inline: 1rem;
-    padding-block-start: env(safe-area-inset-top);
+    border-radius: 9999px;
+    background: var(--color-night);
+    box-shadow: 0 0 1.5rem 1.25rem var(--color-night);
+    margin-block: calc(3.5rem + env(safe-area-inset-top)) 3.5rem;
   }
 
-  .tal-owner-access__main {
-    display: flex;
+  .tal-owner-access__sheet {
+    position: relative;
     inline-size: 100%;
-    max-inline-size: 32rem;
+    max-inline-size: 30rem;
     flex: 1;
-    flex-direction: column;
-    justify-content: center;
-    margin-inline: auto;
-    padding: 1.5rem 1rem;
+    border-start-start-radius: var(--radius-tal-xl);
+    border-start-end-radius: var(--radius-tal-xl);
+    background: var(--color-canvas);
+    padding: 1.875rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom));
   }
 
   .tal-owner-kitchen {
@@ -510,9 +550,19 @@ a:focus-visible {
       padding-block-start: 0.5rem;
     }
 
-    .tal-owner-access__main {
+    .tal-owner-access {
+      justify-content: center;
+      padding-block: 1rem;
+    }
+
+    .tal-owner-access__mark {
+      margin-block: 1.5rem 3rem;
+    }
+
+    .tal-owner-access__sheet {
       flex: none;
-      margin-block: auto;
+      border-radius: var(--radius-tal-xl);
+      padding: 2rem;
     }
   }
 }

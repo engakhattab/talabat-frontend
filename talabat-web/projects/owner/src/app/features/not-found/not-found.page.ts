@@ -1,14 +1,18 @@
 import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import { StateDiscComponent } from '../../ui/state-disc.component';
+import { StatePanelComponent } from '../../ui/state-panel.component';
+
 /** Shown for any unknown address, inside the shell, with the way back to the orders. */
 @Component({
   selector: 'tal-not-found-page',
-  imports: [RouterLink],
+  imports: [RouterLink, StateDiscComponent, StatePanelComponent],
   template: `
-    <h1 class="tal-display m-0 text-[2.125rem]">Page not found</h1>
-    <p class="mb-5 mt-1 text-muted-ink">This page isn’t in the kitchen app.</p>
-    <a class="tal-button tal-button--primary" routerLink="/orders">Back to orders</a>
+    <tal-state-panel heading="Page not found" detail="This page isn’t in the kitchen app." [level]="1">
+      <tal-state-disc panel-picture icon="search" tone="quiet" />
+      <a class="tal-button tal-button--primary mt-2" routerLink="/orders">Back to orders</a>
+    </tal-state-panel>
   `,
 })
 export class NotFoundPage {}
