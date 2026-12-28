@@ -4,7 +4,7 @@ import { NEVER, of, throwError } from 'rxjs';
 import { CAIRO_GRILL, DOKKI, OWNER, openOwnerApp } from '../testing/open-owner-app';
 import { OwnerError } from './core/errors/owner-error';
 
-/** Signing in, the access guard and choosing a kitchen (specs/009 D8, D9; test catalogue 9, 10, 11 and 13). */
+/** Signing in, the access guard and choosing a kitchen (specs/009 D8, D9; boards 34 and 45; test catalogue 9, 10, 11 and 13). */
 describe('Owner sign-in and kitchen', () => {
   beforeEach(() => localStorage.clear());
   afterEach(() => {
@@ -14,6 +14,7 @@ describe('Owner sign-in and kitchen', () => {
 
   const NO_KITCHEN = 'No kitchen on this account';
   const WHICH_KITCHEN = 'Which kitchen is this device for?';
+  const NO_RING = 'New orders don’t ring here until you’re back in';
   const failure = (code: OwnerError['code']): OwnerError => ({ status: 0, code, title: 'Raw title', isNetworkError: false });
 
   describe('access', () => {
@@ -84,6 +85,7 @@ describe('Owner sign-in and kitchen', () => {
       expect(app.heading()).toBe(WHICH_KITCHEN);
       expect(app.navigation()).toBeNull();
       expect(app.findButton('Cairo Grill, Dokki')?.textContent).toContain('Paused');
+      expect(app.findButton('Sign out')).toBeDefined();
 
       await app.press('Cairo Grill, Dokki');
 
@@ -162,7 +164,11 @@ describe('Owner sign-in and kitchen', () => {
       const app = await openOwnerApp({ restaurants: () => answer });
       await app.goTo('/orders');
 
-      expect(app.root.querySelector('[role="alert"]')?.textContent).toContain('We couldn’t load your kitchen');
+      expect(app.heading()).toBe('We couldn’t load your kitchen');
+      const alert = app.root.querySelector('[role="alert"]')?.textContent;
+      expect(alert).toContain('Check your connection and try again.');
+      expect(alert).toContain(NO_RING);
+      expect(app.findButton('Sign out')).toBeDefined();
       expect(app.root.textContent).not.toContain('Raw title');
 
       answer = of([CAIRO_GRILL]);
@@ -181,7 +187,10 @@ describe('Owner sign-in and kitchen', () => {
     app.user.set(null);
     await app.settle();
     expect(app.dialog()).toBeNull();
-    expect(app.root.textContent).toContain('Your session has ended');
+    expect(app.heading()).toBe('Your session has ended');
+    const alert = app.root.querySelector('[role="alert"]')?.textContent;
+    expect(alert).toContain('Sign in to carry on where you were.');
+    expect(alert).toContain(NO_RING);
     expect(app.auth.signIn).not.toHaveBeenCalled();
 
     await app.press('Sign in again');
@@ -274,6 +283,26 @@ describe('Owner sign-in and kitchen', () => {
   });
 
   describe('the way through Identity', () => {
+    it('says that it is signing in while it waits for the answer', async () => {
+      const app = await openOwnerApp({ user: null, restaurants: () => of([CAIRO_GRILL]) });
+      app.auth.completeSignInCallback.mockReturnValue(new Promise<string>(() => undefined));
+
+      await app.goTo('/signin-callback?code=abc&state=xyz');
+
+      expect(app.heading()).toBe('Signing you in');
+      expect(app.findButton('')).toBeUndefined();
+    });
+
+    it('says that it is signing out while it waits for the answer', async () => {
+      const app = await openOwnerApp({ user: null, restaurants: () => of([CAIRO_GRILL]) });
+      app.auth.completeSignOutCallback.mockReturnValue(new Promise<undefined>(() => undefined));
+
+      await app.goTo('/signout-callback');
+
+      expect(app.heading()).toBe('Signing you out');
+      expect(app.findButton('')).toBeUndefined();
+    });
+
     it('completes the sign-in without a guard and opens the page that was asked for', async () => {
       const app = await openOwnerApp({ user: null, restaurants: () => of([CAIRO_GRILL]) });
       app.auth.completeSignInCallback.mockImplementation(async () => {
@@ -295,9 +324,11 @@ describe('Owner sign-in and kitchen', () => {
       });
 
       await app.goTo('/signin-callback?code=abc&state=xyz');
+      expect(app.heading()).toBe('Sign-in didn’t finish');
+      expect(app.root.textContent).toContain('You aren’t signed in yet. Start again.');
       expect(app.auth.signIn).not.toHaveBeenCalled();
 
-      await app.press('Try sign-in again');
+      await app.press('Sign in again');
       expect(app.auth.signIn).toHaveBeenCalledExactlyOnceWith('/orders');
     });
 
@@ -311,7 +342,8 @@ describe('Owner sign-in and kitchen', () => {
       await app.goTo('/orders');
 
       expect(app.router.url).toBe('/signin-unavailable');
-      expect(app.heading()).toBe('Sign-in is not available');
+      expect(app.heading()).toBe('Sign-in isn’t available');
+      expect(app.root.textContent).toContain('Check your connection and try again.');
       expect(app.auth.signIn).toHaveBeenCalledOnce();
     });
 
@@ -319,7 +351,8 @@ describe('Owner sign-in and kitchen', () => {
       const app = await openOwnerApp({ user: null, restaurants: () => of([CAIRO_GRILL]) });
 
       await app.goTo('/signout-callback');
-      expect(app.heading()).toBe('You are signed out');
+      expect(app.heading()).toBe('You’re signed out');
+      expect(app.root.textContent).toContain('New orders don’t ring on this device until someone signs in.');
       expect(app.auth.signIn).not.toHaveBeenCalled();
 
       await app.press('Sign in');
