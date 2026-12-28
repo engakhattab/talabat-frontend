@@ -203,6 +203,26 @@
         }
       }
     },
+    "api-owner": {
+      "projectType": "library",
+      "root": "projects/api-owner",
+      "sourceRoot": "projects/api-owner/src",
+      "prefix": "tal",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:ng-packagr",
+          "configurations": {
+            "production": {
+              "tsConfig": "projects/api-owner/tsconfig.lib.prod.json"
+            },
+            "development": {
+              "tsConfig": "projects/api-owner/tsconfig.lib.json"
+            }
+          },
+          "defaultConfiguration": "production"
+        }
+      }
+    },
     "core-auth": {
       "projectType": "library",
       "root": "projects/core-auth",
