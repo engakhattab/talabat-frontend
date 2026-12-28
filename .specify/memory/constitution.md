@@ -1,6 +1,19 @@
 <!--
 Sync Impact Report:
-- Version change: v2.1.0 -> v3.0.0 (MAJOR: Principle VIII allowed one design document and now names two, and the action
+- Version change: v3.0.0 -> v3.1.0 (MINOR: the Scope Guard brings the `owner` application into scope; no principle is
+  redefined, relaxed or removed)
+- Last Amended: 2026-12-28
+- Decision records: docs/adr/0004-owner-app-foundations.md; specs/009-restaurant-owner-app/design.md
+- Modified sections:
+  * Scope Guard: `owner` and restaurant-owner workflows move into scope. The Admin application stays out.
+  * Principle VIII: the 56px touch target also covers `owner`.
+  * Decided Standards / Workspace Structure: the Angular CLI stays; the number of applications no longer triggers Nx.
+  * Decided Standards / Applications: `owner` on port 4500.
+- Removed: nothing
+- Follow-ups: CLAUDE.md's workspace table and commands gain `owner` in Phase 7 ticket T2, when the app exists.
+
+Previous amendment, v2.1.0 -> v3.0.0 (MAJOR, 2026-12-23):
+- Reason: MAJOR (Principle VIII allowed one design document and now names two, and the action
   colour is no longer the same in every app)
 - Ratification: 2026-08-01
 - Last Amended: 2026-12-23
@@ -92,7 +105,7 @@ The source of truth for the UI has two parts. The **Otlob design report** (`docs
 - **Semantic Structure**: Semantic HTML tags (`<main>`, `<header>`, `<section>`, `<label>`, `<button>`).
 - **Accessibility**: Visible focus indicators (`:focus-visible` using `--tal-focus-ring`), keyboard navigation, screen reader support (`.tal-visually-hidden`), reduced-motion support (`prefers-reduced-motion`), and accessible form error linking (`aria-invalid`, `aria-describedby`).
 - **Responsive Layouts**: Customer UI MUST remain fully responsive at 320px, 768px, and 1280px viewports and fully usable at 200% browser zoom without layout breaking or text truncation.
-- **Touch Targets**: Minimum touch target height MUST measure at least 42px for the `customer` application and 56px for the `delivery` application.
+- **Touch Targets**: Minimum touch target height MUST measure at least 42px for the `customer` application and 56px for the `delivery` and `owner` applications.
 - **RTL & Logical Properties**: CSS logical properties MUST be used exclusively (`ps-*`, `pe-*`, `ms-*`, `me-*`). Physical directional properties (`pl-*`, `pr-*`, `ml-*`, `mr-*`) are strictly prohibited.
 
 ### IX. Automated Testing & Verification Gates
@@ -103,8 +116,8 @@ Developers and AI agents MUST implement only the single active phase. Starting s
 
 ## Decided Standards
 
-- **Workspace Structure**: Single Angular CLI workspace. (Nx transition is deferred until 3+ applications or 3+ core developers).
-- **Applications**: `customer` application on port 4200 (responsive web) and `delivery` application on port 4300 (mobile-first layout, no desktop breakpoints).
+- **Workspace Structure**: Single Angular CLI workspace. The number of applications is not by itself a reason to move to Nx (ADR-0004); a move needs its own amendment.
+- **Applications**: `customer` application on port 4200 (responsive web), `delivery` application on port 4300 (mobile-first layout, no desktop breakpoints), and `owner` application on port 4500 (a tablet beside the stove first, and also phone and desktop widths).
 - **Styling Framework**: Tailwind CSS v4 with CSS-first `@theme`, alongside Angular CDK for behavioral primitives (`Overlay`, `Dialog`, `A11yModule`, `BidiModule`). **Angular Material MUST NOT be installed**.
 - **Design System**: Otlob (see `docs/adr/0003-adopt-otlob.md`) governs every application and the `Talabat.Identity` pages, through the design report and `talabat-web/DESIGN.md` (Principle VIII). The palette, fonts and order ring are the same in every application; app-specific skins live inside `DESIGN.md` section 8, not in separate files. The action colour is hibiscus in `customer` and plum in the work applications (Delivery, Restaurant Owner, Admin), where hibiscus only means late, stuck, an error or a destructive action. The Delivery skin (section 8.1) keeps 56px minimum touch targets and a 64px primary lifecycle action. FoodDash, Genesis and direction A are retired and MUST NOT be revived without a formal amendment.
 - **Product Name**: Users see "Otlob". Repositories, namespaces, packages and Identity client ids keep "Talabat".
@@ -117,9 +130,9 @@ Developers and AI agents MUST implement only the single active phase. Starting s
 
 ## Scope Guard
 
-- **Out of Scope**: Payments, notifications, coupons, reviews, admin dashboards, restaurant-owner workflows, real-time tracking / SignalR, maps and live geolocation, search and recommendations, internationalization / translation, server-side rendering (SSR), PWA / offline support, dark mode, and native mobile applications.
-- **In Scope**: The `customer` application and, from amendment 2.1.0, the `delivery` application (the Delivery Agent app, Phase 5). The `delivery` application was deferred until two conditions held, and both now do: the `customer` application is complete (Phase 3 closed milestone M1), and the backend approves Delivery Agent Applications through the Admin API (approve, reject, suspend, reactivate).
-- **Still Out of Scope**: The Admin and Restaurant Owner applications (admin dashboards and restaurant-owner workflows, listed above). Starting either one requires a further amendment.
+- **Out of Scope**: Payments, notifications, coupons, reviews, admin dashboards, real-time tracking / SignalR, maps and live geolocation, search and recommendations, internationalization / translation, server-side rendering (SSR), PWA / offline support, dark mode, and native mobile applications.
+- **In Scope**: The `customer` application; from amendment 3.1.0, the `owner` application (the Restaurant Owner app, Phase 7), limited to what the Owner API of Phase 6 supports; and, from amendment 2.1.0, the `delivery` application (the Delivery Agent app, Phase 5). The `delivery` application was deferred until two conditions held, and both now do: the `customer` application is complete (Phase 3 closed milestone M1), and the backend approves Delivery Agent Applications through the Admin API (approve, reject, suspend, reactivate).
+- **Still Out of Scope**: The Admin application (admin dashboards, listed above). Starting it requires a further amendment.
 - **Design Boards**: The Otlob boards also show later features (for example search, maps and payments). A board MUST NOT bring a feature into scope; the "Design coverage" table in `ROADMAP.md` names the phase that builds each part, and that phase amends this section first.
 
 ## Quality Gates
@@ -146,4 +159,4 @@ Developers and AI agents MUST implement only the single active phase. Starting s
 
 ---
 
-**Version**: 3.0.0 | **Ratified**: 2026-08-01 | **Last Amended**: 2026-12-23
+**Version**: 3.1.0 | **Ratified**: 2026-08-01 | **Last Amended**: 2026-12-28
