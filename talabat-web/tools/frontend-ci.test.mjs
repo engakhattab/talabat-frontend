@@ -29,7 +29,7 @@ test('the Customer workflow is renamed frontend-ci.yml', () => {
   assert.ok(!existsSync(resolve(workflows, 'customer-ci.yml')), 'customer-ci.yml still exists beside it');
 });
 
-test('validation runs both apps\' unit tests, the client checks and both production builds', () => {
+test('validation runs every app\'s unit tests, the client checks and every production build', () => {
   const commands = runs(jobBlock(readFileSync(workflowPath, 'utf8'), 'frontend-validation'));
   for (const expected of [
     'npm ci',
@@ -44,8 +44,10 @@ test('validation runs both apps\' unit tests, the client checks and both product
     'npx ng test shared-util --watch=false',
     'npx ng test customer --watch=false',
     'npx ng test delivery --watch=false',
+    'npx ng test owner --watch=false',
     'npm run build:customer:production',
     'npm run build:delivery:production',
+    'npm run build:owner:production',
   ]) {
     assert.ok(commands.includes(expected), `validation does not run '${expected}'`);
   }
