@@ -1,12 +1,12 @@
 import { Component } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 
-import { IconComponent, IconName } from '../ui/icon.component';
+import { IconComponent } from '../ui/icon.component';
 
 interface NavigationItem {
   readonly label: string;
   readonly path: string;
-  readonly icon: IconName;
+  readonly icon: ReturnType<IconComponent['name']>;
 }
 
 /**

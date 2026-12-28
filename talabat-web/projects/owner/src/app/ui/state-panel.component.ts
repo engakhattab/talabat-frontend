@@ -10,7 +10,7 @@ import { Component, input } from '@angular/core';
   template: `
     <ng-content select="[panel-picture]" />
     @if (level() === 1) {
-      <h1 class="tal-display m-0 text-2xl">{{ heading() }}</h1>
+      <h1 class="tal-display m-0 text-[2.125rem]">{{ heading() }}</h1>
     } @else {
       <h2 class="tal-display m-0 text-2xl">{{ heading() }}</h2>
     }

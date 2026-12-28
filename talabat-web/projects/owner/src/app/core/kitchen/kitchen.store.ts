@@ -20,8 +20,7 @@ export class KitchenStore {
   private readonly list = resource({ loader: () => this.load() });
 
   readonly loading = this.list.isLoading;
-  /** `resource` wraps a rejection that is not an `Error`, such as our plain `OwnerError`, in `.cause`. */
-  readonly error = computed<unknown>(() => this.list.error()?.cause ?? this.list.error());
+  readonly failed = computed(() => this.list.error() !== undefined);
   readonly kitchens = computed<readonly OwnedRestaurantResponse[]>(() => (this.list.hasValue() ? this.list.value() : []));
 
   /** The kitchen of this device, or null while it is unknown or the person still has to choose. */

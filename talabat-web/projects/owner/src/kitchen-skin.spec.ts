@@ -6,7 +6,7 @@ import { provideRouter } from '@angular/router';
 import { NavigationComponent } from './app/layout/navigation.component';
 
 /**
- * The Owner skin (DESIGN.md section 8.2; specs/009 D11): 56px touch targets, 16px body text, tabs at the bottom that turn
+ * The Owner skin (DESIGN.md section 8.2; specs/009 D11): 56px touch targets, 15px body text, tabs at the bottom that turn
  * into a side rail from 768px, and safe-area padding, on top of the shared-ui primitives stylesheet.
  */
 const workspaceRoot = process.cwd();
@@ -65,8 +65,8 @@ describe('Owner skin', () => {
     expect(declaration(root, '--tal-touch-target-lg')).toBe('4rem');
   });
 
-  it('sets 16px body text', () => {
-    expect(declaration(ruleBody(css, 'body'), 'font-size')).toBe('1rem');
+  it('sets 15px body text (DESIGN.md section 3)', () => {
+    expect(declaration(ruleBody(css, 'body'), 'font-size')).toBe('0.9375rem');
   });
 
   it('leaves the text of buttons and fields to the shared sheet, which a rule outside a layer would override', () => {
@@ -88,6 +88,7 @@ describe('Owner skin', () => {
 
   it('changes the layout at 768px and nowhere else, so a tablet at 200% zoom gets the tabs', () => {
     expect([...css.matchAll(/@media \((?:min|max)-width:[^)]*\)/g)].map(([query]) => query)).toEqual([
+      '@media (min-width: 48rem)',
       '@media (min-width: 48rem)',
     ]);
   });

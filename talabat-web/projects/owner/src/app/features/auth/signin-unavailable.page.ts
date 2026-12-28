@@ -14,9 +14,9 @@ import { OWNER_AUTH_OPTIONS } from '../../core/auth/owner-auth-options';
   imports: [ButtonComponent],
   template: `
     <section class="text-center">
-      <h1 class="tal-owner-title">Sign-in is not available</h1>
+      <h1 class="tal-display m-0 text-[2.125rem]">Sign-in is not available</h1>
       <p class="text-muted-ink">We could not start sign-in. Check your connection and try again.</p>
-      <tal-button class="mt-6 w-full" size="lg" [busy]="auth.busy()" (pressed)="retry()">Try again</tal-button>
+      <tal-button class="tal-button--fluid mt-6" size="lg" [busy]="auth.busy()" (pressed)="retry()">Try again</tal-button>
     </section>
   `,
 })

@@ -20,6 +20,7 @@ export function renderBootstrapFailure(): void {
 
   const reload = document.createElement('button');
   reload.type = 'button';
+  reload.className = 'tal-button tal-button--primary';
   reload.textContent = 'Reload';
   reload.addEventListener('click', () => window.location.reload());
 

@@ -13,8 +13,6 @@ const ICONS = {
   tick: 'm5 12.5 4.5 4.5L19 7.5',
 } as const;
 
-export type IconName = keyof typeof ICONS;
-
 /** A line icon beside a word. It says nothing itself, so screen readers never hear it. */
 @Component({
   selector: 'tal-icon',
@@ -36,7 +34,7 @@ export type IconName = keyof typeof ICONS;
   `,
 })
 export class IconComponent {
-  readonly name = input.required<IconName>();
+  readonly name = input.required<keyof typeof ICONS>();
   readonly size = input(24);
 
   protected readonly path = computed(() => ICONS[this.name()]);

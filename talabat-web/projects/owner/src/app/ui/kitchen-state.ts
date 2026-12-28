@@ -3,7 +3,7 @@ import { StatusChipTone } from '@talabat/shared-ui';
 import { formatClockTime } from '@talabat/shared-util';
 
 /** How a kitchen is described everywhere: the tag beside its name, and the line and the plate in the list. */
-export interface KitchenState {
+interface KitchenState {
   readonly open: boolean;
   readonly words: string;
   readonly tone: StatusChipTone;

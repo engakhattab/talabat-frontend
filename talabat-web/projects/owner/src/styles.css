@@ -1,6 +1,6 @@
 /*
  * Otlob, the Restaurant Owner skin: talabat-web/DESIGN.md §8.2 (ADR-0003). The @theme block is the Customer's; this app
- * sets plum as its action colour, 56px touch targets, a 64px button for the step that moves an order on, and 16px text.
+ * sets plum as its action colour, 56px touch targets, a 64px button for the step that moves an order on.
  */
 @import 'tailwindcss';
 @import '@angular/cdk/overlay-prebuilt.css';
@@ -177,8 +177,7 @@ body {
   background: var(--color-canvas);
   color: var(--color-ink);
   font-family: var(--font-sans);
-  /* 16px body text, readable from two steps away. */
-  font-size: 1rem;
+  font-size: 0.9375rem;
   line-height: 1.4;
 }
 
@@ -195,6 +194,12 @@ a:focus-visible {
 /* The dark ring of the page would disappear on night. */
 .tal-owner-access__bar :focus-visible {
   box-shadow: 0 0 0 2px var(--color-night), 0 0 0 5px var(--color-canvas);
+}
+
+@media (min-width: 48rem) {
+  .tal-owner-rail :focus-visible {
+    box-shadow: 0 0 0 2px var(--color-night), 0 0 0 5px var(--color-canvas);
+  }
 }
 
 @layer components {
@@ -320,19 +325,6 @@ a:focus-visible {
     background: var(--color-saffron);
   }
 
-  .tal-owner-title {
-    margin: 0;
-    overflow-wrap: anywhere;
-    font-family: var(--font-display);
-    font-size: 1.75rem;
-    font-weight: 800;
-    line-height: 1.1;
-  }
-
-  .tal-owner-title:lang(ar) {
-    line-height: 1.25;
-  }
-
   .tal-owner-state {
     display: flex;
     flex: 1;
@@ -390,11 +382,6 @@ a:focus-visible {
   .tal-owner-kitchen[aria-pressed='true'] {
     border-color: var(--color-ink);
     box-shadow: inset 0 0 0 1px var(--color-ink);
-  }
-
-  /* The focus ring wins over the line of the chosen one. */
-  .tal-owner-kitchen:focus-visible {
-    box-shadow: var(--tal-focus-ring);
   }
 
   .tal-owner-dialog {
@@ -526,10 +513,6 @@ a:focus-visible {
     .tal-owner-access__main {
       flex: none;
       margin-block: auto;
-    }
-
-    .tal-owner-rail :focus-visible {
-      box-shadow: 0 0 0 2px var(--color-night), 0 0 0 5px var(--color-canvas);
     }
   }
 }

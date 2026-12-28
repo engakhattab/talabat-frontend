@@ -90,6 +90,7 @@ describe('Owner sign-in and kitchen', () => {
       expect(app.router.url).toBe('/menu');
       expect(app.heading()).toBe('Menu');
       expect(app.root.querySelector('header')?.textContent).toContain('Cairo Grill, Dokki');
+      expect(document.activeElement).toBe(app.root.querySelector('main'));
     });
 
     it('remembers the choice after a reload, and stores nothing else on the device', async () => {
@@ -167,7 +168,24 @@ describe('Owner sign-in and kitchen', () => {
       answer = of([CAIRO_GRILL]);
       await app.press('Try again');
       expect(app.root.querySelector('header')?.textContent).toContain('Cairo Grill');
+      expect(document.activeElement).toBe(app.root.querySelector('main'));
     });
+  });
+
+  it('makes room for a new sign-in when the session ends on an open page, and comes back to it', async () => {
+    const app = await openOwnerApp({ restaurants: () => of([CAIRO_GRILL]) });
+    await app.goTo('/hours');
+
+    await app.press('Your account');
+
+    app.user.set(null);
+    await app.settle();
+    expect(app.dialog()).toBeNull();
+    expect(app.root.textContent).toContain('Your session has ended');
+    expect(app.auth.signIn).not.toHaveBeenCalled();
+
+    await app.press('Sign in again');
+    expect(app.auth.signIn).toHaveBeenCalledExactlyOnceWith('/hours');
   });
 
   describe('a kitchen that is not listed', () => {

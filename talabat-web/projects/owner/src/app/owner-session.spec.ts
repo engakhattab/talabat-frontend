@@ -70,6 +70,8 @@ describe('Owner session', () => {
 
   it('sends the token to the Owner API and nowhere else', async () => {
     await answerRestaurants([CAIRO_GRILL]);
+    expect(localStorage).toHaveLength(0);
+    expect(sessionStorage).toHaveLength(0);
     const http = TestBed.inject(HttpClient);
 
     for (const url of [
@@ -107,6 +109,19 @@ describe('Owner session', () => {
     await harness.fixture.whenStable();
 
     expect(TestBed.inject(Router).url).toBe('/no-kitchen');
+  });
+
+  it('offers a new sign-in after a 401 of a later call, too', async () => {
+    await answerRestaurants([CAIRO_GRILL]);
+
+    TestBed.inject(HttpClient).get(`${api}/api/owner/restaurants/1/orders/active`).subscribe({ error: () => undefined });
+    network
+      .expectOne(`${api}/api/owner/restaurants/1/orders/active`)
+      .flush({ title: 'Unauthorized' }, { status: 401, statusText: 'Unauthorized' });
+    await harness.fixture.whenStable();
+
+    expect(root().textContent).toContain('Your session has ended');
+    expect(oidc.startSignIn).not.toHaveBeenCalled();
   });
 
   it('clears the session once on a 401 and waits for the person to sign in again', async () => {

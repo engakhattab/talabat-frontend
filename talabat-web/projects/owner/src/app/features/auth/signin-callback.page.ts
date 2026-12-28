@@ -15,12 +15,12 @@ import { OWNER_AUTH_OPTIONS } from '../../core/auth/owner-auth-options';
   template: `
     <section class="text-center" aria-live="polite">
       @if (failed()) {
-        <h1 class="tal-owner-title">Sign-in was not completed</h1>
+        <h1 class="tal-display m-0 text-[2.125rem]">Sign-in was not completed</h1>
         <p class="text-muted-ink">The response could not be verified. Start sign-in again safely.</p>
-        <tal-button class="mt-6 w-full" size="lg" (pressed)="retry()">Try sign-in again</tal-button>
+        <tal-button class="tal-button--fluid mt-6" size="lg" (pressed)="retry()">Try sign-in again</tal-button>
       } @else {
         <tal-spinner label="Completing sign-in" />
-        <h1 class="tal-owner-title mt-3">Completing sign-in</h1>
+        <h1 class="tal-display mb-0 mt-3 text-[2.125rem]">Completing sign-in</h1>
       }
     </section>
   `,

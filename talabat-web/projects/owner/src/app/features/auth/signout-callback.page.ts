@@ -14,12 +14,12 @@ import { OWNER_AUTH_OPTIONS } from '../../core/auth/owner-auth-options';
   template: `
     <section class="text-center" aria-live="polite">
       @if (completed()) {
-        <h1 class="tal-owner-title">You are signed out</h1>
+        <h1 class="tal-display m-0 text-[2.125rem]">You are signed out</h1>
         <p class="text-muted-ink">Nobody can act as you on this device until you sign in again.</p>
-        <tal-button class="mt-6 w-full" size="lg" (pressed)="signIn()">Sign in</tal-button>
+        <tal-button class="tal-button--fluid mt-6" size="lg" (pressed)="signIn()">Sign in</tal-button>
       } @else {
         <tal-spinner label="Completing sign-out" />
-        <h1 class="tal-owner-title mt-3">Signing you out</h1>
+        <h1 class="tal-display mb-0 mt-3 text-[2.125rem]">Signing you out</h1>
       }
     </section>
   `,

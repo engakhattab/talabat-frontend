@@ -1,7 +1,7 @@
 # Talabat frontend — project context
 
 Angular 22 SPAs for a Talabat-style food-delivery platform. Three apps exist: **Customer**, **Delivery Agent**
-(Phase 5) and **Restaurant Owner** (Phase 7, in progress).
+(Phase 5) and **Restaurant Owner** (Phase 7).
 
 - This repo: `D:\link-dev\talabat-frontend` → `github.com/engakhattab/talabat-frontend`, default branch `master`.
   The Angular CLI workspace lives in `talabat-web/` (run npm/ng commands there).

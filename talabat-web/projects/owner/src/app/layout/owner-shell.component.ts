@@ -1,12 +1,11 @@
+import { Dialog } from '@angular/cdk/dialog';
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { Component, computed, effect, inject } from '@angular/core';
+import { Component, ElementRef, computed, effect, inject, viewChild } from '@angular/core';
 import { Router, RouterOutlet, isActive } from '@angular/router';
 import { AuthStore } from '@talabat/core-auth';
 import { DialogService, ErrorStateComponent, LogoComponent, SpinnerComponent, StatusChipComponent } from '@talabat/shared-ui';
 
 import { OwnerAccessStore } from '../core/access/owner-access.store';
-import { OwnerErrorCode } from '../core/errors/owner-error-code';
-import { isOwnerError } from '../core/errors/is-owner-error';
 import { KitchenStore } from '../core/kitchen/kitchen.store';
 import { IconComponent } from '../ui/icon.component';
 import { KitchenListComponent } from '../ui/kitchen-list.component';
@@ -40,11 +39,24 @@ const RAIL_WIDTH = '(min-width: 48rem)';
     StatusChipComponent,
   ],
   template: `
-    @if (kitchens.chosen(); as kitchen) {
+    @if (sessionEnded()) {
+      <tal-access-frame>
+        @if (auth.busy()) {
+          <div class="tal-owner-state"><tal-spinner label="One moment" /></div>
+        } @else {
+          <tal-error-state
+            title="Your session has ended"
+            description="Sign in again to go on."
+            retryLabel="Sign in again"
+            (retry)="signIn()"
+          />
+        }
+      </tal-access-frame>
+    } @else if (kitchens.chosen(); as kitchen) {
       <div class="tal-owner-shell" [class.tal-owner-shell--board]="onBoard()">
         <a
           href="#main-content"
-          class="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:start-2 focus:top-2 focus:rounded-tal-sm focus:bg-action focus:px-3 focus:py-2 focus:text-white"
+          class="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:start-2 focus:top-2 focus:rounded-tal-sm focus:bg-action focus:px-3 focus:py-2 focus:text-canvas"
           (click)="skipTo($event, main)"
         >
           Skip to main content
@@ -67,34 +79,28 @@ const RAIL_WIDTH = '(min-width: 48rem)';
         </main>
       </div>
     } @else {
-      <tal-access-frame signOut>
+      <tal-access-frame withSignOut>
         @if (kitchens.loading() || access.refused()) {
           <div class="tal-owner-state"><tal-spinner label="Loading your kitchen" /></div>
-        } @else if (sessionEnded()) {
-          <tal-error-state
-            title="Your session has ended"
-            description="Sign in again to go on."
-            retryLabel="Sign in again"
-            (retry)="signIn()"
-          />
-        } @else if (kitchens.error()) {
+        } @else if (kitchens.failed()) {
           <tal-error-state
             title="We couldn’t load your kitchen"
             description="Check your connection and try again."
-            (retry)="kitchens.reload()"
+            (retry)="retry()"
           />
         } @else {
-          <h1 class="tal-display mb-4 mt-0 text-2xl">Which kitchen is this device for?</h1>
-          <tal-kitchen-list [kitchens]="kitchens.kitchens()" (chosen)="kitchens.choose($event)" />
+          <h1 class="tal-display mb-4 mt-0 text-[2.125rem]">Which kitchen is this device for?</h1>
+          <tal-kitchen-list [kitchens]="kitchens.kitchens()" (chosen)="choose($event)" />
         }
       </tal-access-frame>
     }
   `,
 })
 export class OwnerShellComponent {
-  private readonly auth = inject(AuthStore);
+  protected readonly auth = inject(AuthStore);
   private readonly router = inject(Router);
   private readonly dialogs = inject(DialogService);
+  private readonly windows = inject(Dialog);
   private readonly breakpoints = inject(BreakpointObserver);
   protected readonly access = inject(OwnerAccessStore);
   protected readonly kitchens = inject(KitchenStore);
@@ -109,12 +115,27 @@ export class OwnerShellComponent {
     const kitchen = this.kitchens.chosen();
     return kitchen && kitchenState(kitchen);
   });
-  protected readonly sessionEnded = computed(() => {
-    const error = this.kitchens.error();
-    return isOwnerError(error) && error.code === OwnerErrorCode.SessionExpired;
-  });
+  /**
+   * The session ended while the shell was open: it expired, a call got a 401, or a sign-out failed half way. The guards
+   * don't run again between the pages, so the shell has to offer the way back. While `busy` the browser is on its way to Identity.
+   */
+  protected readonly sessionEnded = computed(() => !this.auth.isAuthenticated());
+
+  private readonly main = viewChild<ElementRef<HTMLElement>>('main');
+  private focusPage = false;
 
   constructor() {
+    // An open window belongs to a page that is no longer there.
+    effect(() => {
+      if (this.access.refused() || this.sessionEnded()) this.windows.closeAll();
+    });
+    // The button the person pressed is gone when the page opens, and the keyboard focus with it.
+    effect(() => {
+      const main = this.main();
+      if (!main || !this.focusPage) return;
+      this.focusPage = false;
+      main.nativeElement.focus();
+    });
     // An empty list, or a 403 on any call, also from a page that is already open (D8).
     effect(() => {
       if (this.access.refused()) void this.router.navigateByUrl('/no-kitchen', { replaceUrl: true });
@@ -126,6 +147,16 @@ export class OwnerShellComponent {
     const config = { ariaLabel: 'Your account' };
     if (this.breakpoints.isMatched(RAIL_WIDTH)) this.dialogs.openModal(AccountDialogComponent, config);
     else this.dialogs.openSheet(AccountDialogComponent, config);
+  }
+
+  protected choose(id: number): void {
+    this.focusPage = true;
+    this.kitchens.choose(id);
+  }
+
+  protected retry(): void {
+    this.focusPage = true;
+    this.kitchens.reload();
   }
 
   protected signIn(): void {
