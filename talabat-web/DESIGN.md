@@ -192,7 +192,7 @@ A round tray cut into four slanted segments. Board
 | 3 | On the way | `nile` | Scooter | `OnTheWay` | — |
 | 4 | At your door | `mint` | House | `Delivered` | — |
 | Kept | Ended early | `ended` | Cross | `Rejected`, `Cancelled`, `DeliveryFailed` | `Rejected`, `Cancelled` |
-| Kept | Stuck (Admin, Phase 9) | `ended`, and the blocked segment in `hibiscus` | "!" | — | — |
+| Kept | A problem with this order: late (Owner), stuck (Admin, Phase 9) | `ended`, and the next segment in `hibiscus`, slipped outwards | "!" | — | `AwaitingRestaurant` past its *Acceptance Deadline* |
 
 Rules:
 
@@ -203,7 +203,9 @@ Rules:
 4. **Only the server moves it.** A tap never fills a segment before the API confirms.
 5. **An ended order keeps the segments it reached.** Where the API doesn't say how far it got, as in a list, the ring is
    empty with a cross.
-6. **A word always stands beside it.** Beside a visible word the ring is `aria-hidden`; alone, it is an image whose name
+6. **A red segment means "there is a problem with this order"** in every work app, and nothing else. Words beside it say
+   which one: "Late by 3 minutes".
+7. **A word always stands beside it.** Beside a visible word the ring is `aria-hidden`; alone, it is an image whose name
    is the state.
 
 Drawing, on a 120 × 120 view box, starting at the top:
@@ -316,11 +318,18 @@ later.
 
 ### 8.2 Restaurant Owner (Phase 7)
 
-For a tablet two steps away from hot oil. Boards 30 to 34 are day one; 35 to 37 come later.
+For a tablet two steps away from hot oil. Boards 30 to 34, [38](../docs/design/otlob-2026-12/38-owner-phone-and-upright-tablet.webp)
+and [39](../docs/design/otlob-2026-12/39-owner-dishes-past-orders-and-windows.webp) are day one; 35 to 37 come later. The
+behaviour is in [`specs/009-restaurant-owner-app/design.md`](../specs/009-restaurant-owner-app/design.md).
 
 - A `night` side rail, with a `saffron` block behind the current page.
 - Three columns: New on `aubergine-tint`, In the kitchen on `saffron-tint`, On the counter on `nile-tint`.
-- The order bar is `aubergine`, and `hibiscus` for the last three minutes.
+- **By width:** from 1024px the rail and three columns; from 768px the rail and one column with a switcher, tickets two by
+  two; under 768px one column with tabs at the bottom.
+- The order bar is `aubergine`, and `hibiscus` for the last three minutes and when late.
+- **Strips** sit under the order bar, one at a time: a lost connection (`saffron`), then paused (`night`), then sound off
+  (`saffron`).
+- The account button is an icon. Identity sends no name to take a letter from.
 - Touch targets are 56px or more.
 
 ### 8.3 Admin (Phase 9)

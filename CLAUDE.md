@@ -6,7 +6,7 @@ Angular 22 SPAs for a Talabat-style food-delivery platform. Two apps exist: **Cu
   The Angular CLI workspace lives in `talabat-web/` (run npm/ng commands there).
 - Backend (system of record for every rule and contract): `D:\link-dev\talabat` →
   `github.com/engakhattab/Talabat_API` (`main`). Its `CLAUDE.md` and `PROJECT_STATUS_REPORT.md` describe the APIs.
-- Governing rules: `.specify/memory/constitution.md` (v3.0.0). It wins over tutorials or general Angular habits;
+- Governing rules: `.specify/memory/constitution.md` (v3.1.0). It wins over tutorials or general Angular habits;
   report conflicts to the user instead of working around them.
 
 ## Workspace (`talabat-web/angular.json`)
@@ -138,7 +138,10 @@ Current position: see [`ROADMAP.md`](https://github.com/engakhattab/Talabat_API/
 
 - The Delivery Agent app is in scope from constitution v2.1.0 (Phase 5). Its plan is
   `specs/007-delivery-agent-app/design.md`, which supersedes `docs/talabat-delivery-frontend-roadmap.md` where they differ (D1).
-- Admin and Restaurant Owner apps are out of scope per the constitution's Scope Guard.
+- The Restaurant Owner app (`owner`, port 4500) is in scope from constitution v3.1.0 (Phase 7). Its plan is
+  `specs/009-restaurant-owner-app/design.md`; it follows boards 30–34, 38 and 39.
+- A page or state without an approved board is drawn and approved before any code, in every phase.
+- The Admin app is out of scope per the constitution's Scope Guard.
 
 ## Agent skills
 
