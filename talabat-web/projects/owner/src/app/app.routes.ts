@@ -33,7 +33,7 @@ export const routes: Routes = [
     import('./features/auth/signout-callback.page').then((m) => m.SignoutCallbackPage),
   ),
   {
-    ...accessRoute('signin-unavailable', 'Sign-in is not available', () =>
+    ...accessRoute('signin-unavailable', 'Sign-in isn’t available', () =>
       import('./features/auth/signin-unavailable.page').then((m) => m.SigninUnavailablePage),
     ),
     canActivate: [signinUnavailableGuard],

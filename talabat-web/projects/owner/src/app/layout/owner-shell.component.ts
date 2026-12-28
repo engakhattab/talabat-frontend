@@ -6,6 +6,7 @@ import { AuthStore } from '@talabat/core-auth';
 import { ButtonComponent, DialogService, LogoComponent, StatusChipComponent } from '@talabat/shared-ui';
 
 import { OwnerAccessStore } from '../core/access/owner-access.store';
+import { SignInStarter } from '../core/auth/sign-in-starter';
 import { KitchenStore } from '../core/kitchen/kitchen.store';
 import { BusyPanelComponent } from '../ui/busy-panel.component';
 import { IconComponent } from '../ui/icon.component';
@@ -109,6 +110,7 @@ const RAIL_WIDTH = '(min-width: 48rem)';
 export class OwnerShellComponent {
   protected readonly auth = inject(AuthStore);
   private readonly router = inject(Router);
+  private readonly signIns = inject(SignInStarter);
   private readonly dialogs = inject(DialogService);
   private readonly windows = inject(Dialog);
   private readonly breakpoints = inject(BreakpointObserver);
@@ -170,7 +172,7 @@ export class OwnerShellComponent {
   }
 
   protected signIn(): void {
-    void this.auth.signIn(this.router.url).catch(() => undefined);
+    this.signIns.start(this.router.url);
   }
 
   /** The link's own jump would go to `/#main-content`, because of the base address of the app. */

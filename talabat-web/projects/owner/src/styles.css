@@ -338,7 +338,7 @@ a:focus-visible {
     padding-block: 0;
   }
 
-  /* The shared spinner, as large as the pictures of the other messages. */
+  /* The shared spinner at 72px, the only thing on its page. */
   .tal-owner-spinner {
     zoom: 2.25;
   }

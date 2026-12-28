@@ -11,7 +11,7 @@ import { StatePanelComponent } from '../../ui/state-panel.component';
   template: `
     <tal-state-panel heading="Page not found" detail="This page isn’t in the kitchen app." [level]="1">
       <tal-state-disc panel-picture icon="search" tone="quiet" />
-      <a class="tal-button tal-button--primary mt-2" routerLink="/orders">Back to orders</a>
+      <a class="tal-button tal-button--primary tal-button--size-lg mt-2 px-8" routerLink="/orders">Back to orders</a>
     </tal-state-panel>
   `,
 })
