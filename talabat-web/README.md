@@ -67,7 +67,7 @@ npx ng build api-customer
 ```
 
 `npm run api:gen` first copies the current backend OpenAPI documents, then builds the custom
-generator and regenerates the customer client. Use `api:gen:customer` when the checked-in customer
+generator and regenerates the three clients (`api-customer`, `api-delivery`, `api-owner`). Use `api:gen:customer` when the checked-in customer
 contract should be regenerated without copying contracts from the backend checkout.
 
 The generator is in `tools/talabat-openapi-generator`. It extends OpenAPI Generator 7.11.0's

@@ -108,7 +108,7 @@ Expected: copy and generator commands exit 0; verification exits 0; diff is empt
 ### Contract sync pinned workflow (T033)
 
 1. Record the backend root/ref in the "Backend reference record" section below.
-2. `npm run api:copy` byte-copies both committed specs (`customer-api.json`, `delivery-api.json`) from the explicit backend root.
+2. `npm run api:copy` byte-copies the committed specs (`customer-api.json`, `delivery-api.json`, `owner-api.json`, `admin-api.json`) from the explicit backend root.
 3. `npm run api:generator:build` builds the custom generator and runs its Maven tests (including the deterministic double-generation test).
 4. `npm run api:gen:customer` regenerates committed `projects/api-customer/src` (the only writer).
 5. `npm run api:verify` runs structural checks plus a non-destructive temporary regeneration; it exits non-zero on any added/removed/changed file and cleans up its OS temp directory in `finally`.
