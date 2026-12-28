@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Status** | **Accepted — 2026-12-28** (owner grilling Q1–Q20; boards 38 and 39 approved the same day) |
+| **Status** | **Accepted — 2026-12-28** (owner grilling Q1–Q20; boards 38, 39 and 45 approved the same day) |
 | **Phase** | M3 Restaurant Owner → Phase 7 (frontend only) |
 | **Roadmap** | [`ROADMAP.md`, Phase 7 plan](https://github.com/engakhattab/Talabat_API/blob/main/ROADMAP.md#phase-7-plan) |
-| **Boards** | [30](../../docs/design/otlob-2026-12/30-owner-kitchen-counter.webp) to [34](../../docs/design/otlob-2026-12/34-owner-states.webp), [38](../../docs/design/otlob-2026-12/38-owner-phone-and-upright-tablet.webp) and [39](../../docs/design/otlob-2026-12/39-owner-dishes-past-orders-and-windows.webp). Boards 35 to 37 are later phases |
+| **Boards** | [30](../../docs/design/otlob-2026-12/30-owner-kitchen-counter.webp) to [34](../../docs/design/otlob-2026-12/34-owner-states.webp), [38](../../docs/design/otlob-2026-12/38-owner-phone-and-upright-tablet.webp), [39](../../docs/design/otlob-2026-12/39-owner-dishes-past-orders-and-windows.webp) and [45](../../docs/design/otlob-2026-12/45-owner-at-the-door.webp). Boards 35 to 37 are later phases |
 | **Builds on** | Backend [`specs/013-restaurant-owner-api/design.md`](https://github.com/engakhattab/Talabat_API/blob/main/specs/013-restaurant-owner-api/design.md); [`DESIGN.md`](../../talabat-web/DESIGN.md) §8.2; [ADR-0004](../../docs/adr/0004-owner-app-foundations.md) |
 | **Glossary** | Backend `CONTEXT.md`. Terms used here: *Restaurant Owner*, *Order Fulfillment*, *Acceptance*, *Rejection*, *Cancellation*, *Acceptance Deadline*, *Hand-over*, *Listed*, *Opening Hours*, *Paused*, *Open*, *Unavailable*, *Removed*, *Reason Code*. No new terms |
 | **Governance** | Frontend constitution v3.1.0 (Scope Guard amended by ticket T0) |

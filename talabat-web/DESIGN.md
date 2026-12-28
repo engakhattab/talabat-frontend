@@ -319,7 +319,7 @@ later.
 ### 8.2 Restaurant Owner (Phase 7)
 
 For a tablet two steps away from hot oil. Boards 30 to 34, [38](../docs/design/otlob-2026-12/38-owner-phone-and-upright-tablet.webp)
-and [39](../docs/design/otlob-2026-12/39-owner-dishes-past-orders-and-windows.webp) are day one; 35 to 37 come later. The
+and [39](../docs/design/otlob-2026-12/39-owner-dishes-past-orders-and-windows.webp) are day one, with [45](../docs/design/otlob-2026-12/45-owner-at-the-door.webp); 35 to 37 come later. The
 behaviour is in [`specs/009-restaurant-owner-app/design.md`](../specs/009-restaurant-owner-app/design.md).
 
 - A `night` side rail, with a `saffron` block behind the current page.
@@ -330,6 +330,8 @@ behaviour is in [`specs/009-restaurant-owner-app/design.md`](../specs/009-restau
 - **Strips** sit under the order bar, one at a time: a lost connection (`saffron`), then paused (`night`), then sound off
   (`saffron`).
 - The account button is an icon. Identity sends no name to take a letter from.
+- **Before a kitchen is open** (board 45): the logo on `night` floor tiles, then a white sheet. From 768px the tiles fill
+  the screen and the sheet is `30rem` at most, in the middle. The message has a picture in an `88px` disc.
 - Touch targets are 56px or more.
 
 ### 8.3 Admin (Phase 9)
