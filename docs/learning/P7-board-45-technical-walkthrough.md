@@ -65,7 +65,7 @@ address must stay the one the person opened. "Sign in again" passes that address
 ### Documents
 
 - `docs/design/otlob-2026-12/`: the board and its source (`page.html?b=o11`). The report, `DESIGN.md` §8.2, the spec and
-  `CLAUDE.md` name it.
+  `CLAUDE.md` name it. The report also lists the boards added since its review, and board 34 points to the new frame.
 
 ## 4. Tricky concepts and decisions
 
