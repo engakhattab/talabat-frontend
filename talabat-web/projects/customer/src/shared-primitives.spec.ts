@@ -28,6 +28,8 @@ const primitiveRoots = [
   'tal-slide',
   'tal-ticket',
   'tal-strip',
+  'tal-switch',
+  'tal-fixed-number',
   'tal-logo',
 ];
 

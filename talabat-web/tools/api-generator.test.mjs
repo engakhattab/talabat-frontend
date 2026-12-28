@@ -106,13 +106,21 @@ test('clientTarget keeps the Customer client in its existing source folder and c
   assert.equal(target.config, join(root, 'openapi', 'customer.config.json'));
 });
 
+test('clientTarget resolves the Owner client to its own source folder and config', () => {
+  const root = resolve('workspace-root');
+  const target = clientTarget('owner', root);
+
+  assert.equal(target.sourceRoot, join(root, 'projects', 'api-owner', 'src'));
+  assert.equal(target.config, join(root, 'openapi', 'owner.config.json'));
+});
+
 test('clientTarget rejects an unknown client', () => {
   assert.throws(() => clientTarget('admin'), /Unknown client target 'admin'/);
 });
 
 async function withFakeWorkspace(callback) {
   await withTempDir(async (root) => {
-    for (const client of ['customer', 'delivery']) {
+    for (const client of ['customer', 'delivery', 'owner']) {
       const source = join(root, 'projects', `api-${client}`, 'src');
       await mkdir(source, { recursive: true });
       await writeFile(join(source, 'index.ts'), `// ${client}\n`);
@@ -128,6 +136,16 @@ test('cleaning the Delivery client removes only its source folder', async () => 
     assert.equal(existsSync(join(root, 'projects', 'api-delivery', 'src')), false);
     assert.equal(existsSync(join(root, 'projects', 'api-delivery')), true);
     assert.equal(existsSync(join(root, 'projects', 'api-customer', 'src', 'index.ts')), true);
+  });
+});
+
+test('cleaning the Owner client removes only its source folder', async () => {
+  await withFakeWorkspace(async (root) => {
+    cleanGeneratedSource(clientTarget('owner', root));
+
+    assert.equal(existsSync(join(root, 'projects', 'api-owner', 'src')), false);
+    assert.equal(existsSync(join(root, 'projects', 'api-customer', 'src', 'index.ts')), true);
+    assert.equal(existsSync(join(root, 'projects', 'api-delivery', 'src', 'index.ts')), true);
   });
 });
 

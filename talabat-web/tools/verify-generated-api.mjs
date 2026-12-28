@@ -53,6 +53,28 @@ export const clientExpectations = Object.freeze({
     },
     sharedModels: ['DeliveryAgentStatus', 'ProblemDetails'],
   },
+  owner: {
+    contract: 'owner-api.json',
+    // Owner enums are string-literal unions, like Delivery (specs/009, Contract used).
+    settings: { ...commonSettings, stringEnums: false, npmName: '@talabat/api-owner' },
+    operations: 20,
+    tags: ['Orders', 'Products', 'Restaurants'],
+    domainCounts: {
+      orders: 7,
+      products: 2,
+      restaurants: 8,
+      shared: 7,
+    },
+    sharedModels: [
+      'CancellationActor',
+      'DeliveryStatus',
+      'FulfillmentReasonCode',
+      'OrderFulfillmentStatus',
+      'OwnerOrderLineResponse',
+      'OwnerOrderResponse',
+      'ProblemDetails',
+    ],
+  },
 });
 
 function loadClient(name) {

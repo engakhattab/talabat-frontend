@@ -17,7 +17,7 @@ import {
   SpinnerComponent,
   TicketComponent,
 } from '@talabat/shared-ui';
-import { CountPipe } from '@talabat/shared-util';
+import { CountPipe, createPollScheduler } from '@talabat/shared-util';
 import { firstValueFrom } from 'rxjs';
 
 import { AvailabilityStore } from '../../core/availability/availability.store';
@@ -31,7 +31,6 @@ import { LastDelivery } from '../../core/last-delivery/last-delivery';
 import { LastDeliveryStore } from '../../core/last-delivery/last-delivery.store';
 import { QueueNotice } from '../../core/notices/queue-notice';
 import { QueueNoticeStore } from '../../core/notices/queue-notice.store';
-import { createPollScheduler } from '../../core/polling/poll-scheduler';
 import { AccessUnavailableComponent } from '../../ui/access-unavailable.component';
 import { capitalized } from '../../ui/capitalized';
 import { CashPipe } from '../../ui/cash.pipe';
@@ -492,7 +491,7 @@ export class ActiveDeliveryPage {
       const keep = failureKeepMessage(refusal);
       if (keep !== null && !isLost(refusal)) {
         this.pending.set(null);
-        this.poller.settled(true);
+        this.poller.settled({ ok: true });
         return { kind: 'keep', message: keep };
       }
       if (keep !== null) this.lostWayOut = 'fail';
@@ -599,7 +598,7 @@ export class ActiveDeliveryPage {
       if (isDeliveryError(error) && error.code === DeliveryErrorCode.DeliveryNotFound) {
         const last = this.delivery() ?? this.lastDelivery.forThisAgent();
         this.refreshFailed.set(false);
-        this.poller.settled(true, false);
+        this.poller.settled({ ok: true, keepPolling: false });
         if (last === null) this.loadState.set('none');
         else await this.explainWhereItWent(last);
         return;
@@ -608,14 +607,14 @@ export class ActiveDeliveryPage {
         // The server refused this account (403): Sign out only; asking again gets the same answer, so stop polling.
         this.delivery.set(null);
         this.loadState.set('denied');
-        this.poller.settled(false, false);
+        this.poller.settled({ ok: false, keepPolling: false });
         return;
       }
       ok = false;
       this.loadState.set('failed');
     }
     this.refreshFailed.set(!ok && this.delivery() !== null);
-    this.poller.settled(ok, !ok || this.step() !== 'nothing');
+    this.poller.settled({ ok, keepPolling: !ok || this.step() !== 'nothing' });
   }
 
   /** The delivery this agent last saw is no longer active (specs/008 D25): History says what became of it. */

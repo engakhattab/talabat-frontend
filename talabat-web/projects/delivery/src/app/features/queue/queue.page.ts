@@ -8,6 +8,7 @@ import {
   SpinnerComponent,
   StripComponent,
 } from '@talabat/shared-ui';
+import { createPollScheduler } from '@talabat/shared-util';
 import { firstValueFrom } from 'rxjs';
 
 import { AvailabilityCommandOutcome } from '../../core/availability/availability-command-outcome';
@@ -18,7 +19,6 @@ import { isAccessDenied } from '../../core/errors/is-access-denied';
 import { isDeliveryError } from '../../core/errors/is-delivery-error';
 import { QueueNotice } from '../../core/notices/queue-notice';
 import { QueueNoticeStore } from '../../core/notices/queue-notice.store';
-import { createPollScheduler } from '../../core/polling/poll-scheduler';
 import { AccessUnavailableComponent } from '../../ui/access-unavailable.component';
 import { IconComponent } from '../../ui/icon.component';
 import { ScooterDrawingComponent } from '../../ui/scooter-drawing.component';
@@ -314,12 +314,12 @@ export class QueuePage {
       if (isAccessDenied(error)) {
         // Asking again gets the same answer, so polling stops with the view.
         this.queueDenied.set(true);
-        this.poller.settled(false, false);
+        this.poller.settled({ ok: false, keepPolling: false });
         return;
       }
     }
     this.refreshFailed.set(!ok && this.shown() !== null);
-    this.poller.settled(ok);
+    this.poller.settled({ ok });
     if (ok && this.claimingId() === null) await this.settleUnsureClaim();
   }
 

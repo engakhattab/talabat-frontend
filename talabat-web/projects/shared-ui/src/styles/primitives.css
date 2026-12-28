@@ -6,13 +6,13 @@
  * Semantic variables an app must set (shared-primitives.spec.ts and operations-skin.spec.ts check them):
  *   sizes:   --tal-touch-target, --tal-touch-target-lg (the main button), --tal-field-size
  *   button:  --tal-button-radius, --tal-button-font-size (the md size; lg is always 16px round and 17px)
- *   colour:  --tal-color-text, --tal-color-text-muted, --tal-color-{canvas,surface,subtle,border,border-strong,backdrop,success}
+ *   colour:  --tal-color-text, --tal-color-text-muted, --tal-color-{canvas,surface,subtle,border,border-strong,backdrop,success,switch-off}
  *            --tal-color-{danger,danger-tint}, --tal-color-{action,action-hover,on-action}
  *            --tal-color-{destructive,destructive-hover,on-destructive}, --tal-color-{dish,plate-off}
  *            --tal-color-{night,night-raised,on-night,on-night-muted}
  *   tags:    --tal-chip-{new,warning,info,success,error,neutral}-{bg,text}
- *   ring:    --tal-ring-{1,2,3,4,ended,edge,line,empty,on-edge} and the same names under --tal-ring-night-
- *   shape:   --tal-radius-{xs,sm,md,lg,xl}, --tal-shadow-{sm,md,lg}, --tal-font-display, --tal-focus-ring
+ *   ring:    --tal-ring-{1,2,3,4,ended,stuck,edge,line,empty,on-edge} and the same names under --tal-ring-night-
+ *   shape:   --tal-radius-{xs,sm,md,lg,xl}, --tal-shadow-{sm,md,lg}, --tal-font-{display,sans}, --tal-focus-ring
  */
 
 .tal-visually-hidden {
@@ -38,8 +38,10 @@ tal-ticket {
 }
 
 tal-button,
+tal-fixed-number,
 tal-status-chip,
-tal-spinner {
+tal-spinner,
+tal-switch {
   display: inline-block;
 }
 
@@ -80,6 +82,7 @@ tal-plate {
     --tal-ring-3: var(--tal-ring-night-3);
     --tal-ring-4: var(--tal-ring-night-4);
     --tal-ring-ended: var(--tal-ring-night-ended);
+    --tal-ring-stuck: var(--tal-ring-night-stuck);
     --tal-ring-edge: var(--tal-ring-night-edge);
     --tal-ring-line: var(--tal-ring-night-line);
     --tal-ring-empty: var(--tal-ring-night-empty);
@@ -384,6 +387,68 @@ tal-plate {
   .tal-order-ring {
     display: block;
     overflow: visible;
+  }
+
+  /* A number with fixed-width digits (DESIGN.md §3.1). */
+  tal-fixed-number {
+    position: relative;
+    font-family: var(--tal-font-sans);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .tal-fixed-number__digit {
+    display: inline-block;
+    inline-size: 0.67em;
+    text-align: center;
+  }
+
+  /* The switch (DESIGN.md §5.3): a small track inside a full-size target. */
+  .tal-switch {
+    display: inline-flex;
+    min-block-size: var(--tal-touch-target);
+    min-inline-size: 6.5rem;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.75rem;
+    border-radius: var(--tal-radius-md);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .tal-switch:disabled {
+    cursor: not-allowed;
+  }
+
+  .tal-switch[aria-busy='true'] {
+    cursor: progress;
+  }
+
+  .tal-switch__track {
+    display: flex;
+    flex: none;
+    box-sizing: border-box;
+    inline-size: 3.25rem;
+    block-size: 1.9375rem;
+    align-items: center;
+    border: 1.5px solid var(--tal-color-border-strong);
+    border-radius: 9999px;
+    background: var(--tal-color-switch-off);
+    padding: 0.125rem;
+  }
+
+  .tal-switch__track::before {
+    content: '';
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
+    border-radius: 9999px;
+    background: var(--tal-color-canvas);
+  }
+
+  .tal-switch[aria-checked='true'] .tal-switch__track {
+    justify-content: flex-end;
+    border-color: transparent;
+    background: var(--tal-color-success);
   }
 
   /* The kitchen plate (DESIGN.md §5.2). */

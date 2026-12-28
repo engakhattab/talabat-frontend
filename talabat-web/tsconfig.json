@@ -6,6 +6,7 @@
     "paths": {
       "@talabat/api-customer": ["./projects/api-customer/src/index.ts"],
       "@talabat/api-delivery": ["./projects/api-delivery/src/index.ts"],
+      "@talabat/api-owner": ["./projects/api-owner/src/index.ts"],
       "@talabat/core-auth": ["./projects/core-auth/src/public-api.ts"],
       "@talabat/core-config": ["./projects/core-config/src/public-api.ts"],
       "@talabat/core-http": ["./projects/core-http/src/public-api.ts"],
@@ -55,6 +56,9 @@
     },
     {
       "path": "./projects/api-delivery/tsconfig.lib.json"
+    },
+    {
+      "path": "./projects/api-owner/tsconfig.lib.json"
     },
     {
       "path": "./projects/core-auth/tsconfig.lib.json"

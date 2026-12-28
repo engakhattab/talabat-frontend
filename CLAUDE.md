@@ -17,11 +17,12 @@ Angular 22 SPAs for a Talabat-style food-delivery platform. Two apps exist: **Cu
 | `delivery` (app, port 4300) | — | Delivery Agent SPA: sign-in + `/application` states, Availability, queue + claim, active delivery lifecycle, history; Delivery skin (`DESIGN.md` §8.1) |
 | `api-customer` | `@talabat/api-customer` | **Generated** client for the Customer API — never hand-edit |
 | `api-delivery` | `@talabat/api-delivery` | **Generated** client for the Delivery API — never hand-edit |
+| `api-owner` | `@talabat/api-owner` | **Generated** client for the Restaurant Owner API — never hand-edit |
 | `core-config` | `@talabat/core-config` | App-neutral runtime config (`APP_CONFIG`) from each app's `public/assets/config.json`; each app owns its poll keys |
 | `core-auth` | `@talabat/core-auth` | `oidc-client-ts` Authorization Code + PKCE, in-memory token store, guard, interceptor |
 | `core-http` | `@talabat/core-http` | Correlation-ID + ProblemDetails interceptors → app-neutral transport error (backend code as an untrusted string); each app maps it to its own typed error |
-| `shared-ui` | `@talabat/shared-ui` | Domain-free primitives (Button, Card, Input, StatusChip, Spinner, Empty/ErrorState, DialogService) |
-| `shared-util` | `@talabat/shared-util` | Money pipe, date formatting |
+| `shared-ui` | `@talabat/shared-ui` | Domain-free primitives (Button, Card, Input, Switch, FixedNumber, OrderRing, StatusChip, Spinner, Empty/ErrorState, DialogService) |
+| `shared-util` | `@talabat/shared-util` | Money pipe, date formatting, the poll scheduler |
 
 App layout: `projects/<app>/src/app/{core,layout,ui,features/<feature>}`, with lazy feature routes. The Customer's
 `AppError` / `AppErrorCode` live in `projects/customer/src/app/core/errors`; the Delivery app's `DeliveryError` /
@@ -87,11 +88,11 @@ npm run e2e:delivery
 - Library test targets: `core-config`, `core-auth`, `core-http`, `shared-ui`, `shared-util` (Vitest via
   `@angular/build:unit-test`). `npm run test:openapi-tools` tests the contract tooling;
   `npm run test:build-tools` tests the bundle audit.
-- `api:gen` = `api:copy` (byte-copies `customer-api.json`, `delivery-api.json` and `admin-api.json` from
+- `api:gen` = `api:copy` (byte-copies `customer-api.json`, `delivery-api.json`, `owner-api.json` and `admin-api.json` from
   `../../talabat/src/...`, or `E2E_BACKEND_ROOT`) + builds the custom Maven generator in
-  `tools/talabat-openapi-generator` (needs a **JDK**) + generates `projects/api-customer` and `projects/api-delivery`
-  (`api:gen:customer` / `api:gen:delivery`). `openapi/admin-api.json` is copied but no Admin client is generated.
-  The Delivery client emits enums as string-literal unions; the Customer client keeps TS string enums.
+  `tools/talabat-openapi-generator` (needs a **JDK**) + generates `projects/api-customer`, `projects/api-delivery` and
+  `projects/api-owner` (`api:gen:customer` / `api:gen:delivery` / `api:gen:owner`). `openapi/admin-api.json` is copied but no Admin client is generated.
+  The Delivery and Owner clients emit enums as string-literal unions; the Customer client keeps TS string enums.
 - `build:<app>:production` also runs `tools/verify-app-bundle.mjs <app>` (bundle audit: no `features/**` code in the
   main bundle; budgets: initial 1MB error). `verify-customer-bundle.mjs` only delegates to it.
 - Playwright E2E (`e2e/`) needs the backend running and credentials in `E2E_CUSTOMER_EMAIL` / `E2E_CUSTOMER_PASSWORD`

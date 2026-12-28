@@ -29,7 +29,7 @@ test('the Customer workflow is renamed frontend-ci.yml', () => {
   assert.ok(!existsSync(resolve(workflows, 'customer-ci.yml')), 'customer-ci.yml still exists beside it');
 });
 
-test('validation runs both apps\' unit tests, both client checks and both production builds', () => {
+test('validation runs both apps\' unit tests, the client checks and both production builds', () => {
   const commands = runs(jobBlock(readFileSync(workflowPath, 'utf8'), 'frontend-validation'));
   for (const expected of [
     'npm ci',
@@ -51,10 +51,15 @@ test('validation runs both apps\' unit tests, both client checks and both produc
   }
 });
 
-test('api:verify checks both generated clients', () => {
+test('api:gen and api:verify cover all three generated clients', () => {
   const verifier = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), 'verify-generated-api.mjs'), 'utf8');
-  assert.match(verifier, /customer/u);
-  assert.match(verifier, /delivery/u);
+  const packageJson = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'package.json');
+  const { scripts } = JSON.parse(readFileSync(packageJson, 'utf8'));
+  for (const client of ['customer', 'delivery', 'owner']) {
+    assert.match(verifier, new RegExp(client, 'u'));
+    assert.ok(scripts['api:gen'].includes(`npm run api:gen:${client}`), `api:gen skips ${client}`);
+    assert.ok(scripts[`api:gen:${client}`], `api:gen:${client} is missing`);
+  }
 });
 
 test('the workflow triggers on push and pull requests, and live E2E only on manual dispatch', () => {
