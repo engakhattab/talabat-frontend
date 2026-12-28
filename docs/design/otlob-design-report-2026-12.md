@@ -21,7 +21,8 @@ have. Build only what the roadmap gives to the current phase, and leave out what
 
 **Building Phase 6b? Use boards 60 to 68.** They show only what the APIs can send in the first version. The reasons are in
 its [design document](../../specs/008-otlob-first-version/design.md). The other Customer and Delivery boards show the
-finished product. Restaurant owner boards 30 to 34 do the same job for Phase 7.
+finished product. Restaurant owner boards 30 to 34, 38 and 39 do the same job for
+Phase 7, with their reasons in [its design document](../../specs/009-restaurant-owner-app/design.md).
 
 - The identity works all year. Nothing in it depends on a season.
 - "Otlob" (أطلب) was a real Egyptian food-ordering brand. Read [What you should know](#what-you-should-know) before any
@@ -66,7 +67,7 @@ versions](otlob-2026-12/51-order-ring-language.webp)
 |---|---|
 | Kitchen open | A whole plate with a saffron dish, and "Open till 1:00" |
 | Kitchen closed or paused | An empty grey plate, and "Opens at 12:00" |
-| Order stuck | The other segments turn grey and the blocked one slips out in hibiscus, with "!" and the waiting time |
+| A problem with the order: late for the owner, stuck for the admin | The other segments turn grey and the blocked one slips out in hibiscus, with "!" and the waiting time |
 | Rejected, cancelled or failed | A grey ring with a cross, and the reason |
 | New restaurant | Plum segments for owner, hours, menu and photos, in any order, with "2/4" |
 
@@ -312,6 +313,23 @@ kitchen](otlob-2026-12/34-owner-states.webp)
 - When the connection drops, the last board stays, greyed out and with its time. Its buttons are off.
 - When someone else changed the order first (`409`), the app says what happened and refreshes that ticket.
 
+#### The phone, a tablet held upright, and the small windows
+
+![The owner's phone: menu, one dish, past orders and hours; a tablet held upright; the account
+window](otlob-2026-12/38-owner-phone-and-upright-tablet.webp)
+![A new dish, two past orders, the dots menu, the dish that ran out, saved hours and the
+strips](otlob-2026-12/39-owner-dishes-past-orders-and-windows.webp)
+
+Approved on 28 December 2026.
+
+- **A late order keeps the red ring with "!".** Red on a ring means that there is a problem with this order, for the owner
+  as well as for the admin.
+- **After "A dish ran out"** the same window asks which one. It isn't a strip, because a strip would push the tickets away
+  from the cook's finger.
+- **One strip at a time** under the order bar: a lost connection, then paused, then sound.
+- **The account button is an icon.** The letter "S" on boards 30, 32 and 33 needs a name that Identity doesn't send.
+- **"It's ready now"** is behind the dots, for food that needs no cooking.
+
 ### Later, when the backend can support it
 
 ![Kitchen board with cooking times, notes and the agent's distance](otlob-2026-12/35-owner-later-kitchen.webp)
@@ -537,8 +555,8 @@ settled in the phase that builds its screen, listed under Design coverage in `RO
 
 - Boards: [`otlob-2026-12/`](otlob-2026-12/)
 - Editable source: [`otlob-2026-12/source/`](otlob-2026-12/source/). Open `page.html?b=c1` in a browser; `c1` to `c9`
-  are customer boards, `a1`–`a2` agent, `f1`–`f9` the first version (60 to 68), `o1`–`o5` owner on day one, `o6`–`o8`
-  owner later, `d1`–`d5` admin, `b0`–`b8` brand. It needs an internet connection for the fonts and some photos.
+  are customer boards, `a1`–`a2` agent, `f1`–`f9` the first version (60 to 68), `o1`–`o5` and `o9`–`o10` owner on day one (30 to 34, 38 and 39),
+  `o6`–`o8` owner later, `d1`–`d5` admin, `b0`–`b8` brand. It needs an internet connection for the fonts and some photos.
 - Illustrations, maps, skylines and banknotes were drawn in code for this report. The banknotes are simplified.
 
 All photos are CC0 or public domain, from Wikimedia Commons:
