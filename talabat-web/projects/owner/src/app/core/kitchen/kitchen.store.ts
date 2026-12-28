@@ -2,11 +2,12 @@ import { Injectable, computed, effect, inject, resource, signal, untracked } fro
 import { OwnedRestaurantResponse, RestaurantsApiService } from '@talabat/api-owner';
 import { AuthStore } from '@talabat/core-auth';
 import { createPollScheduler } from '@talabat/shared-util';
-import { Subscription, firstValueFrom, timeout } from 'rxjs';
+import { firstValueFrom, timeout } from 'rxjs';
 
 import { OwnerAccessStore } from '../access/owner-access.store';
 import { OWNER_POLL_INTERVALS } from '../config/owner-poll-intervals';
-import { READ_TIMEOUT_MS } from '../config/read-timeout';
+import { ANSWER_TIMEOUT_MS } from '../reading/answer-timeout';
+import { createLatestRead } from '../reading/latest-read';
 import { DeviceStorage } from '../storage/device-storage';
 
 /**
@@ -47,14 +48,14 @@ export class KitchenStore {
     intervalMs: inject(OWNER_POLL_INTERVALS).restaurantPollMs,
     poll: () => void this.refresh(),
   });
-  private refreshing: Subscription | null = null;
+  private readonly reads = createLatestRead();
 
   constructor() {
     // The list has just told the state of a new choice, so the first read is due in a minute.
     effect(() => {
       const id = this.activeId();
       untracked(() => {
-        this.refreshing?.unsubscribe();
+        this.reads.stop();
         if (id === null) this.scheduler.halt();
         else this.scheduler.settled({ ok: true });
       });
@@ -75,28 +76,22 @@ export class KitchenStore {
     const restaurantId = this.activeId();
     if (restaurantId === null) return;
     try {
-      await firstValueFrom(this.api.resumeRestaurant({ restaurantId }));
+      await firstValueFrom(this.api.resumeRestaurant({ restaurantId }).pipe(timeout(ANSWER_TIMEOUT_MS)));
     } finally {
       await this.refresh();
     }
   }
 
-  /** Reads the state of the chosen kitchen again. Only the newest read counts, so an old answer can't undo a change. */
+  /** Reads the state of the chosen kitchen again. */
   private refresh(): Promise<void> {
     const restaurantId = this.activeId();
     if (restaurantId === null) return Promise.resolve();
-    this.refreshing?.unsubscribe();
-    return new Promise((resolve) => {
-      const reading = this.api.getMyRestaurant({ restaurantId }).pipe(timeout(READ_TIMEOUT_MS));
-      const refreshing = reading.subscribe({
-        next: (fresh) => {
-          this.list.update((kitchens) => kitchens?.map((kitchen) => (kitchen.id === fresh.id ? fresh : kitchen)));
-          this.scheduler.settled({ ok: true });
-        },
-        error: () => this.scheduler.settled({ ok: false }),
-      });
-      refreshing.add(resolve);
-      this.refreshing = refreshing;
+    return this.reads.start(this.api.getMyRestaurant({ restaurantId }), {
+      next: (fresh) => {
+        this.list.update((kitchens) => kitchens?.map((kitchen) => (kitchen.id === fresh.id ? fresh : kitchen)));
+        this.scheduler.settled({ ok: true });
+      },
+      error: () => this.scheduler.settled({ ok: false }),
     });
   }
 

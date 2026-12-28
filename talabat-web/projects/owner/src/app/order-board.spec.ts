@@ -177,11 +177,15 @@ describe('Order board', () => {
       const app = await openBoard({ orders: () => of([order(41), order(35, { fulfillmentStatus: 'Preparing' })]) });
       const choices = Array.from(app.root.querySelectorAll<HTMLButtonElement>('main button[aria-pressed]'));
 
+      const visible = (name: string): boolean => getComputedStyle(column(app, name)).display !== 'none';
+
       expect(choices.map((choice) => choice.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false']);
+      expect([visible('New'), visible('In the kitchen')]).toEqual([true, false]);
       choices[1]?.click();
       await app.settle();
 
       expect(choices.map((choice) => choice.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false']);
+      expect([visible('New'), visible('In the kitchen')]).toEqual([false, true]);
     });
 
     it('reads another kitchen at once when the device changes to it, and drops the old tickets', async () => {
@@ -252,6 +256,7 @@ describe('Order board', () => {
       expect(item?.textContent).toContain('It’s ready now');
       expect(item?.textContent).toContain('Nothing to cook');
       item?.click();
+      item?.click();
       await app.settle();
 
       expect(app.ordersApi.markOrderReady).toHaveBeenCalledExactlyOnceWith({ orderId: 40 });
@@ -284,6 +289,46 @@ describe('Order board', () => {
 
       expect(board(app).kitchen).toEqual(['Order 41']);
       expect(ticket(app, 41).querySelector('[role="alert"]')).toBeNull();
+    });
+
+    it('keeps every step running until the board shows its result, also when another step reads the board again', async () => {
+      const slow = new Subject<OwnerActiveOrderResponse[]>();
+      const app = await openBoard({ orders: reads([order(41), order(42)], () => slow) });
+
+      await tap(app, 41, 'Accept');
+      await tap(app, 42, 'Accept');
+      expect(buttonOf(app, 41, 'Accept').disabled).toBe(true);
+      expect(buttonOf(app, 42, 'Accept').disabled).toBe(true);
+
+      slow.next([order(41, { fulfillmentStatus: 'Accepted' }), order(42, { fulfillmentStatus: 'Accepted' })]);
+      slow.complete();
+      await app.settle();
+      expect(buttonOf(app, 41, 'Start cooking').disabled).toBe(false);
+      expect(buttonOf(app, 42, 'Start cooking').disabled).toBe(false);
+    });
+
+    it('gives up on a step that never gets an answer, and says so', async () => {
+      const app = await openBoard({ orders: () => of([order(41)]), accept: () => NEVER });
+
+      await tap(app, 41, 'Accept');
+      await wait(app, 20_000);
+
+      expect(ticket(app, 41).querySelector('[role="alert"]')?.textContent).toContain('That didn’t go through');
+      expect(buttonOf(app, 41, 'Accept').disabled).toBe(false);
+    });
+
+    it('finishes a step after the person has left the page', async () => {
+      const answer = new Subject<unknown>();
+      const app = await openBoard({ orders: () => of([order(41)]), accept: () => answer });
+      await tap(app, 41, 'Accept');
+      await app.goTo('/menu');
+
+      answer.next({});
+      answer.complete();
+      await app.settle();
+
+      expect(app.heading()).toBe('Menu');
+      expect(app.restaurantsApi.getActiveOrders).toHaveBeenCalledTimes(2);
     });
 
     it('does not let an older read of the board undo a step', async () => {
@@ -372,12 +417,13 @@ describe('Order board', () => {
       ...changes,
     });
 
+    const LEFT = 'so nothing was accepted. It has left the board.';
     it.each([
-      ['a customer who cancelled', { fulfillmentStatus: 'Cancelled', cancelledBy: 'Customer' }, 'Salma cancelled 41'],
-      ['the control room', { fulfillmentStatus: 'Cancelled', cancelledBy: 'Admin' }, 'The control room cancelled 41'],
-      ['another device that rejected', { fulfillmentStatus: 'Rejected' }, '41 was already rejected'],
-      ['another device that accepted', { fulfillmentStatus: 'Accepted' }, '41 was already accepted'],
-    ] as const)('explains %s and refreshes the board', async (_name, changes, heading) => {
+      ['a customer who cancelled', { fulfillmentStatus: 'Cancelled', cancelledBy: 'Customer' }, 'Salma cancelled 41', LEFT],
+      ['the control room', { fulfillmentStatus: 'Cancelled', cancelledBy: 'Admin' }, 'The control room cancelled 41', LEFT],
+      ['another device that rejected', { fulfillmentStatus: 'Rejected' }, '41 was already rejected', LEFT],
+      ['another device that accepted', { fulfillmentStatus: 'Accepted' }, '41 was already accepted', 'so your tap changed nothing.'],
+    ] as const)('explains %s and refreshes the board', async (_name, changes, heading, detail) => {
       const app = await openBoard({
         orders: reads([order(41), order(42)], [order(42)]),
         accept: conflict,
@@ -388,7 +434,7 @@ describe('Order board', () => {
 
       expect(app.ordersApi.getOwnedOrder).toHaveBeenCalledExactlyOnceWith({ orderId: 41 });
       expect(app.dialog()?.querySelector('h2')?.textContent.trim()).toBe(heading);
-      expect(app.dialog()?.textContent).toContain('It happened just before you tapped');
+      expect(app.dialog()?.textContent).toContain(`It happened just before you tapped, ${detail}`);
       expect(board(app).new).toEqual(['Order 42']);
 
       await app.press('OK');
@@ -459,8 +505,9 @@ describe('Order board', () => {
       await app.settle();
       expect(request).toHaveBeenCalledTimes(2);
 
+      release.mockClear();
       await app.goTo('/menu');
-      expect(release).toHaveBeenCalled();
+      expect(release).toHaveBeenCalledOnce();
       setVisibility('visible');
       expect(request).toHaveBeenCalledTimes(2);
     });
@@ -500,6 +547,18 @@ describe('Order board', () => {
 
       await wait(app, 5_000);
       expect(strips(app).trim()).toBe('');
+    });
+
+    it('turns the button of a paused board off too', async () => {
+      const app = await openBoard({
+        restaurants: () => of([{ ...CAIRO_GRILL, isPaused: true, isOpen: false }]),
+        orders: reads([], offline),
+      });
+      expect(app.findButton('Start taking orders')?.disabled).toBe(false);
+
+      await wait(app, 10_000);
+
+      expect(app.findButton('Start taking orders')?.disabled).toBe(true);
     });
 
     it('says so on the other pages too', async () => {

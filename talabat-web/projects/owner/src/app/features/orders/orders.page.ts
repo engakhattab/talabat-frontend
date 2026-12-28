@@ -1,4 +1,4 @@
-import { Component, ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
 import { OrderFulfillmentStatus, OwnerActiveOrderResponse } from '@talabat/api-owner';
 import { ButtonComponent } from '@talabat/shared-ui';
 
@@ -9,8 +9,8 @@ import { createTickingNow } from '../../core/time/ticking-now';
 import { AdaptiveDialog } from '../../core/windows/adaptive-dialog';
 import { StateDiscComponent } from '../../ui/state-disc.component';
 import { StatePanelComponent } from '../../ui/state-panel.component';
-import { isAgentHere } from './agent-progress';
 import { BoardSkeletonComponent } from './board-skeleton.component';
+import { isAgentHere } from './is-agent-here';
 import { OrderTicketComponent } from './order-ticket.component';
 import { OvertakenDialogComponent } from './overtaken-dialog.component';
 import { QuietBoardComponent } from './quiet-board.component';
@@ -26,6 +26,9 @@ const COLUMNS = [
   readonly short: string;
   readonly statuses: readonly OrderFulfillmentStatus[];
 }[];
+/** The one button of a message that fills the page: Try again, or Start taking orders. */
+const MESSAGE_BUTTON = 'tal-state-panel button';
+
 type ColumnKey = (typeof COLUMNS)[number]['key'];
 
 /**
@@ -54,7 +57,7 @@ type ColumnKey = (typeof COLUMNS)[number]['key'];
     } @else if (store.orders() === null) {
       <tal-board-skeleton />
     } @else if (store.orders()?.length === 0) {
-      <tal-quiet-board (resumed)="focusOn('h1')" />
+      <tal-quiet-board [off]="store.staleSince() !== null" (tried)="focusOn(messageButton)" />
     } @else {
       <div class="switcher" role="group" aria-label="Columns">
         @for (column of columns(); track column.key) {
@@ -223,8 +226,10 @@ export class OrdersPage {
   protected readonly store = inject(ActiveOrdersStore);
   private readonly dialogs = inject(AdaptiveDialog);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
+  protected readonly messageButton = MESSAGE_BUTTON;
   protected readonly now = createTickingNow();
   protected readonly retrying = signal(false);
   /** The column a narrow screen shows. */
@@ -261,14 +266,16 @@ export class OrdersPage {
     this.retrying.set(true);
     await this.store.read();
     this.retrying.set(false);
-    if (!this.store.unreadable()) this.focusOn('h1');
+    this.focusOn(MESSAGE_BUTTON);
   }
 
   /**
-   * The pressed button left with its ticket or its message, and the keyboard focus with it. Nothing scrolls, because
-   * the next tap may already be on its way. A ticket in a hidden column can't take it, so the page does.
+   * The pressed button was busy or left with its ticket or its message, and the keyboard focus with it. Nothing scrolls,
+   * because the next tap may already be on its way. What is gone or in a hidden column can't take it, so the page does.
    */
   protected focusOn(selector: string): void {
+    // A step may end after the person has left the page.
+    if (this.destroyRef.destroyed) return;
     afterNextRender(
       () => {
         const { activeElement, body } = document;

@@ -3,7 +3,7 @@ import { OwnerActiveOrderResponse } from '@talabat/api-owner';
 /** From here on an answer is urgent (DESIGN.md §8.2: the last three minutes). */
 const URGENT_SECONDS = 3 * 60;
 
-export interface WaitingTime {
+interface WaitingTime {
   readonly state: 'waiting' | 'urgent' | 'late';
   /** "2:48", the time left. Empty when late. */
   readonly clock: string;

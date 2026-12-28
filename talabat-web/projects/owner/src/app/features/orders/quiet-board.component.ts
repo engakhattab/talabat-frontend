@@ -1,4 +1,4 @@
-import { Component, computed, inject, output, signal } from '@angular/core';
+import { Component, booleanAttribute, computed, inject, input, output, signal } from '@angular/core';
 import { ButtonComponent, PlateComponent } from '@talabat/shared-ui';
 
 import { KitchenStore } from '../../core/kitchen/kitchen.store';
@@ -14,7 +14,7 @@ interface QuietReason {
 @Component({
   selector: 'tal-quiet-board',
   imports: [ButtonComponent, PlateComponent, StatePanelComponent],
-  host: { class: 'flex flex-1 flex-col' },
+  host: { class: 'flex flex-1 flex-col', '[class.grayscale]': 'off()' },
   template: `
     @if (state(); as state) {
       <tal-state-panel [heading]="reason().heading" [detail]="reason().detail">
@@ -23,7 +23,7 @@ interface QuietReason {
           @if (failed()) {
             <p class="m-0 font-semibold text-hibiscus" role="alert">That didn’t go through. Try again.</p>
           }
-          <tal-button size="lg" [busy]="resuming()" (pressed)="resume()">Start taking orders</tal-button>
+          <tal-button size="lg" [busy]="resuming()" [disabled]="off()" (pressed)="resume()">Start taking orders</tal-button>
         }
       </tal-state-panel>
     }
@@ -32,8 +32,11 @@ interface QuietReason {
 export class QuietBoardComponent {
   private readonly kitchens = inject(KitchenStore);
 
-  /** The kitchen takes orders again, and the button that did it is gone. */
-  readonly resumed = output();
+  /** The board is old, so nothing can be pressed (specs/009 D31). */
+  readonly off = input(false, { transform: booleanAttribute });
+
+  /** An attempt to take orders again has ended, and its button may have lost the focus or be gone. */
+  readonly tried = output();
 
   protected readonly resuming = signal(false);
   protected readonly failed = signal(false);
@@ -67,6 +70,6 @@ export class QuietBoardComponent {
       this.failed.set(true);
     }
     this.resuming.set(false);
-    if (!this.paused()) this.resumed.emit();
+    this.tried.emit();
   }
 }

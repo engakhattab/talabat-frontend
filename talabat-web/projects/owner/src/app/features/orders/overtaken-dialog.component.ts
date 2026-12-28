@@ -30,9 +30,9 @@ export class OvertakenDialogComponent {
   protected readonly gone = computed(() => this.status() === 'Cancelled' || this.status() === 'Rejected');
   protected readonly heading = computed(() => whatHappened(this.overtaken.order));
   protected readonly detail = computed(() => {
-    const nothing = this.overtaken.step === 'accept' ? 'nothing was accepted' : 'nothing changed';
     const left = this.gone() || this.status() === 'HandedOver' ? ' It has left the board.' : '';
-    return `It happened just before you tapped, so ${nothing}.${left}`;
+    const outcome = this.gone() && this.overtaken.step === 'accept' ? 'nothing was accepted' : 'your tap changed nothing';
+    return `It happened just before you tapped, so ${outcome}.${left}`;
   });
 
   protected close(): void {

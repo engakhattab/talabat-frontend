@@ -553,8 +553,13 @@ a:focus-visible {
       padding: calc(1.25rem + env(safe-area-inset-top)) 1.5rem 0.75rem;
     }
 
+    /* The strips come first on a page without a header, so they keep clear of the notch for the page too. */
+    .tal-owner-shell:not(.tal-owner-shell--board) > .tal-owner-strips {
+      padding-block-start: env(safe-area-inset-top);
+    }
+
     .tal-owner-main {
-      padding: calc(1.5rem + env(safe-area-inset-top)) 1.5rem 1.5rem;
+      padding: 1.5rem;
     }
 
     .tal-owner-shell--board > .tal-owner-main {

@@ -51,7 +51,7 @@ interface OwnerStrip {
 
     @media (min-width: 48rem) {
       .strip {
-        margin: calc(0.75rem + env(safe-area-inset-top)) 1.5rem 0.5rem;
+        margin: 0.75rem 1.5rem 0.5rem;
       }
     }
   `,

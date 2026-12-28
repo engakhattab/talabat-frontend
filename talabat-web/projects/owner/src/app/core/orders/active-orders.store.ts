@@ -7,13 +7,14 @@ import {
   RestaurantsApiService,
 } from '@talabat/api-owner';
 import { createPollScheduler } from '@talabat/shared-util';
-import { Observable, Subscription, firstValueFrom, timeout } from 'rxjs';
+import { Observable, firstValueFrom, timeout } from 'rxjs';
 
 import { OWNER_POLL_INTERVALS } from '../config/owner-poll-intervals';
-import { READ_TIMEOUT_MS } from '../config/read-timeout';
 import { isOwnerError } from '../errors/is-owner-error';
 import { OwnerErrorCode } from '../errors/owner-error-code';
 import { KitchenStore } from '../kitchen/kitchen.store';
+import { ANSWER_TIMEOUT_MS } from '../reading/answer-timeout';
+import { createLatestRead } from '../reading/latest-read';
 import { OrderStep } from './order-step';
 import { OvertakenStep } from './overtaken-step';
 
@@ -60,7 +61,7 @@ export class ActiveOrdersStore {
     poll: () => void this.read(),
     pollWhileHidden: true,
   });
-  private reading: Subscription | null = null;
+  private readonly reads = createLatestRead();
   private backTimer: ReturnType<typeof setTimeout> | null = null;
 
   readonly orders = computed(() => this.board().orders);
@@ -88,22 +89,13 @@ export class ActiveOrdersStore {
     inject(DestroyRef).onDestroy(() => this.stopReading());
   }
 
-  /** Reads the board now. Resolves when this read, or a newer one that replaced it, has nothing left to do. */
+  /** Reads the board now. Resolves when this read, or a newer one that replaced it, has its outcome. */
   read(): Promise<void> {
     const restaurantId = this.kitchens.activeId();
     if (restaurantId === null) return Promise.resolve();
-    // Only the newest read counts: an older answer could undo a step the server has already confirmed.
-    this.reading?.unsubscribe();
-    return new Promise((resolve) => {
-      const reading = this.restaurantsApi
-        .getActiveOrders({ restaurantId })
-        .pipe(timeout(READ_TIMEOUT_MS))
-        .subscribe({
-          next: (orders) => this.showOrders(orders),
-          error: (error: unknown) => this.keepOldOrders(error),
-        });
-      reading.add(resolve);
-      this.reading = reading;
+    return this.reads.start(this.restaurantsApi.getActiveOrders({ restaurantId }), {
+      next: (orders) => this.showOrders(orders),
+      error: (error) => this.keepOldOrders(error),
     });
   }
 
@@ -117,7 +109,7 @@ export class ActiveOrdersStore {
     this.setFailed(order, false);
     let overtaken: OvertakenStep | null = null;
     try {
-      await firstValueFrom(this.send(order.id, step));
+      await firstValueFrom(this.send(order.id, step).pipe(timeout(ANSWER_TIMEOUT_MS)));
     } catch (error: unknown) {
       const current = wasOvertaken(error) ? await this.readOrder(order.id) : null;
       if (current && current.fulfillmentStatus !== order.fulfillmentStatus) overtaken = { step, order: current };
@@ -142,7 +134,7 @@ export class ActiveOrdersStore {
 
   private async readOrder(orderId: number): Promise<OwnerOrderResponse | null> {
     try {
-      return await firstValueFrom(this.ordersApi.getOwnedOrder({ orderId }));
+      return await firstValueFrom(this.ordersApi.getOwnedOrder({ orderId }).pipe(timeout(ANSWER_TIMEOUT_MS)));
     } catch {
       return null;
     }
@@ -179,7 +171,7 @@ export class ActiveOrdersStore {
   }
 
   private stopReading(): void {
-    this.reading?.unsubscribe();
+    this.reads.stop();
     this.scheduler.halt();
     this.clearBackTimer();
   }
