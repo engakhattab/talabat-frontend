@@ -332,6 +332,60 @@ describe('Owner sign-in and kitchen', () => {
       expect(app.auth.signIn).toHaveBeenCalledExactlyOnceWith('/orders');
     });
 
+    describe('when Identity cannot be reached any more', () => {
+      /** Like the real store: a new attempt forgets the old error, then the failure to start is the error. */
+      function breakSignIn(app: Awaited<ReturnType<typeof openOwnerApp>>): void {
+        app.auth.signIn.mockImplementation(async () => {
+          app.error.set(null);
+          await Promise.resolve();
+          app.error.set({ code: 'signin_failed', message: 'Sign-in could not be started.' });
+          throw new Error('Identity cannot be reached');
+        });
+      }
+
+      it.each([
+        ['a sign-in that did not finish', '/signin-callback?code=abc&state=xyz', 'Sign in again'],
+        ['a sign-out', '/signout-callback', 'Sign in'],
+      ])('says so after %s, instead of waiting for ever', async (_name, url, button) => {
+        const app = await openOwnerApp({ user: null, restaurants: () => of([CAIRO_GRILL]) });
+        app.auth.completeSignInCallback.mockImplementation(async () => {
+          app.error.set({ code: 'callback_failed', message: 'Sign-in could not be completed.' });
+          throw new Error('Sign-in callback failed');
+        });
+        breakSignIn(app);
+        await app.goTo(url);
+
+        await app.press(button);
+
+        expect(app.router.url).toBe('/signin-unavailable');
+        expect(app.heading()).toBe('Sign-in isn’t available');
+        expect(app.findButton('Try again')).toBeDefined();
+      });
+
+      it('says so after the session ended on an open page', async () => {
+        const app = await openOwnerApp({ restaurants: () => of([CAIRO_GRILL]) });
+        await app.goTo('/hours');
+        app.user.set(null);
+        await app.settle();
+        breakSignIn(app);
+
+        await app.press('Sign in again');
+
+        expect(app.router.url).toBe('/signin-unavailable');
+      });
+    });
+
+    it('keeps the button when the person comes back from Identity without signing in', async () => {
+      const app = await openOwnerApp({ user: null, restaurants: () => of([CAIRO_GRILL]) });
+      app.auth.completeSignInCallback.mockRejectedValue(new Error('Sign-in callback failed'));
+      await app.goTo('/signin-callback?code=abc&state=xyz');
+
+      app.error.set(null);
+      await app.settle();
+
+      expect(app.findButton('Sign in again')).toBeDefined();
+    });
+
     it('waits on its own page when sign-in cannot start', async () => {
       const app = await openOwnerApp({ user: null, restaurants: () => of([CAIRO_GRILL]) });
       app.auth.signIn.mockImplementation(async () => {
