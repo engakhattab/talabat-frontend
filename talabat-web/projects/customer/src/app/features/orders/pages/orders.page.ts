@@ -2,7 +2,7 @@ import { Component, DestroyRef, computed, effect, inject, resource, signal, untr
 import { Router } from '@angular/router';
 import { OrdersApiService, OrderListResponse } from '@talabat/api-customer';
 import { ButtonComponent, EmptyStateComponent, ErrorStateComponent, OrderRingComponent } from '@talabat/shared-ui';
-import { formatStageTime } from '@talabat/shared-util';
+import { createPollScheduler, formatStageTime } from '@talabat/shared-util';
 import { firstValueFrom } from 'rxjs';
 
 import { CUSTOMER_POLL_INTERVALS } from '../../../core/config/customer-poll-intervals';
@@ -11,7 +11,6 @@ import { adviceFor } from '../../../core/errors/error-advice';
 import { ActiveOrdersStore } from '../../../core/orders/active-orders.store';
 import { orderStage } from '../../../core/orders/order-stage';
 import { UnansweredOrderStore } from '../../../core/placed-order/unanswered-order.store';
-import { createPollScheduler } from '../../../core/polling/poll-scheduler';
 import { ActiveOrderCardComponent } from '../components/active-order-card.component';
 import { EarlierOrderRowComponent } from '../components/earlier-order-row.component';
 

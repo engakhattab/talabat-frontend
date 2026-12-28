@@ -2,7 +2,7 @@ import { Component, computed, effect, inject, signal, untracked } from '@angular
 import { RouterLink } from '@angular/router';
 import { CustomerOrderStatus, OrdersApiService } from '@talabat/api-customer';
 import { OrderRingComponent, StripComponent } from '@talabat/shared-ui';
-import { formatStageTime } from '@talabat/shared-util';
+import { createPollScheduler, formatStageTime } from '@talabat/shared-util';
 import { firstValueFrom } from 'rxjs';
 
 import { CartStore } from '../core/cart/cart.store';
@@ -11,7 +11,6 @@ import { isUnclear } from '../core/errors/app-error';
 import { ActiveOrdersStore } from '../core/orders/active-orders.store';
 import { orderInShort } from '../core/orders/order-in-short';
 import { orderStage } from '../core/orders/order-stage';
-import { createPollScheduler } from '../core/polling/poll-scheduler';
 
 /** As many as a page of the Orders list. An order that is still active is among the newest. */
 const NEWEST = 10;
