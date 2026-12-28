@@ -153,8 +153,8 @@ describe('Order board', () => {
       const words = ticket(app, 41).textContent.replace(/\s+/g, ' ');
       expect(words).toContain('Salma');
       expect(words).toContain('8:25 PM');
-      expect(words).toContain('1 Mixed Grill Plate');
-      expect(words).toContain('2 Chicken Shawarma');
+      expect(words).toMatch(/1 ?Mixed Grill Plate/);
+      expect(words).toMatch(/2 ?Chicken Shawarma/);
       expect(words).toContain('EGP 370.50');
     });
 

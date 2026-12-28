@@ -1,5 +1,5 @@
 import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -10,6 +10,7 @@ import { correlationIdInterceptor, problemDetailsInterceptor } from '@talabat/co
 import { CAIRO_GRILL, OWNER } from '../testing/open-owner-app';
 import { routes } from './app.routes';
 import { OWNER_AUTH_OPTIONS } from './core/auth/owner-auth-options';
+import { OWNER_POLL_INTERVALS } from './core/config/owner-poll-intervals';
 import { ownerErrorInterceptor } from './core/errors/owner-error.interceptor';
 
 /**
@@ -50,6 +51,7 @@ describe('Owner session', () => {
         },
         { provide: AUTH_APP_OPTIONS, useValue: OWNER_AUTH_OPTIONS },
         { provide: OIDC_ADAPTER, useValue: oidc },
+        { provide: OWNER_POLL_INTERVALS, useValue: { ordersPollMs: 10_000, restaurantPollMs: 60_000 } },
       ],
     });
     network = TestBed.inject(HttpTestingController);
@@ -68,8 +70,16 @@ describe('Owner session', () => {
     await harness.fixture.whenStable();
   }
 
+  /** The board's own read, the first call after the kitchens. */
+  function activeOrders(): TestRequest {
+    const request = network.expectOne(`${api}/api/owner/restaurants/1/orders/active`);
+    expect(request.request.headers.get('Authorization')).toBe('Bearer owner-access-token');
+    return request;
+  }
+
   it('sends the token to the Owner API and nowhere else', async () => {
     await answerRestaurants([CAIRO_GRILL]);
+    activeOrders().flush([]);
     expect(localStorage).toHaveLength(0);
     expect(sessionStorage).toHaveLength(0);
     const http = TestBed.inject(HttpClient);
@@ -102,10 +112,7 @@ describe('Owner session', () => {
   it('leads from a 403 of any later call to the same page', async () => {
     await answerRestaurants([CAIRO_GRILL]);
 
-    TestBed.inject(HttpClient).get(`${api}/api/owner/restaurants/1/orders/active`).subscribe({ error: () => undefined });
-    network
-      .expectOne(`${api}/api/owner/restaurants/1/orders/active`)
-      .flush({ title: 'Forbidden' }, { status: 403, statusText: 'Forbidden' });
+    activeOrders().flush({ title: 'Forbidden' }, { status: 403, statusText: 'Forbidden' });
     await harness.fixture.whenStable();
 
     expect(TestBed.inject(Router).url).toBe('/no-kitchen');
@@ -114,10 +121,7 @@ describe('Owner session', () => {
   it('offers a new sign-in after a 401 of a later call, too', async () => {
     await answerRestaurants([CAIRO_GRILL]);
 
-    TestBed.inject(HttpClient).get(`${api}/api/owner/restaurants/1/orders/active`).subscribe({ error: () => undefined });
-    network
-      .expectOne(`${api}/api/owner/restaurants/1/orders/active`)
-      .flush({ title: 'Unauthorized' }, { status: 401, statusText: 'Unauthorized' });
+    activeOrders().flush({ title: 'Unauthorized' }, { status: 401, statusText: 'Unauthorized' });
     await harness.fixture.whenStable();
 
     expect(root().textContent).toContain('Your session has ended');

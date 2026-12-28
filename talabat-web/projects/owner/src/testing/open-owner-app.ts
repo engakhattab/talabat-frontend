@@ -103,8 +103,10 @@ export async function openOwnerApp(setup: {
   async function settle(): Promise<void> {
     let stable = false;
     const settled = harness.fixture.whenStable().then(() => (stable = true));
-    // Angular plans its next check with a timer. Faked timers stand still, so give it the ones that are due now.
-    while (vi.isFakeTimers() && !stable) await vi.advanceTimersByTimeAsync(0);
+    // Angular plans its next check with a timer, and faked timers stand still. One that is planned while another fires
+    // is due a millisecond later.
+    if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(0);
+    while (vi.isFakeTimers() && !stable) await vi.advanceTimersByTimeAsync(1);
     await settled;
     harness.fixture.detectChanges();
   }
