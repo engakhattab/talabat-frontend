@@ -148,7 +148,7 @@ Current position: see [`ROADMAP.md`](https://github.com/engakhattab/Talabat_API/
 - The Delivery Agent app is in scope from constitution v2.1.0 (Phase 5). Its plan is
   `specs/007-delivery-agent-app/design.md`, which supersedes `docs/talabat-delivery-frontend-roadmap.md` where they differ (D1).
 - The Restaurant Owner app (`owner`, port 4500) is in scope from constitution v3.1.0 (Phase 7). Its plan is
-  `specs/009-restaurant-owner-app/design.md`; it follows boards 30–34, 38 and 39.
+  `specs/009-restaurant-owner-app/design.md`; it follows boards 30–34, 38, 39 and 45.
 - A page or state without an approved board is drawn and approved before any code, in every phase.
 - The Admin app is out of scope per the constitution's Scope Guard.
 

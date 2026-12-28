@@ -1,11 +1,10 @@
 import { Component, computed, input } from '@angular/core';
 
 import { CustomerOrderStatus, OrderDetailResponse } from '@talabat/api-customer';
-import { OrderRingComponent } from '@talabat/shared-ui';
+import { FloorTilesComponent, OrderRingComponent } from '@talabat/shared-ui';
 
 import { orderHeadline } from '../../../core/orders/order-headline';
 import { orderStage } from '../../../core/orders/order-stage';
-import { FloorTilesComponent } from '../../../ui/floor-tiles.component';
 import { orderDetailCopy } from '../copy/order-detail-copy';
 import { orderLook } from './order-look';
 import { ScooterDrawingComponent } from './scooter-drawing.component';

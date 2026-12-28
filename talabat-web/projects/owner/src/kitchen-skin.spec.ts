@@ -34,6 +34,7 @@ const primitiveRoots = [
   'tal-switch',
   'tal-fixed-number',
   'tal-logo',
+  'tal-floor-tiles',
 ];
 
 function withoutComments(css: string): string {
@@ -96,6 +97,13 @@ describe('Owner skin', () => {
   it('pads the header and the tabs for the device safe areas', () => {
     expect(declaration(ruleBody(css, '.tal-owner-shell'), 'padding-block-start')).toContain('env(safe-area-inset-top)');
     expect(declaration(ruleBody(css, '.tal-owner-nav'), 'padding-block-end')).toContain('env(safe-area-inset-bottom)');
+  });
+
+  it('puts every state before a kitchen on a white sheet over the night tiles, 30rem wide at most (board 45)', () => {
+    expect(declaration(ruleBody(css, '.tal-owner-access'), 'background')).toBe('var(--color-night)');
+    expect(declaration(ruleBody(css, '.tal-owner-access__sheet'), 'background')).toBe('var(--color-canvas)');
+    expect(declaration(ruleBody(css, '.tal-owner-access__sheet'), 'padding')).toContain('env(safe-area-inset-bottom)');
+    expect(css).toMatch(/\.tal-owner-access__sheet\s*\{[^}]*max-inline-size: 30rem;/);
   });
 
   it('imports the shared-ui primitives stylesheet and does not redefine a primitive', () => {

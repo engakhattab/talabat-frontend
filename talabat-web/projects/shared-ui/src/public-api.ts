@@ -4,6 +4,7 @@ export * from './lib/dialog/dialog.service';
 export * from './lib/empty-state/empty-state.component';
 export * from './lib/error-state/error-state.component';
 export * from './lib/fixed-number/fixed-number.component';
+export * from './lib/floor-tiles/floor-tiles.component';
 export * from './lib/input/input.component';
 export * from './lib/logo/logo.component';
 export * from './lib/order-ring/order-ring.component';

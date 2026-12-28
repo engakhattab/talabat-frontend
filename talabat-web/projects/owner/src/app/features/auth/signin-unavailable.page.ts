@@ -3,6 +3,8 @@ import { AuthStore } from '@talabat/core-auth';
 import { ButtonComponent } from '@talabat/shared-ui';
 
 import { OWNER_AUTH_OPTIONS } from '../../core/auth/owner-auth-options';
+import { StateDiscComponent } from '../../ui/state-disc.component';
+import { StatePanelComponent } from '../../ui/state-panel.component';
 
 /**
  * Where `authGuard` leaves for when sign-in cannot start, usually because Identity cannot be reached (#61). The Owner
@@ -11,13 +13,12 @@ import { OWNER_AUTH_OPTIONS } from '../../core/auth/owner-auth-options';
  */
 @Component({
   selector: 'tal-signin-unavailable-page',
-  imports: [ButtonComponent],
+  imports: [ButtonComponent, StateDiscComponent, StatePanelComponent],
   template: `
-    <section class="text-center">
-      <h1 class="tal-display m-0 text-[2.125rem]">Sign-in is not available</h1>
-      <p class="text-muted-ink">We could not start sign-in. Check your connection and try again.</p>
-      <tal-button class="tal-button--fluid mt-6" size="lg" [busy]="auth.busy()" (pressed)="retry()">Try again</tal-button>
-    </section>
+    <tal-state-panel heading="Sign-in isn’t available" detail="Check your connection and try again." [level]="1">
+      <tal-state-disc panel-picture icon="warning" />
+      <tal-button class="tal-button--fluid mt-2" size="lg" [busy]="auth.busy()" (pressed)="retry()">Try again</tal-button>
+    </tal-state-panel>
   `,
 })
 export class SigninUnavailablePage {

@@ -43,6 +43,7 @@ const PRIMITIVE_CLASSES = [
   'tal-state--empty',
   'tal-state--error',
   'tal-logo',
+  'tal-floor-tiles',
   'tal-order-ring',
   'tal-plate',
   'tal-stage-line',

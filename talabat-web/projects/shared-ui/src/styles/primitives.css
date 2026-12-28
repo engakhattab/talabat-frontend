@@ -383,6 +383,20 @@ tal-plate {
     translate: 0 0.065em;
   }
 
+  /* The floor tiles (DESIGN.md §10) fill the positioned box around them. */
+  .tal-floor-tiles {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .tal-floor-tiles > svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
   /* The order ring (DESIGN.md §5.1). Nothing here may mirror it: it fills clockwise in Arabic too. */
   .tal-order-ring {
     display: block;

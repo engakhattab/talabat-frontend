@@ -31,6 +31,7 @@ const primitiveRoots = [
   'tal-switch',
   'tal-fixed-number',
   'tal-logo',
+  'tal-floor-tiles',
 ];
 
 function withoutComments(css: string): string {

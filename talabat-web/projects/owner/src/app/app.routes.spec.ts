@@ -57,6 +57,7 @@ describe('Owner routes and shell', () => {
     await app.goTo('/no-such-page');
 
     expect(app.heading()).toBe('Page not found');
+    expect(app.root.querySelector('main')?.textContent).toContain('This page isn’t in the kitchen app.');
     expect(app.root.querySelector('main a[href="/orders"]')?.textContent.trim()).toBe('Back to orders');
     expect(current()).toEqual([]);
   });
