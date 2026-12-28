@@ -205,9 +205,20 @@ Strictly sequential: **T0 → T1 → T2 → T3 → T4 → T5 → T6 → Gate.**
 
 ## Testing Decisions
 
-Tests are written first and committed failing. They drive the page or the store through its public surface, with the
-generated services stubbed at the HTTP boundary, as in the Delivery app. Prior art: the Delivery app's queue, active
-delivery and access guard tests, and its `e2e-delivery` suite.
+- **What a good test is here:** it uses the app as a person does (open, tap, type) and checks what they see and hear, where
+  they end up, and which calls reach the generated client. It never checks signals, private state or CSS class names.
+- **Seams, highest first:**
+  1. **Owner app routes.** The real routes, guards, stores and pages, with the generated `api-owner` services and the auth
+     store replaced by doubles. Everything between them and the DOM is real. Time is faked. The browser's own sound,
+     screen wake lock and page visibility are replaced too, because the test browser doesn't have them. Covers T2 to T6.
+  2. **Shared libraries through their public surface:** `shared-ui` components by inputs and the DOM, the poll scheduler
+     with fake timers, and the `core-auth` token rule. The Customer and Delivery suites prove that they didn't change.
+     Covers T1 and test 8.
+  3. **Contract tooling:** generate and verify the client. Covers T1.
+  4. **Live E2E** with Playwright against the running backend. Covers the gate.
+- **Prior art:** the Delivery app's queue, active delivery and access guard tests; the order ring and slide tests; the
+  contract tooling tests; the `e2e-delivery` suite.
+- **Test-first:** each ticket commits its tests failing, then makes them pass.
 
 ### Test catalogue
 
