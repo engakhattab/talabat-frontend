@@ -20,6 +20,6 @@ describe('committed Owner runtime config', () => {
       clientId: 'talabat-owner-spa',
       scopes: 'openid profile roles owner.api offline_access',
     });
-    expect(parsed.pollIntervals).toEqual({ ordersPollMs: 10000, activeOwnerPollMs: 10000 });
+    expect(parsed.pollIntervals).toEqual({ ordersPollMs: 10000, restaurantPollMs: 60000 });
   });
 });

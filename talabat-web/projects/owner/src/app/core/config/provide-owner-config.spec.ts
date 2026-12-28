@@ -17,7 +17,7 @@ describe('provideOwnerConfig', () => {
     clientId: 'talabat-owner-spa',
     scopes: 'openid owner.api',
     ordersPollMs: 10000,
-    activeOwnerPollMs: 10000,
+    restaurantPollMs: 60000,
   };
 
   afterEach(() => {
@@ -37,16 +37,16 @@ describe('provideOwnerConfig', () => {
 
     expect(TestBed.inject(BASE_PATH)).toBe('https://owner-api.example.test');
     expect(TestBed.inject(APP_CONFIG).clientId).toBe('talabat-owner-spa');
-    expect(TestBed.inject(OWNER_POLL_INTERVALS)).toEqual({ ordersPollMs: 10000, activeOwnerPollMs: 10000 });
+    expect(TestBed.inject(OWNER_POLL_INTERVALS)).toEqual({ ordersPollMs: 10000, restaurantPollMs: 60000 });
   });
 
   it('refuses to start without a Owner poll interval', async () => {
-    const { activeOwnerPollMs: _omitted, ...withoutRestaurantPoll } = validConfig;
+    const { restaurantPollMs: _omitted, ...withoutRestaurantPoll } = validConfig;
     stubConfig(withoutRestaurantPoll);
     TestBed.configureTestingModule({ providers: [provideOwnerConfig()] });
 
-    await expect(TestBed.inject(APP_CONFIG_READY)).rejects.toThrow(/activeOwnerPollMs/);
-    await expect(TestBed.inject(ApplicationInitStatus).donePromise).rejects.toThrow(/activeOwnerPollMs/);
+    await expect(TestBed.inject(APP_CONFIG_READY)).rejects.toThrow(/restaurantPollMs/);
+    await expect(TestBed.inject(ApplicationInitStatus).donePromise).rejects.toThrow(/restaurantPollMs/);
   });
 
   it('refuses to start from a Customer polling key', async () => {
