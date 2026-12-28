@@ -1,12 +1,11 @@
 import { Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { OrderSummaryDto } from '@talabat/api-customer';
-import { OrderRingComponent } from '@talabat/shared-ui';
+import { FloorTilesComponent, OrderRingComponent } from '@talabat/shared-ui';
 import { CountPipe, MoneyPipe } from '@talabat/shared-util';
 
 import { orderInShort } from '../../../core/orders/order-in-short';
 import { orderStage } from '../../../core/orders/order-stage';
-import { FloorTilesComponent } from '../../../ui/floor-tiles.component';
 import { orderLook } from './order-look';
 
 /** An order that isn't over, in the colour of its stage. All of it leads to its page. */
