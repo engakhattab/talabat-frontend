@@ -2,7 +2,7 @@ import { Component, inject, OnInit, signal } from '@angular/core';
 import { AuthStore } from '@talabat/core-auth';
 import { ButtonComponent, SpinnerComponent } from '@talabat/shared-ui';
 
-import { DELIVERY_AUTH_OPTIONS } from '../../core/auth/delivery-auth-options';
+import { SignInStarter } from '../../core/auth/sign-in-starter';
 
 /**
  * Identity redirects here after sign-out. The agent app has no public screen to land on, and sending a signed-out
@@ -26,6 +26,7 @@ import { DELIVERY_AUTH_OPTIONS } from '../../core/auth/delivery-auth-options';
 })
 export class SignoutCallbackPage implements OnInit {
   private readonly auth = inject(AuthStore);
+  private readonly signIns = inject(SignInStarter);
   protected readonly completed = signal(false);
 
   ngOnInit(): void {
@@ -33,7 +34,7 @@ export class SignoutCallbackPage implements OnInit {
   }
 
   protected signIn(): void {
-    void this.auth.signIn(DELIVERY_AUTH_OPTIONS.fallbackUrl).catch(() => undefined);
+    this.signIns.start();
   }
 
   private async processCallback(): Promise<void> {

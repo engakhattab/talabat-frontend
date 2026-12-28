@@ -1,9 +1,9 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, inject, OnInit, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { AuthStore } from '@talabat/core-auth';
 import { ButtonComponent, SpinnerComponent } from '@talabat/shared-ui';
 
-import { DELIVERY_AUTH_OPTIONS } from '../../core/auth/delivery-auth-options';
+import { SignInStarter } from '../../core/auth/sign-in-starter';
 
 /**
  * Identity redirects here after sign-in (code + PKCE). The route has no guard: a guard here would start another
@@ -27,15 +27,17 @@ import { DELIVERY_AUTH_OPTIONS } from '../../core/auth/delivery-auth-options';
 })
 export class SigninCallbackPage implements OnInit {
   private readonly auth = inject(AuthStore);
+  private readonly signIns = inject(SignInStarter);
   private readonly router = inject(Router);
-  protected readonly failed = () => this.auth.error()?.code === 'callback_failed';
+  /** Its own signal: the next attempt clears the error of the store, and the button must stay (it may come back). */
+  protected readonly failed = signal(false);
 
   ngOnInit(): void {
     void this.processCallback();
   }
 
   protected retry(): void {
-    void this.auth.signIn(DELIVERY_AUTH_OPTIONS.fallbackUrl).catch(() => undefined);
+    this.signIns.start();
   }
 
   private async processCallback(): Promise<void> {
@@ -45,6 +47,7 @@ export class SigninCallbackPage implements OnInit {
       await this.router.navigateByUrl(destination, { replaceUrl: true });
     } catch {
       this.clearCallbackParameters();
+      this.failed.set(true);
     }
   }
 

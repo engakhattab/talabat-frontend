@@ -1,4 +1,4 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, inject, OnInit, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { AuthStore } from '@talabat/core-auth';
 import { ButtonComponent, SpinnerComponent } from '@talabat/shared-ui';
@@ -29,13 +29,17 @@ export class SigninCallbackPage implements OnInit {
   private readonly auth = inject(AuthStore);
   private readonly router = inject(Router);
   private readonly remembered = inject(RememberedDishStore);
-  protected readonly failed = () => this.auth.error()?.code === 'callback_failed';
+  /** Its own signal: the next attempt clears the error of the store, and the button must stay (it may come back). */
+  protected readonly failed = signal(false);
 
   ngOnInit(): void {
     void this.processCallback();
   }
 
-  /** A guest who came for a dish still gets back to its kitchen (specs/008, D7). */
+  /**
+   * A guest who came for a dish still gets back to its kitchen (specs/008, D7). When sign-in cannot start, the line on
+   * top of the app says so and this page stays: leaving for the market would forget the dish (`forgetAbandonedDish`).
+   */
   protected retry(): void {
     const dish = this.remembered.peek();
     void this.auth.signIn(dish ? `/restaurants/${dish.restaurantId}` : '/restaurants').catch(() => undefined);
@@ -48,6 +52,7 @@ export class SigninCallbackPage implements OnInit {
       await this.router.navigateByUrl(destination, { replaceUrl: true });
     } catch {
       this.clearCallbackParameters();
+      this.failed.set(true);
     }
   }
 
