@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import {
+  AddProductRequestParams,
   CancelOrderRequestParams,
   OrdersApiService,
   OwnedRestaurantDetailsResponse,
@@ -13,6 +14,7 @@ import {
   ProductsApiService,
   RejectOrderRequestParams,
   RestaurantsApiService,
+  UpdateProductRequestParams,
 } from '@talabat/api-owner';
 import { AUTH_APP_OPTIONS, AuthError, AuthStore, AuthUser } from '@talabat/core-auth';
 import { EMPTY, Observable, of } from 'rxjs';
@@ -20,6 +22,7 @@ import { EMPTY, Observable, of } from 'rxjs';
 import { routes } from '../app/app.routes';
 import { OWNER_AUTH_OPTIONS } from '../app/core/auth/owner-auth-options';
 import { OWNER_POLL_INTERVALS } from '../app/core/config/owner-poll-intervals';
+import { OWNER_URLS } from '../app/core/config/owner-urls';
 import { installFakeAudio } from './fake-audio';
 
 /** Two kitchens of one owner, as board 34 draws them. */
@@ -68,6 +71,9 @@ export async function openOwnerApp(setup: {
   readonly products?: () => Observable<ProductResponse[]>;
   readonly turnOff?: ChangeAnswer;
   readonly turnOn?: ChangeAnswer;
+  readonly addDish?: (request: AddProductRequestParams) => Observable<ProductResponse>;
+  readonly changeDish?: (request: UpdateProductRequestParams) => Observable<ProductResponse>;
+  readonly removeDish?: ChangeAnswer;
   /** The browser stays silent until the first tap, as it does after a reload. */
   readonly soundBlocked?: boolean;
   /** A browser that knows no sound at all. */
@@ -109,6 +115,9 @@ export async function openOwnerApp(setup: {
     getProducts: vi.fn(setup.products ?? (() => of<ProductResponse[]>([]))),
     markProductUnavailable: change<{ restaurantId: number; productId: number }>(setup.turnOff),
     markProductAvailable: change<{ restaurantId: number; productId: number }>(setup.turnOn),
+    addProduct: vi.fn(setup.addDish ?? ((): Observable<ProductResponse> => EMPTY)),
+    updateProduct: vi.fn(setup.changeDish ?? ((): Observable<ProductResponse> => EMPTY)),
+    removeProduct: change<{ restaurantId: number; productId: number }>(setup.removeDish),
   };
   TestBed.configureTestingModule({
     providers: [
@@ -119,6 +128,7 @@ export async function openOwnerApp(setup: {
       { provide: OrdersApiService, useValue: ordersApi },
       { provide: ProductsApiService, useValue: productsApi },
       { provide: OWNER_POLL_INTERVALS, useValue: { ordersPollMs: 10_000, restaurantPollMs: 60_000 } },
+      { provide: OWNER_URLS, useValue: { photosBaseUrl: 'https://photos.example.test' } },
     ],
   });
   const router = TestBed.inject(Router);
