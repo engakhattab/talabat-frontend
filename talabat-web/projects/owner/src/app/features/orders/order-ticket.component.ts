@@ -24,7 +24,7 @@ interface NextStep {
 }
 
 /**
- * One order on the board (boards 30, 31, 38 and 39): the food above the tear line, and below it the time left to answer
+ * One order on the board (boards 30, 31, 38, 39 and 46): the food above the tear line, and below it the time left to answer
  * or the agent, with the one next step. It shows what it is given and sends nothing itself.
  */
 @Component({
@@ -41,7 +41,13 @@ interface NextStep {
     TicketComponent,
   ],
   template: `
-    <article class="ticket" [class.ticket--off]="off()" [attr.aria-labelledby]="headingId()">
+    <article
+      class="ticket"
+      [class.ticket--off]="off()"
+      [attr.data-pointed]="pointed()"
+      [attr.data-urgent]="urgent()"
+      [attr.aria-labelledby]="headingId()"
+    >
       <tal-ticket behind="canvas">
         <div class="flex items-center gap-2.5">
           <tal-order-ring class="ticket__ring" [filled]="ring().filled" [state]="ring().state" [label]="ring().label" [size]="42" />
@@ -162,6 +168,35 @@ interface NextStep {
     </ng-template>
   `,
   styles: `
+    .ticket {
+      position: relative;
+    }
+
+    /*
+     * The line of "Show" (board 46): 5px wide and 4px away. It is always there, so it can fade, and it lies over the shadow
+     * of the next ticket. The stylesheet of the app ends the fade at once for a person who wants less motion.
+     */
+    .ticket::after {
+      content: '';
+      position: absolute;
+      z-index: 1;
+      inset: -9px;
+      border: 5px solid var(--color-aubergine);
+      border-radius: calc(var(--radius-tal-lg) + 9px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 400ms;
+    }
+
+    .ticket[data-urgent='true']::after {
+      border-color: var(--color-hibiscus);
+    }
+
+    .ticket[data-pointed='true']::after {
+      opacity: 1;
+      transition: none;
+    }
+
     .ticket__more {
       display: grid;
       flex: none;
@@ -273,6 +308,8 @@ export class OrderTicketComponent {
   readonly failed = input(false, { transform: booleanAttribute });
   /** The board is old, so nothing can be pressed (specs/009 D31). */
   readonly off = input(false, { transform: booleanAttribute });
+  /** "Show" on the order bar points at it (board 46). */
+  readonly pointed = input(false, { transform: booleanAttribute });
 
   readonly step = output<OrderStep>();
   /** The kitchen wants to reject or cancel it, and still has to say why. */
@@ -289,6 +326,8 @@ export class OrderTicketComponent {
   protected readonly waiting = computed(() =>
     this.order().fulfillmentStatus === 'AwaitingRestaurant' ? waitingTime(this.order(), this.now()) : null,
   );
+  /** The last three minutes, and after the deadline. */
+  protected readonly urgent = computed(() => (this.waiting()?.state ?? 'waiting') !== 'waiting');
   protected readonly agent = computed(() => agentProgress(this.order()));
 
   protected readonly ring = computed<Ring>(() => {

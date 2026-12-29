@@ -32,11 +32,13 @@ const COLUMNS = [
 }[];
 /** The one button of a message that fills the page: Try again, or Start taking orders. */
 const MESSAGE_BUTTON = 'tal-state-panel button';
+/** How long the line stands around the ticket after "Show" (board 46). */
+const POINTED_MS = 2000;
 
 type ColumnKey = (typeof COLUMNS)[number]['key'];
 
 /**
- * The order board (boards 30, 31, 34 and 38, specs/009 D13 to D18). From 1024px it has three columns; below that one, with a
+ * The order board (boards 30, 31, 34, 38 and 46, specs/009 D13 to D18). From 1024px it has three columns; below that one, with a
  * switcher. All three are always in the page and the stylesheet hides two, so turning a tablet keeps everything.
  */
 @Component({
@@ -100,6 +102,7 @@ type ColumnKey = (typeof COLUMNS)[number]['key'];
                     [busy]="store.running().has(order.id)"
                     [failed]="store.failedOrders().has(order.id)"
                     [off]="store.staleSince() !== null"
+                    [pointed]="column.key === 'new' && order.id === pointedId()"
                     (step)="take(order, $event)"
                     (refusal)="refuse(order, $event)"
                   />
@@ -240,6 +243,9 @@ export class OrdersPage {
   protected readonly retrying = signal(false);
   /** The column a narrow screen shows. */
   protected readonly shown = signal<ColumnKey>('new');
+  /** The ticket that "Show" points at now. */
+  protected readonly pointedId = signal<number | null>(null);
+  private pointedTimer: ReturnType<typeof setTimeout> | undefined;
 
   /** The server sends the oldest first, and the board keeps that order. */
   protected readonly columns = computed(() => {
@@ -259,6 +265,7 @@ export class OrdersPage {
 
   constructor() {
     keepScreenOn();
+    this.destroyRef.onDestroy(() => clearTimeout(this.pointedTimer));
     effect(() => {
       const orderId = this.ticketRequest.orderId();
       if (orderId === null || this.store.orders() === null) return;
@@ -280,7 +287,7 @@ export class OrdersPage {
       .closed.subscribe(() => this.focusOn(`#order-${order.id}`));
   }
 
-  /** "Show" on the order bar (D19): New, at this ticket. */
+  /** "Show" on the order bar (D19): New, at this ticket, with a line around it (board 46). */
   private showTicket(orderId: number): void {
     this.ticketRequest.done();
     this.shown.set('new');
@@ -289,9 +296,17 @@ export class OrdersPage {
         const heading = this.host.nativeElement.querySelector<HTMLElement>(`#order-${orderId}`);
         heading?.focus({ preventScroll: true });
         heading?.closest('article')?.scrollIntoView?.({ block: 'center' });
+        if (heading) this.pointAt(orderId);
       },
       { injector: this.injector },
     );
+  }
+
+  /** Another tap starts the time again. The stylesheet of the ticket fades the line. */
+  private pointAt(orderId: number): void {
+    clearTimeout(this.pointedTimer);
+    this.pointedId.set(orderId);
+    this.pointedTimer = setTimeout(() => this.pointedId.set(null), POINTED_MS);
   }
 
   protected async retry(): Promise<void> {
