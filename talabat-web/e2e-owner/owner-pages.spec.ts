@@ -58,15 +58,38 @@ interface Look {
   /** Brings it on the screen. A window is opened again in every view, because a phone gets a sheet instead. */
   readonly open?: () => Promise<void>;
   readonly close?: () => Promise<void>;
+  /** Loads the page again for another direction: the CDK reads it once, and gives it to every window. */
+  readonly reload?: boolean;
   /** Only the views below this width. */
   readonly below?: number;
 }
 
+type Direction = 'ltr' | 'rtl';
+
+async function setDirection(page: Page, direction: Direction, reload: boolean): Promise<void> {
+  if (!reload) {
+    await page.evaluate((dir) => document.documentElement.setAttribute('dir', dir), direction);
+    return;
+  }
+  if ((await page.evaluate(() => document.documentElement.dir || 'ltr')) === direction) return;
+  // From now on every page has the direction before the app starts, also after the way through Identity. The last
+  // direction that was asked for wins.
+  await page.addInitScript((dir) => {
+    new MutationObserver((_, observer) => {
+      document.documentElement.dir = dir;
+      observer.disconnect();
+    }).observe(document, { childList: true });
+  }, direction);
+  await page.reload();
+  // Leaving during the silent sign-in would leave its one-time record in the session storage.
+  await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();
+}
+
 /** Looks at what is on the screen in every view. */
-async function look(page: Page, testInfo: TestInfo, { name, anchor, open, close, below = Infinity }: Look): Promise<void> {
+async function look(page: Page, testInfo: TestInfo, { name, anchor, open, close, reload = false, below = Infinity }: Look): Promise<void> {
   for (const view of VIEWS.filter(({ width }) => width < below)) {
     await page.setViewportSize({ width: view.width, height: view.height });
-    await page.evaluate((dir) => document.documentElement.setAttribute('dir', dir), view.rtl ? 'rtl' : 'ltr');
+    await setDirection(page, view.rtl ? 'rtl' : 'ltr', reload);
     await open?.();
     await anchor();
     await page.screenshot({ path: `${PICTURES}/${name}-${view.name}.png`, fullPage: true });
@@ -75,7 +98,7 @@ async function look(page: Page, testInfo: TestInfo, { name, anchor, open, close,
     if (view.name === '320' || view.name === '1280') await assertAccessiblePage(page, testInfo, `${name}-${view.name}`);
     await close?.();
   }
-  await page.evaluate(() => document.documentElement.setAttribute('dir', 'ltr'));
+  await setDirection(page, 'ltr', reload);
 }
 
 /** The same for a window: it is opened and closed in every view. */
@@ -83,6 +106,7 @@ async function lookAtWindow(page: Page, testInfo: TestInfo, name: string, open: 
   const dialog = page.getByRole('dialog');
   await look(page, testInfo, {
     name,
+    reload: true,
     anchor: () => expect(dialog).toBeVisible(),
     open: async () => void (await open()),
     close: async () => {
