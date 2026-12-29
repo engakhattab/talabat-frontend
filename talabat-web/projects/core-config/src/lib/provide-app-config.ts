@@ -7,20 +7,23 @@ import {
   provideAppInitializer,
 } from '@angular/core';
 
-import { APP_CONFIG, APP_CONFIG_READY, AppConfig, PollIntervals } from './app-config';
+import { APP_CONFIG, APP_CONFIG_READY, AppConfig, AppUrls, PollIntervals } from './app-config';
 
 const NEUTRAL_CONFIG_KEYS = ['identityAuthority', 'apiBaseUrl', 'clientId', 'scopes'] as const;
 
-/** The parsed runtime config: the app-neutral part and the app's own poll intervals. */
-export interface ParsedAppConfig<K extends string> {
+/** The parsed runtime config: the app-neutral part, and the app's own poll intervals and addresses. */
+export interface ParsedAppConfig<K extends string, U extends string = never> {
   readonly config: AppConfig;
   readonly pollIntervals: PollIntervals<K>;
+  readonly urls: AppUrls<U>;
 }
 
-/** The polling keys an app owns, and the token through which the app reads their values. */
-export interface AppConfigOptions<K extends string> {
+/** The keys an app owns, and the tokens through which the app reads their values. */
+export interface AppConfigOptions<K extends string, U extends string = never> {
   readonly pollKeys: readonly K[];
   readonly pollIntervals: InjectionToken<PollIntervals<K>>;
+  /** Addresses besides the API's. An app without any leaves this out. */
+  readonly urls?: { readonly keys: readonly U[]; readonly token: InjectionToken<AppUrls<U>> };
 }
 
 export class AppConfigError extends Error {
@@ -73,22 +76,23 @@ function assertPositiveInteger(value: unknown, key: string): asserts value is nu
 }
 
 /**
- * Validates the runtime config strictly: exactly the app-neutral keys plus the poll keys the app owns.
+ * Validates the runtime config strictly: exactly the app-neutral keys plus the poll and address keys the app owns.
  * Any other key (a secret, a typo, a key named for one app) is rejected.
  */
-export function parseAppConfig<K extends string = never>(
+export function parseAppConfig<K extends string = never, U extends string = never>(
   value: unknown,
   pollKeys: readonly K[] = [],
-): ParsedAppConfig<K> {
+  urlKeys: readonly U[] = [],
+): ParsedAppConfig<K, U> {
   if (!isRecord(value)) {
     throw new AppConfigError('Invalid runtime config: expected a JSON object');
   }
-  for (const key of pollKeys) {
+  for (const key of [...pollKeys, ...urlKeys]) {
     if ((NEUTRAL_CONFIG_KEYS as readonly string[]).includes(key)) {
-      throw new AppConfigError(`Invalid runtime config: poll key "${key}" shadows an app-neutral key`);
+      throw new AppConfigError(`Invalid runtime config: app key "${key}" shadows an app-neutral key`);
     }
   }
-  assertOnlyPublicKeys(value, [...NEUTRAL_CONFIG_KEYS, ...pollKeys]);
+  assertOnlyPublicKeys(value, [...NEUTRAL_CONFIG_KEYS, ...pollKeys, ...urlKeys]);
   const identityAuthority = value['identityAuthority'];
   const apiBaseUrl = value['apiBaseUrl'];
   const clientId = value['clientId'];
@@ -105,26 +109,37 @@ export function parseAppConfig<K extends string = never>(
     intervals[key] = interval;
   }
 
+  const urls: Partial<Record<U, string>> = {};
+  for (const key of urlKeys) {
+    const url = value[key];
+    assertAbsoluteHttpUrl(url, key);
+    urls[key] = url;
+  }
+
   return {
     config: { identityAuthority, apiBaseUrl, clientId, scopes },
-    // Every key in pollKeys was assigned above, so the partial record is complete.
+    // Every key was assigned above, so the partial records are complete.
     pollIntervals: intervals as PollIntervals<K>,
+    urls: urls as AppUrls<U>,
   };
 }
 
 /**
  * Loads `/assets/config.json` before the app starts and exposes the app-neutral part as `APP_CONFIG`.
- * An app that polls names its own keys in `options` and reads their values from its own token.
+ * An app with keys of its own names them in `options` and reads their values from its own tokens.
  */
-export function provideAppConfig<K extends string = never>(options?: AppConfigOptions<K>): EnvironmentProviders {
-  let parsed: ParsedAppConfig<K> | undefined;
-  const loaded = (): ParsedAppConfig<K> => {
+export function provideAppConfig<K extends string = never, U extends string = never>(
+  options?: AppConfigOptions<K, U>,
+): EnvironmentProviders {
+  let parsed: ParsedAppConfig<K, U> | undefined;
+  const loaded = (): ParsedAppConfig<K, U> => {
     if (!parsed) throw new AppConfigError('APP_CONFIG read before initialisation');
     return parsed;
   };
-  const pollIntervalProviders: Provider[] = options
+  const ownProviders: Provider[] = options
     ? [{ provide: options.pollIntervals, useFactory: () => loaded().pollIntervals }]
     : [];
+  if (options?.urls) ownProviders.push({ provide: options.urls.token, useFactory: () => loaded().urls });
 
   return makeEnvironmentProviders([
     {
@@ -146,11 +161,11 @@ export function provideAppConfig<K extends string = never>(options?: AppConfigOp
           } catch {
             throw new AppConfigError('Invalid runtime config: response is not valid JSON');
           }
-          parsed = parseAppConfig(body, options?.pollKeys ?? []);
+          parsed = parseAppConfig(body, options?.pollKeys ?? [], options?.urls?.keys ?? []);
         })(),
     },
     provideAppInitializer(() => inject(APP_CONFIG_READY)),
     { provide: APP_CONFIG, useFactory: () => loaded().config },
-    ...pollIntervalProviders,
+    ...ownProviders,
   ]);
 }
