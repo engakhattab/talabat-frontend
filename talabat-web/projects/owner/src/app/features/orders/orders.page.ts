@@ -1,11 +1,13 @@
-import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, signal, untracked } from '@angular/core';
 import { OrderFulfillmentStatus, OwnerActiveOrderResponse } from '@talabat/api-owner';
 import { ButtonComponent } from '@talabat/shared-ui';
 
 import { ActiveOrdersStore } from '../../core/orders/active-orders.store';
 import { OrderStep } from '../../core/orders/order-step';
+import { RefusalStep } from '../../core/orders/refusal-step';
+import { TicketRequest } from '../../core/orders/ticket-request';
+import { WaitingOrders } from '../../core/orders/waiting-orders';
 import { keepScreenOn } from '../../core/screen/keep-screen-on';
-import { createTickingNow } from '../../core/time/ticking-now';
 import { AdaptiveDialog } from '../../core/windows/adaptive-dialog';
 import { StateDiscComponent } from '../../ui/state-disc.component';
 import { StatePanelComponent } from '../../ui/state-panel.component';
@@ -14,6 +16,8 @@ import { isAgentHere } from './is-agent-here';
 import { OrderTicketComponent } from './order-ticket.component';
 import { OvertakenDialogComponent } from './overtaken-dialog.component';
 import { QuietBoardComponent } from './quiet-board.component';
+import { RefusalDialogComponent } from './refusal-dialog.component';
+import { RefusalRequest } from './refusal-request';
 
 /** The columns of the board (specs/009 D13). `short` is the name in the switcher of a phone. */
 const COLUMNS = [
@@ -97,6 +101,7 @@ type ColumnKey = (typeof COLUMNS)[number]['key'];
                     [failed]="store.failedOrders().has(order.id)"
                     [off]="store.staleSince() !== null"
                     (step)="take(order, $event)"
+                    (refusal)="refuse(order, $event)"
                   />
                 </li>
               }
@@ -224,13 +229,14 @@ type ColumnKey = (typeof COLUMNS)[number]['key'];
 })
 export class OrdersPage {
   protected readonly store = inject(ActiveOrdersStore);
+  private readonly ticketRequest = inject(TicketRequest);
   private readonly dialogs = inject(AdaptiveDialog);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly messageButton = MESSAGE_BUTTON;
-  protected readonly now = createTickingNow();
+  protected readonly now = inject(WaitingOrders).now;
   protected readonly retrying = signal(false);
   /** The column a narrow screen shows. */
   protected readonly shown = signal<ColumnKey>('new');
@@ -253,6 +259,11 @@ export class OrdersPage {
 
   constructor() {
     keepScreenOn();
+    effect(() => {
+      const orderId = this.ticketRequest.orderId();
+      if (orderId === null || this.store.orders() === null) return;
+      untracked(() => this.showTicket(orderId));
+    });
   }
 
   protected async take(order: OwnerActiveOrderResponse, step: OrderStep): Promise<void> {
@@ -260,6 +271,27 @@ export class OrdersPage {
     // Also when the person has left the page: they still believe that the step worked.
     if (overtaken) this.dialogs.open(OvertakenDialogComponent, { ariaLabel: 'Someone was faster', data: overtaken });
     else this.focusOn(`#order-${order.id}`);
+  }
+
+  protected refuse(order: OwnerActiveOrderResponse, step: RefusalStep): void {
+    const data: RefusalRequest = { order, step };
+    this.dialogs
+      .open(RefusalDialogComponent, { ariaLabel: `Order ${order.id}`, data })
+      .closed.subscribe(() => this.focusOn(`#order-${order.id}`));
+  }
+
+  /** "Show" on the order bar (D19): New, at this ticket. */
+  private showTicket(orderId: number): void {
+    this.ticketRequest.done();
+    this.shown.set('new');
+    afterNextRender(
+      () => {
+        const heading = this.host.nativeElement.querySelector<HTMLElement>(`#order-${orderId}`);
+        heading?.focus({ preventScroll: true });
+        heading?.closest('article')?.scrollIntoView?.({ block: 'center' });
+      },
+      { injector: this.injector },
+    );
   }
 
   protected async retry(): Promise<void> {

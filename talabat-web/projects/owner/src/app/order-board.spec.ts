@@ -1,46 +1,14 @@
 import { TestBed } from '@angular/core/testing';
-import { OwnedRestaurantResponse, OwnerActiveOrderResponse, OwnerOrderResponse } from '@talabat/api-owner';
-import { NEVER, Observable, Subject, of, throwError } from 'rxjs';
+import { OwnedRestaurantResponse, OwnerActiveOrderResponse } from '@talabat/api-owner';
+import { NEVER, Subject, of, throwError } from 'rxjs';
 
+import { NOW, conflict, failure, inSeconds, now41, offline, order, reads } from '../testing/kitchen-orders';
 import { CAIRO_GRILL, DOKKI, detailsOf, openOwnerApp } from '../testing/open-owner-app';
-import { OwnerError } from './core/errors/owner-error';
 
 /** The order board (specs/009 D13 to D18, D23, D30, D31; boards 30, 31, 34, 38 and 39; test catalogue 14 to 22). */
 describe('Order board', () => {
-  /** 8:32 PM on the wall of the kitchen, as on the boards. */
-  const NOW = new Date(2026, 11, 28, 20, 32, 0);
-  const inSeconds = (seconds: number): string => new Date(NOW.getTime() + seconds * 1000).toISOString();
-
   type Setup = Parameters<typeof openOwnerApp>[0];
   type App = Awaited<ReturnType<typeof openOwnerApp>>;
-
-  function order(id: number, changes: Partial<OwnerActiveOrderResponse> = {}): OwnerActiveOrderResponse {
-    return {
-      id,
-      restaurantId: 1,
-      placedAt: inSeconds(-120),
-      acceptanceDeadline: inSeconds(480),
-      items: [
-        { productId: 1, name: 'Mixed Grill Plate', quantity: 1, unitPrice: 185, lineTotal: 185 },
-        { productId: 2, name: 'Chicken Shawarma', quantity: 2, unitPrice: 95, lineTotal: 190 },
-      ],
-      total: 375,
-      fulfillmentStatus: 'AwaitingRestaurant',
-      customerFirstName: 'Salma',
-      deliveryStatus: null,
-      deliveryAgentFirstName: null,
-      ...changes,
-    };
-  }
-
-  const failure = (code: OwnerError['code'], isNetworkError = false): OwnerError => ({
-    status: isNetworkError ? 0 : 409,
-    code,
-    title: 'Raw title',
-    isNetworkError,
-  });
-  const offline = (): Observable<never> => throwError(() => failure('Unknown', true));
-  const conflict = (): Observable<never> => throwError(() => failure('InvalidOrderFulfillmentStatusTransitionException'));
 
   let visibility: DocumentVisibilityState = 'visible';
   function setVisibility(state: DocumentVisibilityState): void {
@@ -110,15 +78,6 @@ describe('Order board', () => {
     ticket(app, id).querySelector('tal-order-ring svg')?.getAttribute('aria-label');
   const mainText = (app: App): string => app.root.querySelector('main')?.textContent ?? '';
   const strips = (app: App): string => app.root.querySelector('tal-strips')?.textContent ?? '';
-
-  /** One answer per read, in order; the last one answers every read after it. */
-  function reads(...answers: (OwnerActiveOrderResponse[] | (() => Observable<OwnerActiveOrderResponse[]>))[]) {
-    let read = 0;
-    return (): Observable<OwnerActiveOrderResponse[]> => {
-      const answer = answers[Math.min(read++, answers.length - 1)] ?? [];
-      return typeof answer === 'function' ? answer() : of(answer);
-    };
-  }
 
   describe('columns and tickets', () => {
     it('puts each status in its column with its ring, in the order of the server', async () => {
@@ -249,7 +208,9 @@ describe('Order board', () => {
           [order(40, { fulfillmentStatus: 'ReadyForPickup' }), order(35, { fulfillmentStatus: 'Preparing' })],
         ),
       });
-      expect(ticket(app, 35).querySelector('[aria-haspopup="menu"]')).toBeNull();
+      await tap(app, 35, 'More for order 35');
+      expect(document.querySelector('[role="menu"]')?.textContent).not.toContain('It’s ready now');
+      await tap(app, 35, 'More for order 35');
 
       await tap(app, 40, 'More for order 40');
       const item = document.querySelector<HTMLElement>('[role="menuitem"]');
@@ -409,14 +370,6 @@ describe('Order board', () => {
   });
 
   describe('when someone was faster', () => {
-    const now41 = (changes: Partial<OwnerOrderResponse>): OwnerOrderResponse => ({
-      ...order(41),
-      cancelledBy: null,
-      reasonCode: null,
-      reasonNote: null,
-      ...changes,
-    });
-
     const LEFT = 'so nothing was accepted. It has left the board.';
     it.each([
       ['a customer who cancelled', { fulfillmentStatus: 'Cancelled', cancelledBy: 'Customer' }, 'Salma cancelled 41', LEFT],

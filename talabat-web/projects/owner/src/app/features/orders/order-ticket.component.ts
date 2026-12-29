@@ -6,9 +6,10 @@ import { ButtonComponent, FixedNumberComponent, OrderRingComponent, OrderRingSeg
 import { MoneyPipe, formatDateTime } from '@talabat/shared-util';
 
 import { OrderStep } from '../../core/orders/order-step';
+import { RefusalStep } from '../../core/orders/refusal-step';
+import { waitingTime } from '../../core/orders/waiting-time';
 import { IconComponent } from '../../ui/icon.component';
 import { agentProgress } from './agent-progress';
-import { waitingTime } from './waiting-time';
 
 interface Ring {
   readonly filled: OrderRingSegments;
@@ -49,7 +50,7 @@ interface NextStep {
             <span class="block font-semibold wrap-anywhere">{{ order().customerFirstName }}</span>
             <span class="block text-muted-ink"><bdi dir="ltr">{{ placedAt() }}</bdi></span>
           </p>
-          @if (order().fulfillmentStatus === 'Accepted') {
+          @if (!waiting()) {
             <button
               type="button"
               class="ticket__more"
@@ -122,16 +123,21 @@ interface NextStep {
             </p>
           }
           @if (next(); as next) {
-            <tal-button
-              class="tal-button--fluid mt-3"
-              size="lg"
-              [variant]="filled() ? 'primary' : 'secondary'"
-              [busy]="busy()"
-              [disabled]="off()"
-              (pressed)="step.emit(next.step)"
-            >
-              {{ next.label }}
-            </tal-button>
+            <div class="mt-3 flex gap-2.5">
+              <tal-button
+                class="tal-button--fluid min-w-0 flex-1"
+                size="lg"
+                [variant]="filled() ? 'primary' : 'secondary'"
+                [busy]="busy()"
+                [disabled]="off()"
+                (pressed)="step.emit(next.step)"
+              >
+                {{ next.label }}
+              </tal-button>
+              @if (waiting()) {
+                <tal-button size="lg" variant="secondary" [disabled]="off() || busy()" (pressed)="refusal.emit('reject')">Can’t</tal-button>
+              }
+            </div>
           }
         </div>
       </tal-ticket>
@@ -139,12 +145,18 @@ interface NextStep {
 
     <ng-template #more>
       <div cdkMenu class="menu">
-        <button cdkMenuItem type="button" class="menu__item" (cdkMenuItemTriggered)="step.emit('ready')">
-          <tal-icon name="tick" />
-          <span>
-            <span class="block font-semibold">It’s ready now</span>
-            <span class="block text-[0.8125rem] text-muted-ink">Nothing to cook</span>
-          </span>
+        @if (order().fulfillmentStatus === 'Accepted') {
+          <button cdkMenuItem type="button" class="menu__item" (cdkMenuItemTriggered)="step.emit('ready')">
+            <tal-icon name="tick" />
+            <span>
+              <span class="block font-semibold">It’s ready now</span>
+              <span class="block text-[0.8125rem] text-muted-ink">Nothing to cook</span>
+            </span>
+          </button>
+        }
+        <button cdkMenuItem type="button" class="menu__item text-hibiscus" (cdkMenuItemTriggered)="refusal.emit('cancel')">
+          <tal-icon name="cross" />
+          <span class="font-semibold">Cancel this order</span>
         </button>
       </div>
     </ng-template>
@@ -239,6 +251,12 @@ interface NextStep {
       cursor: pointer;
     }
 
+    .menu__item + .menu__item {
+      border-block-start: 1px solid var(--color-line);
+      border-start-start-radius: 0;
+      border-start-end-radius: 0;
+    }
+
     .menu__item:hover {
       background: var(--color-soft);
     }
@@ -257,6 +275,8 @@ export class OrderTicketComponent {
   readonly off = input(false, { transform: booleanAttribute });
 
   readonly step = output<OrderStep>();
+  /** The kitchen wants to reject or cancel it, and still has to say why. */
+  readonly refusal = output<RefusalStep>();
 
   /** Under the dots, or over them at the end of the page, and never over the next column. */
   protected readonly menuPosition: ConnectedPosition[] = [

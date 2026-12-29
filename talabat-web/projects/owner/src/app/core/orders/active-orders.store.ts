@@ -15,8 +15,12 @@ import { OwnerErrorCode } from '../errors/owner-error-code';
 import { KitchenStore } from '../kitchen/kitchen.store';
 import { ANSWER_TIMEOUT_MS } from '../reading/answer-timeout';
 import { createLatestRead } from '../reading/latest-read';
+import { KitchenStep } from './kitchen-step';
 import { OrderStep } from './order-step';
 import { OvertakenStep } from './overtaken-step';
+import { RefusalOutcome } from './refusal-outcome';
+import { RefusalReason } from './refusal-reason';
+import { RefusalStep } from './refusal-step';
 
 /** How long "Up to date again" stays (board 39). */
 const BACK_MS = 5_000;
@@ -69,6 +73,7 @@ export class ActiveOrdersStore {
   readonly unreadable = computed(() => this.board().orders === null && this.board().failed);
   /** Set while the connection is lost: the time of the orders that are still shown. */
   readonly staleSince = computed(() => (this.board().failed ? this.board().readAt : null));
+  readonly connectionLost = computed(() => this.board().failed);
   readonly backAgain = computed(() => this.board().back);
   readonly running = this.runningSteps.asReadonly();
   /** The orders whose last step didn't reach the server, or was refused, and that haven't moved since. */
@@ -111,14 +116,47 @@ export class ActiveOrdersStore {
     try {
       await firstValueFrom(this.send(order.id, step).pipe(timeout(ANSWER_TIMEOUT_MS)));
     } catch (error: unknown) {
-      const current = wasOvertaken(error) ? await this.readOrder(order.id) : null;
-      if (current && current.fulfillmentStatus !== order.fulfillmentStatus) overtaken = { step, order: current };
-      else this.setFailed(order, true);
+      overtaken = await this.whoWasFaster(order, step, error);
+      if (!overtaken) this.setFailed(order, true);
     }
-    // The step still runs until the board shows its result, so nobody can press it again in between.
-    await this.read();
-    this.runningSteps.update((running) => new Set([...running].filter((id) => id !== order.id)));
+    await this.showResult(order.id);
     return overtaken;
+  }
+
+  /**
+   * Rejects an order, or cancels an accepted one, then reads the board again. The window that asks for it may
+   * also do so while the board is old: trying again is the only way on from a failure there, and the server checks the
+   * order anyway.
+   */
+  async refuse(order: OwnerActiveOrderResponse, step: RefusalStep, reason: RefusalReason): Promise<RefusalOutcome> {
+    this.runningSteps.update((running) => new Set(running).add(order.id));
+    let outcome: RefusalOutcome = { kind: 'done' };
+    try {
+      await firstValueFrom(this.sendRefusal(order.id, step, reason).pipe(timeout(ANSWER_TIMEOUT_MS)));
+    } catch (error: unknown) {
+      const overtaken = await this.whoWasFaster(order, step, error);
+      outcome = overtaken ? { kind: 'overtaken', overtaken } : { kind: 'failed', error: isOwnerError(error) ? error : null };
+    }
+    await this.showResult(order.id);
+    return outcome;
+  }
+
+  /** Reads the board. The step still runs until the board shows its result, so nobody can press it again in between. */
+  private async showResult(orderId: number): Promise<void> {
+    await this.read();
+    this.runningSteps.update((running) => new Set([...running].filter((id) => id !== orderId)));
+  }
+
+  /** The order as somebody else has just changed it, or null when the step failed for another reason (D23). */
+  private async whoWasFaster(order: OwnerActiveOrderResponse, step: KitchenStep, error: unknown): Promise<OvertakenStep | null> {
+    const current = wasOvertaken(error) ? await this.readOrder(order.id) : null;
+    return current && current.fulfillmentStatus !== order.fulfillmentStatus ? { step, order: current } : null;
+  }
+
+  private sendRefusal(orderId: number, step: RefusalStep, reason: RefusalReason): Observable<unknown> {
+    return step === 'reject'
+      ? this.ordersApi.rejectOrder({ orderId, rejectOrderRequest: reason })
+      : this.ordersApi.cancelOrder({ orderId, cancelOrderRequest: reason });
   }
 
   private send(orderId: number, step: OrderStep): Observable<unknown> {
