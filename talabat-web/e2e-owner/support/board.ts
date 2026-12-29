@@ -33,6 +33,13 @@ export async function openRefusal(page: Page, orderId: number, step: 'reject' | 
   return dialog;
 }
 
+/** Ends an order that a failed test left on the board. */
+export async function clearOrder(page: Page, orderId: number): Promise<void> {
+  if ((await ticket(page, orderId).count()) === 0) return;
+  const waiting = await ticket(page, orderId).getByRole('button', { name: 'Accept', exact: true }).isVisible();
+  await refuse(page, orderId, waiting ? 'reject' : 'cancel', 'Another reason', 'Left by the gate suite');
+}
+
 /** Ends an order with a reason, and a note for the kitchen only. */
 export async function refuse(
   page: Page,

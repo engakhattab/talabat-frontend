@@ -34,30 +34,47 @@ export async function saveHours(page: Page, hours: Hours): Promise<boolean> {
   return ((await response.json()) as { isOpen: boolean }).isOpen;
 }
 
-/** Makes sure the kitchen takes orders now. Gives the hours it had, for `restoreKitchen`. */
-export async function openKitchen(page: Page): Promise<Hours> {
-  const before = await readHours(page);
-  await startTakingOrders(page);
-  expect(await saveHours(page, ALL_DAY), 'the kitchen is not open').toBe(true);
-  await openTab(page, 'Orders');
-  return before;
+export interface KitchenState {
+  readonly hours: Hours;
+  readonly paused: boolean;
 }
 
-/** Puts the hours back and ends a pause that a failed test left. */
-export async function restoreKitchen(page: Page, before: Hours): Promise<void> {
-  await openTab(page, 'Hours');
-  await startTakingOrders(page);
-  const open = await saveHours(page, before);
-  if (!open) await page.getByRole('dialog').getByRole('button', { name: 'OK', exact: true }).click();
-  expect(await readHours(page)).toEqual(before);
-}
-
-/** On the Hours page: ends a pause, if there is one. */
-async function startTakingOrders(page: Page): Promise<void> {
-  const main = page.getByRole('main');
-  const start = main.getByRole('button', { name: 'Start taking orders', exact: true });
-  const pause = main.getByRole('button', { name: 'Pause orders', exact: true });
+export async function readKitchen(page: Page): Promise<KitchenState> {
+  const hours = await readHours(page);
+  const { start, pause } = pauseButtons(page);
   await expect(start.or(pause)).toBeVisible();
-  if (await start.isVisible()) await start.click();
-  await expect(pause).toBeVisible();
+  return { hours, paused: await start.isVisible() };
+}
+
+/** Makes sure the kitchen takes orders now. */
+export async function openKitchen(page: Page): Promise<void> {
+  await openTab(page, 'Hours');
+  await setPaused(page, false);
+  expect(await saveHours(page, ALL_DAY), 'the kitchen is not open').toBe(true);
+}
+
+export async function restoreKitchen(page: Page, before: KitchenState): Promise<void> {
+  await openTab(page, 'Hours');
+  // Not paused while saving, because "You're closed now" is only said of the hours.
+  await setPaused(page, false);
+  const open = await saveHours(page, before.hours);
+  if (!open) await page.getByRole('dialog').getByRole('button', { name: 'OK', exact: true }).click();
+  await setPaused(page, before.paused);
+  expect(await readKitchen(page)).toEqual(before);
+}
+
+function pauseButtons(page: Page): { readonly start: Locator; readonly pause: Locator } {
+  const main = page.getByRole('main');
+  return {
+    start: main.getByRole('button', { name: 'Start taking orders', exact: true }),
+    pause: main.getByRole('button', { name: 'Pause orders', exact: true }),
+  };
+}
+
+async function setPaused(page: Page, paused: boolean): Promise<void> {
+  const { start, pause } = pauseButtons(page);
+  const [isSo, change] = paused ? [start, pause] : [pause, start];
+  await expect(start.or(pause)).toBeVisible();
+  if (await change.isVisible()) await change.click();
+  await expect(isSo).toBeVisible();
 }

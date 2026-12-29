@@ -2,10 +2,10 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { advanceOrder } from '../e2e/support/test-data';
 import { NEXT_READ, refuse, take, ticket, ticketIn } from './support/board';
-import { openCustomer, placeOrder, readOrderAsCustomer } from './support/customer';
+import { openCustomer, readOrderAsCustomer } from './support/customer';
 import { readHours, saveHours } from './support/kitchen';
 import { openTab } from './support/owner-session';
-import { audited, clearStage, setStage, type Stage } from './support/stage';
+import { audited, clearStage, openStage, orderAt, setStage, type Stage } from './support/stage';
 
 /**
  * The Phase 7 gate suite (specs/009, tests 42 to 45) against the running backend: the test owner of a seeded kitchen in
@@ -19,6 +19,7 @@ let customer: Page;
 test.beforeAll(async ({ browser }) => {
   test.setTimeout(300_000);
   stage = await setStage(browser);
+  await openStage(browser, stage);
   customer = await openCustomer(browser, stage.credentials.customer, stage.owner.restaurantId);
 });
 
@@ -37,9 +38,9 @@ function pastOrder(page: Page, orderId: number) {
 }
 
 test('#42 an order is accepted, cooked and ready, and leaves the board at the Hand-over', async ({ page }, testInfo) => {
-  const { owner, credentials } = ready();
+  const { credentials } = ready();
   await audited(page, testInfo, ready(), async () => {
-    const orderId = await placeOrder(customer, owner.restaurantId);
+    const orderId = await orderAt(ready(), customer);
     // No reload anywhere: the board reads itself every ten seconds.
     await expect(ticketIn(page, 'New', orderId)).toBeVisible(NEXT_READ);
     await expect(page.getByRole('region', { name: 'Waiting orders' })).toBeVisible();
@@ -69,12 +70,13 @@ async function deleteDish(page: Page, name: string): Promise<void> {
   await expect(link).toHaveCount(0);
 }
 
-for (const { name, accept, step, reason, toCustomer, tag } of [
+for (const { name, accept, step, reason, code, toCustomer, tag } of [
   {
     name: '#43 a rejected order',
     accept: false,
     step: 'reject',
     reason: 'Too busy right now',
+    code: 'RestaurantBusy',
     toCustomer: 'The kitchen had too many orders.',
     tag: 'You rejected it',
   },
@@ -83,15 +85,15 @@ for (const { name, accept, step, reason, toCustomer, tag } of [
     accept: true,
     step: 'cancel',
     reason: 'A problem in the kitchen',
+    code: 'KitchenIssue',
     toCustomer: 'There was a problem in the kitchen.',
     tag: 'You cancelled it',
   },
 ] as const) {
   test(`${name} tells the customer the reason and never the note`, async ({ page }, testInfo) => {
-    const { owner } = ready();
     const note = `Only for the kitchen ${Date.now()}`;
     await audited(page, testInfo, ready(), async () => {
-      const orderId = await placeOrder(customer, owner.restaurantId);
+      const orderId = await orderAt(ready(), customer);
       await expect(ticketIn(page, 'New', orderId)).toBeVisible(NEXT_READ);
       if (accept) await take(page, orderId, 'Accept', 'In the kitchen');
       await refuse(page, orderId, step, reason, note);
@@ -99,6 +101,7 @@ for (const { name, accept, step, reason, toCustomer, tag } of [
       const sent = await readOrderAsCustomer(customer, orderId);
       await expect(customer.getByText(toCustomer).first()).toBeVisible();
       await expect(customer.getByText(note)).toHaveCount(0);
+      expect(sent, 'this is not the answer about the ended order').toContain(code);
       expect(sent, 'the server sent the note to the customer').not.toContain(note);
 
       await openTab(page, 'History');
@@ -129,12 +132,13 @@ test('#44 a dish of its own is added, changed, turned off and on, and deleted', 
     await main.getByLabel('What’s in it').fill('Made by the gate suite');
     await main.getByLabel('Price').fill('41.50');
     await main.getByRole('button', { name: 'Add to the menu', exact: true }).click();
-    await expect(dish).toContainText('41.50');
+    await expect(dish).toContainText('EGP 41.50');
 
     await dish.getByRole('link', { name, exact: true }).click();
     await main.getByLabel('Price').fill('43');
     await main.getByRole('button', { name: 'Save changes', exact: true }).click();
-    await expect(dish).toContainText('43');
+    await expect(page.getByRole('button', { name: 'Save changes', exact: true })).toHaveCount(0);
+    await expect(dish).toContainText('EGP 43');
 
     const works = dish.getByRole('switch', { name, exact: true });
     await works.click();

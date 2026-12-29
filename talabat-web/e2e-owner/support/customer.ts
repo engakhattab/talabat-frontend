@@ -28,6 +28,8 @@ export async function placeOrder(page: Page, restaurantId: number): Promise<numb
  * Opens an order as its customer. Gives what the server sent about it, so a test can also prove what it did not send.
  */
 export async function readOrderAsCustomer(page: Page, orderId: number): Promise<string> {
+  // Leaves a page that may still be reading the same order.
+  await page.goto('about:blank');
   const answer = page.waitForResponse(
     (response) => new URL(response.url()).pathname === `/api/me/orders/${orderId}` && response.ok(),
   );

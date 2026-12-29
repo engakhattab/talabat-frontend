@@ -1,10 +1,12 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 
 import { assertAccessiblePage } from '../e2e/support/accessibility';
+import { NetworkAudit, redactSensitiveUrl } from '../e2e/support/network-audit';
+import { isAllowedBearerRequest } from './support/bearer-boundary';
 import { NEXT_READ, openRefusal, refuse, take, ticketIn } from './support/board';
-import { openCustomer, placeOrder } from './support/customer';
+import { openCustomer } from './support/customer';
 import { signInToOwnerApp } from './support/owner-session';
-import { audited, clearStage, setStage, type Stage } from './support/stage';
+import { audited, clearStage, openStage, orderAt, setStage, type Stage } from './support/stage';
 import { IDENTITY_ORIGIN, OWNER_SPA_URL } from './support/topology';
 
 /**
@@ -34,9 +36,13 @@ let orders: { readonly waiting: number; readonly cooking: number; readonly ready
 test.beforeAll(async ({ browser }) => {
   test.setTimeout(300_000);
   stage = await setStage(browser);
+  await openStage(browser, stage);
   const customer = await openCustomer(browser, stage.credentials.customer, stage.owner.restaurantId);
-  const place = () => placeOrder(customer, stage?.owner.restaurantId ?? 0);
-  orders = { ready: await place(), cooking: await place(), waiting: await place() };
+  orders = {
+    ready: await orderAt(stage, customer),
+    cooking: await orderAt(stage, customer),
+    waiting: await orderAt(stage, customer),
+  };
   await customer.context().close();
 });
 
@@ -64,8 +70,6 @@ test('#46 every page of the kitchen', async ({ page }, testInfo) => {
   if (!stage || !orders) throw new Error('the stage was not set');
   const { waiting, cooking, ready } = orders;
   await audited(page, testInfo, stage, async () => {
-    const heading = (name: string, level = 1) => () =>
-      expect(page.getByRole('heading', { name, level, exact: true })).toBeAttached();
     const open = (path: string) => page.goto(`${OWNER_SPA_URL}${path}`);
 
     await expect(ticketIn(page, 'New', waiting)).toBeVisible(NEXT_READ);
@@ -76,7 +80,7 @@ test('#46 every page of the kitchen', async ({ page }, testInfo) => {
     await page.getByRole('menuitem', { name: /It’s ready now/u }).click();
     await expect(ticketIn(page, 'On the counter', ready)).toBeVisible();
 
-    await look(page, testInfo, 'orders', heading('Orders'));
+    await look(page, testInfo, 'orders', () => expect(ticketIn(page, 'New', waiting)).toBeVisible());
     await openRefusal(page, waiting, 'reject');
     await look(page, testInfo, 'orders-reject', () => expect(page.getByRole('dialog')).toBeVisible());
     await page.keyboard.press('Escape');
@@ -120,20 +124,23 @@ test('#46 the pages outside the kitchen', async ({ page }, testInfo) => {
   test.setTimeout(180_000);
   if (!stage) throw new Error('the stage was not set');
   const { customer } = stage.credentials;
-  const shown = () => expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  const audit = new NetworkAudit(page);
+  const shown = (name: string) => () => expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
 
   // Somebody without a kitchen: the test customer.
   await signInToOwnerApp(page, customer.email, customer.password, '/no-kitchen');
-  await look(page, testInfo, 'no-kitchen', shown);
+  await look(page, testInfo, 'no-kitchen', shown('No kitchen on this account'));
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await page.waitForURL((url) => url.origin === OWNER_SPA_URL && url.pathname === '/signout-callback');
-  await look(page, testInfo, 'signed-out', shown);
+  await look(page, testInfo, 'signed-out', shown('You’re signed out'));
 
   await page.route(`${IDENTITY_ORIGIN}/**`, (route) => route.abort());
   await page.goto(`${OWNER_SPA_URL}/orders`);
   await page.waitForURL((url) => url.pathname === '/signin-unavailable');
-  await look(page, testInfo, 'signin-unavailable', shown);
+  await look(page, testInfo, 'signin-unavailable', shown('Sign-in isn’t available'));
   await page.goto(`${OWNER_SPA_URL}/signin-callback?error=access_denied`);
-  await look(page, testInfo, 'signin-failed', shown);
+  await look(page, testInfo, 'signin-failed', shown('Sign-in didn’t finish'));
+  const leaked = audit.requests.filter(({ hasBearer, url }) => hasBearer && !isAllowedBearerRequest(url));
+  expect(leaked.map(({ url }) => redactSensitiveUrl(url))).toEqual([]);
 });
