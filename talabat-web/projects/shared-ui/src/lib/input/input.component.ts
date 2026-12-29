@@ -1,13 +1,13 @@
 import { Component, booleanAttribute, computed, input, output } from '@angular/core';
 
-export type TextInputType = 'email' | 'number' | 'search' | 'tel' | 'text';
+export type TextInputType = 'email' | 'number' | 'search' | 'tel' | 'text' | 'time';
 
 @Component({
   selector: 'tal-input',
   template: `
     <label [attr.for]="inputId()" class="tal-input-field">
       <span class="tal-input-field__label">{{ label() }}</span>
-      <span class="tal-input-field__box">
+      <span class="tal-input-field__box" [class.tal-input-field__box--amount]="prefix()">
       @if (hasError()) {
         <svg
           class="tal-input-field__icon"
@@ -24,13 +24,17 @@ export type TextInputType = 'email' | 'number' | 'search' | 'tel' | 'text';
           <path d="M12 4 21 20H3zM12 10v4.5M12 17v.3"></path>
         </svg>
       }
+      @if (prefix(); as prefix) {
+        <span class="tal-input-field__prefix">{{ prefix }}</span>
+      }
       <input
         [attr.aria-describedby]="describedBy()"
         [attr.aria-invalid]="hasError() ? 'true' : null"
         [attr.autocomplete]="autocomplete()"
+        [attr.inputmode]="keyboard()"
         [disabled]="disabled()"
         [id]="inputId()"
-        [name]="name()"
+        [attr.name]="name()"
         [placeholder]="placeholder()"
         [required]="required()"
         [type]="type()"
@@ -56,6 +60,10 @@ export class InputComponent {
   readonly name = input<string | null>(null);
   readonly placeholder = input('');
   readonly autocomplete = input<string | null>(null);
+  /** The keyboard a phone shows: `decimal` has digits and the point, and the field stays a text field. */
+  readonly keyboard = input<'decimal' | null>(null);
+  /** Stands in the box before the value, such as a currency. It isn't part of the value, and the value is then large. */
+  readonly prefix = input<string | null>(null);
   readonly hint = input<string | null>(null);
   readonly error = input<string | null>(null);
   readonly disabled = input(false, { transform: booleanAttribute });

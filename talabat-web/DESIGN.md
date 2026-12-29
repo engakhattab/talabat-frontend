@@ -319,7 +319,7 @@ later.
 ### 8.2 Restaurant Owner (Phase 7)
 
 For a tablet two steps away from hot oil. Boards 30 to 34, [38](../docs/design/otlob-2026-12/38-owner-phone-and-upright-tablet.webp)
-and [39](../docs/design/otlob-2026-12/39-owner-dishes-past-orders-and-windows.webp) are day one; 35 to 37 come later. The
+and [39](../docs/design/otlob-2026-12/39-owner-dishes-past-orders-and-windows.webp) are day one, with [45](../docs/design/otlob-2026-12/45-owner-at-the-door.webp); 35 to 37 come later. The
 behaviour is in [`specs/009-restaurant-owner-app/design.md`](../specs/009-restaurant-owner-app/design.md).
 
 - A `night` side rail, with a `saffron` block behind the current page.
@@ -327,9 +327,17 @@ behaviour is in [`specs/009-restaurant-owner-app/design.md`](../specs/009-restau
 - **By width:** from 1024px the rail and three columns; from 768px the rail and one column with a switcher, tickets two by
   two; under 768px one column with tabs at the bottom.
 - The order bar is `aubergine`, and `hibiscus` for the last three minutes and when late.
+- **"Show" points at the order** (board [46](../docs/design/otlob-2026-12/46-owner-show-points-at-the-order.webp)): a 5px
+  line, 4px away from the ticket, for two seconds, then it fades. It has the colour of the order bar. It covers no button
+  and moves nothing, and a second tap starts it again.
 - **Strips** sit under the order bar, one at a time: a lost connection (`saffron`), then paused (`night`), then sound off
   (`saffron`).
 - The account button is an icon. Identity sends no name to take a letter from.
+- **Before a kitchen is open** (board 45): the logo on `night` floor tiles, then a white sheet, `30rem` wide at
+  most. From 768px the sheet stands in the middle. The main button is 64px.
+- **The picture of such a message** is an icon in an `88px` disc: `saffron` when something needs a person, `mint-tint` when
+  it is done, `aubergine-tint` for page not found. A wait has the 72px spinner, and "No kitchen on this account" keeps the
+  bare icon of board 34.
 - Touch targets are 56px or more.
 
 ### 8.3 Admin (Phase 9)
@@ -355,8 +363,9 @@ Motion only says that something real changed. Board [56](../docs/design/otlob-20
 | The scooter takes the third segment | 600ms along the rim |
 | Delivered, the ring closes | 700ms, once |
 | The ticket tears off | 320ms, then "Order this again" |
+| "Show" points at an order (Owner) | The line is there at once, stays 2s, then fades in 400ms |
 
-With reduced motion, segments just change colour.
+With reduced motion, segments just change colour, and the line goes away without a fade.
 
 ## 10. Pictures and words
 
@@ -387,7 +396,7 @@ The screens use everyday words. Code, APIs and docs keep the glossary terms (bac
 
 Change the value here, in the report if it appears there, and in `styles.css`, all in one reviewed PR. A colour or a
 size needs no constitution amendment. Reversing a decision in ADR-0003 needs a new ADR.
-Both apps change their tokens together: `delivery/src/design-tokens.spec.ts` compares them.
+All apps change their tokens together: `design-tokens.spec.ts` in `delivery` and `owner` compares them with the Customer's.
 
 **Added in this file.** The boards don't show these, or draw them weaker, so change them freely if a better answer
 appears: the focus ring, `ink-hover` as a button hover, the `edge` border on inputs and on a switch that is off, 42px

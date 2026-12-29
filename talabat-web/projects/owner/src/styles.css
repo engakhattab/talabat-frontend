@@ -1,0 +1,637 @@
+/*
+ * Otlob, the Restaurant Owner skin: talabat-web/DESIGN.md §8.2 (ADR-0003). The @theme block is the Customer's; this app
+ * sets plum as its action colour, 56px touch targets, a 64px button for the step that moves an order on.
+ */
+@import 'tailwindcss';
+@import '@angular/cdk/overlay-prebuilt.css';
+/* The shared-ui primitives (button, card, input, chip, spinner, states, dialogs) read the --tal-* values below. */
+@import '../../shared-ui/src/styles/primitives.css';
+
+/*
+ * Self-hosted fonts, Latin subset only (DESIGN.md §3). The files come from @fontsource and are emitted by the build as
+ * separate media assets. Arabic and any other script fall outside the unicode-range and use the system fallbacks
+ * listed in --font-sans / --font-display until Phase 9b adds the Arabic subset.
+ */
+@font-face {
+  font-family: 'Baloo Bhaijaan 2';
+  font-style: normal;
+  font-display: swap;
+  /* 800 is the only weight of the display font; every other request resolves to it (font-synthesis: none). */
+  font-weight: 800;
+  src: url('../../../node_modules/@fontsource/baloo-bhaijaan-2/files/baloo-bhaijaan-2-latin-800-normal.woff2')
+    format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Readex Pro Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 160 700;
+  src: url('../../../node_modules/@fontsource-variable/readex-pro/files/readex-pro-latin-wght-normal.woff2')
+    format('woff2-variations');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@theme {
+  /* The Otlob palette (DESIGN.md §2). Identical in every app: design-tokens.spec.ts compares the two blocks. */
+  --color-canvas: #ffffff;
+  --color-soft: #f8f2f5;
+  --color-line: #eadfe6;
+  --color-edge: #9a8693;
+  --color-ink: #2a0f22;
+  --color-ink-hover: #53294a;
+  --color-muted-ink: #6b5263;
+  --color-ended: #a794a0;
+  --color-plate-off: #8e7687;
+  --color-switch-off: #cfc0ca;
+  --color-hibiscus: #b5123e;
+  --color-hibiscus-deep: #7e0a2b;
+  --color-hibiscus-tint: #ffe4ea;
+  --color-aubergine: #6a3f8f;
+  --color-aubergine-tint: #eee7f5;
+  --color-saffron: #ffc233;
+  --color-saffron-deep: #8a5a00;
+  --color-saffron-tint: #fff1cc;
+  --color-saffron-chart: #d99200;
+  --color-nile: #1b6fd0;
+  --color-nile-deep: #0f4c96;
+  --color-nile-tint: #dfecfc;
+  --color-mint: #23813f;
+  --color-mint-deep: #1e6b38;
+  --color-mint-tint: #ddf3e1;
+  --color-night: #210a1b;
+  --color-night-card: #371730;
+  /* The action colour is a role: each app points it at its own colour in :root below. */
+  --color-action: var(--tal-color-action);
+  --color-action-hover: var(--tal-color-action-hover);
+  --font-sans: 'Readex Pro Variable', 'Segoe UI', Tahoma, 'Noto Sans Arabic', 'Geeza Pro', system-ui, sans-serif;
+  --font-display: 'Baloo Bhaijaan 2', 'Segoe UI', Tahoma, 'Noto Sans Arabic', 'Geeza Pro', system-ui, sans-serif;
+  --font-mono: ui-monospace, Consolas, 'Courier New', monospace;
+  --spacing: 0.25rem;
+  --radius-tal-xs: 9px;
+  --radius-tal-sm: 13px;
+  --radius-tal-md: 16px;
+  --radius-tal-lg: 20px;
+  --radius-tal-xl: 28px;
+  --shadow-tal-sm: 0 1px 0 #eadfe6, 0 6px 18px -10px rgb(42 15 34 / 25%);
+  --shadow-tal-md: 0 8px 14px rgb(42 15 34 / 13%);
+  --shadow-tal-lg: 0 20px 50px -20px rgb(42 15 34 / 40%);
+}
+
+:root {
+  /* Every target 56px, the step that moves an order on (shared size="lg" button) 64px. */
+  --tal-touch-target: 3.5rem;
+  --tal-touch-target-lg: 4rem;
+  /* A white gap, then plum: visible on every colour, hibiscus included (DESIGN.md §2.1). */
+  --tal-focus-ring: 0 0 0 2px var(--color-canvas), 0 0 0 5px var(--color-ink);
+  /* A work app: plum acts, so hibiscus always means trouble (DESIGN.md §2). */
+  --tal-color-action: var(--color-ink);
+  --tal-color-action-hover: var(--color-ink-hover);
+  --tal-color-destructive: var(--color-hibiscus);
+  --tal-color-destructive-hover: var(--color-hibiscus-deep);
+  /* The semantic values the shared-ui stylesheet reads. */
+  --tal-color-on-action: var(--color-canvas);
+  --tal-color-on-destructive: var(--color-canvas);
+  --tal-color-danger: var(--color-hibiscus);
+  --tal-color-danger-tint: var(--color-hibiscus-tint);
+  --tal-color-success: var(--color-mint);
+  --tal-color-switch-off: var(--color-switch-off);
+  --tal-color-text: var(--color-ink);
+  --tal-color-text-muted: var(--color-muted-ink);
+  --tal-color-canvas: var(--color-canvas);
+  --tal-color-surface: var(--color-canvas);
+  --tal-color-subtle: var(--color-soft);
+  --tal-color-border: var(--color-line);
+  --tal-color-border-strong: var(--color-edge);
+  --tal-color-backdrop: rgb(33 10 27 / 45%);
+  --tal-color-night: var(--color-night);
+  --tal-color-night-raised: var(--color-night-card);
+  --tal-color-on-night: var(--color-canvas);
+  --tal-color-on-night-muted: #cdb2c3;
+  --tal-color-dish: var(--color-saffron);
+  --tal-color-plate-off: var(--color-plate-off);
+  --tal-chip-new-bg: var(--color-aubergine-tint);
+  --tal-chip-new-text: var(--color-aubergine);
+  --tal-chip-warning-bg: var(--color-saffron-tint);
+  --tal-chip-warning-text: var(--color-saffron-deep);
+  --tal-chip-info-bg: var(--color-nile-tint);
+  --tal-chip-info-text: var(--color-nile-deep);
+  --tal-chip-success-bg: var(--color-mint-tint);
+  --tal-chip-success-text: var(--color-mint-deep);
+  --tal-chip-error-bg: var(--color-hibiscus-tint);
+  --tal-chip-error-text: var(--color-hibiscus);
+  --tal-chip-neutral-bg: var(--color-soft);
+  --tal-chip-neutral-text: var(--color-muted-ink);
+  /* The order ring and the stage line, on a light surface and on a night one (DESIGN.md §2.2, §5.1). */
+  --tal-ring-1: var(--color-aubergine);
+  --tal-ring-2: var(--color-saffron);
+  --tal-ring-3: var(--color-nile);
+  --tal-ring-4: var(--color-mint);
+  --tal-ring-ended: var(--color-ended);
+  --tal-ring-stuck: var(--color-hibiscus);
+  --tal-ring-edge: var(--color-ink);
+  --tal-ring-line: var(--color-edge);
+  --tal-ring-empty: var(--color-canvas);
+  --tal-ring-on-edge: var(--color-canvas);
+  --tal-ring-night-1: #e2b0ec;
+  --tal-ring-night-2: var(--color-saffron);
+  --tal-ring-night-3: #5b9be8;
+  --tal-ring-night-4: #4fbf73;
+  --tal-ring-night-ended: #8a6f80;
+  --tal-ring-night-stuck: #f0567a;
+  --tal-ring-night-edge: #f3dce8;
+  --tal-ring-night-line: #8a6a80;
+  --tal-ring-night-empty: var(--color-night-card);
+  --tal-ring-night-on-edge: var(--color-night);
+  --tal-radius-xs: var(--radius-tal-xs);
+  --tal-radius-sm: var(--radius-tal-sm);
+  --tal-radius-md: var(--radius-tal-md);
+  --tal-radius-lg: var(--radius-tal-lg);
+  --tal-radius-xl: var(--radius-tal-xl);
+  --tal-shadow-sm: var(--shadow-tal-sm);
+  --tal-shadow-md: var(--shadow-tal-md);
+  --tal-shadow-lg: var(--shadow-tal-lg);
+  --tal-font-display: var(--font-display);
+  --tal-font-sans: var(--font-sans);
+  /* Field and button sizes (DESIGN.md §5.3): everything a wet hand presses is 56px or more. */
+  --tal-field-size: 3.5rem;
+  --tal-button-radius: var(--radius-tal-md);
+  --tal-button-font-size: 1.0625rem;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-synthesis: none;
+}
+
+html {
+  min-width: 320px;
+  background: var(--color-canvas);
+  text-size-adjust: 100%;
+}
+
+/* On a long page what has the keyboard focus stays clear of the order bar, and of the undo strip or the pages and the tabs. */
+html:has(.tal-owner-shell--long) {
+  scroll-padding-block: 7rem 11rem;
+}
+
+body {
+  min-width: 320px;
+  margin: 0;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+/* A shared text field shows focus with its own border instead (DESIGN.md §5.3). */
+button:focus-visible,
+input:not([class~='tal-input']):focus-visible,
+textarea:not([class~='tal-input']):focus-visible,
+select:focus-visible,
+a:focus-visible {
+  outline: none;
+  box-shadow: var(--tal-focus-ring);
+}
+
+/* The dark ring of the page would disappear on night. */
+@media (min-width: 48rem) {
+  .tal-owner-rail :focus-visible {
+    box-shadow: 0 0 0 2px var(--color-night), 0 0 0 5px var(--color-canvas);
+  }
+}
+
+@layer components {
+  /*
+   * One set of elements for every width (specs/009 D11). On a phone: the name and the account button, the page, and the
+   * tabs. From 768px the rail takes the inline start, and the page decides how many columns it has.
+   */
+  .tal-owner-shell {
+    display: grid;
+    grid-template: 'header account' auto 'bar bar' auto 'strips strips' auto 'main main' 1fr 'nav nav' auto / minmax(0, 1fr) auto;
+    min-block-size: 100dvh;
+    padding-block-start: env(safe-area-inset-top);
+  }
+
+  /* Without boxes of their own, the parts of the rail take their place in the shell on a phone. */
+  .tal-owner-rail,
+  .tal-owner-rail__nav {
+    display: contents;
+  }
+
+  .tal-owner-rail__logo {
+    display: none;
+  }
+
+  .tal-owner-header {
+    display: flex;
+    grid-area: header;
+    min-inline-size: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem 0.75rem;
+    padding-block: 0.75rem 0.5rem;
+    padding-inline: 1rem 0.5rem;
+  }
+
+  /* A phone has no room for it there. */
+  .tal-owner-header__sound {
+    display: none;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+    font-weight: 600;
+  }
+
+  .tal-owner-account {
+    display: grid;
+    grid-area: account;
+    align-self: center;
+    inline-size: var(--tal-touch-target);
+    block-size: var(--tal-touch-target);
+    margin-inline-end: 0.5rem;
+    place-items: center;
+    border-radius: 9999px;
+    cursor: pointer;
+  }
+
+  .tal-owner-account__disc {
+    display: grid;
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
+    place-items: center;
+    border-radius: 9999px;
+    background: var(--color-ink-hover);
+    color: var(--color-canvas);
+  }
+
+  /* Under the header, on every page (DESIGN.md §8.2). */
+  .tal-owner-bar {
+    display: block;
+    grid-area: bar;
+    min-inline-size: 0;
+  }
+
+  /* The board keeps the room of the bar, so no ticket moves under a finger when the first order arrives or is answered. */
+  .tal-owner-bar--reserved {
+    min-block-size: 5.75rem;
+  }
+
+  /* Under the order bar. Without a strip it takes no room. */
+  .tal-owner-strips {
+    grid-area: strips;
+    min-inline-size: 0;
+  }
+
+  .tal-owner-main {
+    display: flex;
+    grid-area: main;
+    min-inline-size: 0;
+    flex-direction: column;
+    padding: 0.5rem 1rem 1.5rem;
+    outline: none;
+  }
+
+  /* A routed page has no box of its own, so what it shows can fill the page. */
+  .tal-owner-main > * {
+    display: contents;
+  }
+
+  /* Stays in thumb reach at the bottom; the home indicator area is padded, not covered. */
+  .tal-owner-nav {
+    /* The shell lets go of the tabs on a very low screen. */
+    position: var(--tal-owner-nav-position, sticky);
+    z-index: 10;
+    grid-area: nav;
+    inset-block-end: 0;
+    border-block-start: 1px solid var(--color-line);
+    background: var(--color-canvas);
+    padding-block-end: env(safe-area-inset-bottom);
+  }
+
+  .tal-owner-nav__list {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .tal-owner-nav__link {
+    display: flex;
+    min-block-size: var(--tal-touch-target);
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    /* Room for the focus ring: it is 5px wide and the bar is at the edge of the screen. */
+    margin: 0.375rem;
+    border-radius: var(--radius-tal-sm);
+    color: var(--color-muted-ink);
+    font-size: 0.75rem;
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .tal-owner-nav__link:hover {
+    color: var(--color-ink);
+  }
+
+  .tal-owner-nav__icon {
+    display: grid;
+    place-items: center;
+    border-radius: var(--radius-tal-sm);
+    padding: 0.1875rem 1.125rem;
+  }
+
+  /* The current page: saffron, bold text (never colour alone) and aria-current. */
+  .tal-owner-nav__link--current {
+    color: var(--color-ink);
+    font-weight: 700;
+  }
+
+  .tal-owner-nav__link--current .tal-owner-nav__icon {
+    background: var(--color-saffron);
+  }
+
+  .tal-owner-state {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    padding-block: 1.5rem;
+    text-align: center;
+    text-wrap: balance;
+  }
+
+  /* In the sheet the message starts at the top, under the logo. */
+  .tal-owner-access__sheet .tal-owner-state {
+    padding-block: 0;
+  }
+
+  /* The shared spinner at 72px, the only thing on its page. */
+  .tal-owner-spinner {
+    zoom: 2.25;
+  }
+
+  .tal-owner-disc {
+    display: grid;
+    inline-size: 5.5rem;
+    block-size: 5.5rem;
+    place-items: center;
+    border-radius: 9999px;
+  }
+
+  .tal-owner-disc--attention {
+    background: var(--color-saffron);
+  }
+
+  .tal-owner-disc--done {
+    background: var(--color-mint-tint);
+    color: var(--color-mint-deep);
+  }
+
+  .tal-owner-disc--quiet {
+    background: var(--color-aubergine-tint);
+  }
+
+  /* Before a kitchen is open (board 45): the logo on night tiles, then a white sheet. */
+  .tal-owner-access {
+    position: relative;
+    display: flex;
+    min-block-size: 100dvh;
+    flex-direction: column;
+    align-items: center;
+    background: var(--color-night);
+  }
+
+  .tal-owner-access__tiles {
+    --tal-tiles-dot: var(--color-saffron);
+    color: var(--color-canvas);
+    opacity: 0.14;
+  }
+
+  /* The night around the logo hides the tiles behind it. */
+  .tal-owner-access__mark {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    border-radius: 9999px;
+    background: var(--color-night);
+    box-shadow: 0 0 1.5rem 1.25rem var(--color-night);
+    margin-block: calc(3.5rem + env(safe-area-inset-top)) 3.5rem;
+  }
+
+  .tal-owner-access__sheet {
+    position: relative;
+    inline-size: 100%;
+    max-inline-size: 30rem;
+    flex: 1;
+    border-start-start-radius: var(--radius-tal-xl);
+    border-start-end-radius: var(--radius-tal-xl);
+    background: var(--color-canvas);
+    padding: 1.875rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom));
+  }
+
+  .tal-owner-kitchen {
+    display: flex;
+    inline-size: 100%;
+    min-block-size: 4.5rem;
+    align-items: center;
+    gap: 0.875rem;
+    border: 1.5px solid var(--color-edge);
+    border-radius: var(--radius-tal-lg);
+    background: var(--color-canvas);
+    padding: 0.75rem 1.125rem;
+    cursor: pointer;
+  }
+
+  .tal-owner-kitchen:hover {
+    background: var(--color-soft);
+  }
+
+  .tal-owner-kitchen[aria-pressed='true'] {
+    border-color: var(--color-ink);
+    box-shadow: inset 0 0 0 1px var(--color-ink);
+  }
+
+  .tal-owner-dialog {
+    padding: 1.25rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom));
+  }
+
+  .tal-owner-close {
+    display: grid;
+    flex: none;
+    inline-size: var(--tal-touch-target);
+    block-size: var(--tal-touch-target);
+    margin-inline-end: -0.75rem;
+    place-items: center;
+    border-radius: var(--radius-tal-md);
+    cursor: pointer;
+  }
+
+  .tal-owner-note {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-block: 0.75rem 0;
+    border-radius: var(--radius-tal-md);
+    background: var(--color-saffron-tint);
+    padding: 0.75rem 1rem;
+    font-size: 0.9375rem;
+  }
+
+  /* 768px: the rail (DESIGN.md §8.2). The columns of the orders board, from 1024px, belong to its own page. */
+  @media (min-width: 48rem) {
+    .tal-owner-shell {
+      grid-template: 'rail bar' auto 'rail strips' auto 'rail main' 1fr / 6.5rem minmax(0, 1fr);
+      --tal-owner-shell-floor: var(--color-soft);
+      background: var(--tal-owner-shell-floor);
+      padding-block-start: 0;
+    }
+
+    .tal-owner-shell:has(tal-not-found-page) {
+      --tal-owner-shell-floor: var(--color-canvas);
+    }
+
+    .tal-owner-shell--board {
+      grid-template: 'rail header' auto 'rail bar' auto 'rail strips' auto 'rail main' 1fr / 6.5rem minmax(0, 1fr);
+      --tal-owner-shell-floor: var(--color-canvas);
+    }
+
+    .tal-owner-shell:not(.tal-owner-shell--board) > .tal-owner-header {
+      display: none;
+    }
+
+    .tal-owner-rail {
+      position: sticky;
+      display: flex;
+      grid-area: rail;
+      box-sizing: border-box;
+      block-size: 100dvh;
+      flex-direction: column;
+      align-items: center;
+      gap: 1.5rem;
+      inset-block-start: 0;
+      overflow-y: auto;
+      background: var(--color-night);
+      padding-block: calc(1.25rem + env(safe-area-inset-top)) calc(1rem + env(safe-area-inset-bottom));
+    }
+
+    /* Only the ring of the logo fits the rail; the hidden text still says the name. */
+    .tal-owner-rail__logo {
+      display: inline-flex;
+      flex: none;
+      color: var(--color-canvas);
+      font-size: 3.5rem;
+    }
+
+    .tal-owner-rail__logo .tal-logo__rest {
+      display: none;
+    }
+
+    .tal-owner-rail__nav {
+      display: block;
+      inline-size: 100%;
+    }
+
+    .tal-owner-nav {
+      position: static;
+      border: 0;
+      background: transparent;
+      padding: 0;
+    }
+
+    .tal-owner-nav__list {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.75rem;
+    }
+
+    .tal-owner-nav__link {
+      min-block-size: 4.75rem;
+      margin: 0 0.75rem;
+      border-radius: var(--radius-tal-lg);
+      color: var(--tal-color-on-night-muted);
+      font-size: 0.875rem;
+    }
+
+    .tal-owner-nav__link:not(.tal-owner-nav__link--current):hover {
+      color: var(--color-canvas);
+    }
+
+    .tal-owner-nav__link--current {
+      background: var(--color-saffron);
+      color: var(--color-ink);
+    }
+
+    .tal-owner-nav__icon {
+      padding: 0;
+    }
+
+    .tal-owner-account {
+      flex: none;
+      margin: auto 0 0;
+    }
+
+    .tal-owner-header {
+      justify-content: flex-start;
+      padding: calc(1.25rem + env(safe-area-inset-top)) 1.5rem 0.75rem;
+    }
+
+    .tal-owner-bar--reserved {
+      min-block-size: 6rem;
+    }
+
+    /* A window is as wide as its words, and short reasons would make it narrow (board 31). */
+    .tal-owner-dialog {
+      min-inline-size: 27.5rem;
+    }
+
+    .tal-owner-header__sound {
+      display: flex;
+      margin-inline-start: auto;
+    }
+
+    /* The bar comes first on a page without a header, so it keeps clear of the notch for the page too. */
+    .tal-owner-shell:not(.tal-owner-shell--board) > .tal-owner-bar {
+      padding-block-start: env(safe-area-inset-top);
+    }
+
+    .tal-owner-main {
+      padding: 1.5rem;
+    }
+
+    .tal-owner-shell--board > .tal-owner-main {
+      padding-block-start: 0.5rem;
+    }
+
+    .tal-owner-access {
+      justify-content: center;
+      padding-block: 1rem;
+    }
+
+    .tal-owner-access__mark {
+      margin-block: 1.5rem 3rem;
+    }
+
+    .tal-owner-access__sheet {
+      flex: none;
+      border-radius: var(--radius-tal-xl);
+      padding: 2rem;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

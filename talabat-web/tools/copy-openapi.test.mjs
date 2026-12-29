@@ -21,7 +21,7 @@ test('copies an OpenAPI document unchanged and creates its target directory', as
   }
 });
 
-test('copies the Customer, Delivery and Admin documents from an explicit backend root to a target directory', async () => {
+test('copies the Customer, Delivery, Owner and Admin documents from an explicit backend root to a target directory', async () => {
   const backendRoot = await mkdtemp(join(tmpdir(), 'talabat-backend-root-'));
   const openApiDir = join(backendRoot, 'openapi-output');
   const fixture = `${JSON.stringify({ openapi: '3.0.4', info: { title: 'fixture' } }, null, 2)}\n`;
@@ -43,6 +43,14 @@ test('copies the Customer, Delivery and Admin documents from an explicit backend
       'openapi',
       'delivery-api.json',
     );
+    const ownerSource = join(
+      backendRoot,
+      'src',
+      'Talabat',
+      'Talabat.RestaurantOwner.API',
+      'openapi',
+      'owner-api.json',
+    );
     const adminSource = join(
       backendRoot,
       'src',
@@ -53,9 +61,11 @@ test('copies the Customer, Delivery and Admin documents from an explicit backend
     );
     await mkdir(dirname(customerSource), { recursive: true });
     await mkdir(dirname(deliverySource), { recursive: true });
+    await mkdir(dirname(ownerSource), { recursive: true });
     await mkdir(dirname(adminSource), { recursive: true });
     await writeFile(customerSource, fixture);
     await writeFile(deliverySource, fixture);
+    await writeFile(ownerSource, fixture);
     await writeFile(adminSource, fixture);
 
     const previousRoot = process.env.E2E_BACKEND_ROOT;
@@ -64,6 +74,7 @@ test('copies the Customer, Delivery and Admin documents from an explicit backend
       copyOpenApiDocuments(resolveBackendRoot(), openApiDir);
       assert.equal(await readFile(join(openApiDir, 'customer-api.json'), 'utf8'), fixture);
       assert.equal(await readFile(join(openApiDir, 'delivery-api.json'), 'utf8'), fixture);
+      assert.equal(await readFile(join(openApiDir, 'owner-api.json'), 'utf8'), fixture);
       assert.equal(await readFile(join(openApiDir, 'admin-api.json'), 'utf8'), fixture);
     } finally {
       if (previousRoot === undefined) {

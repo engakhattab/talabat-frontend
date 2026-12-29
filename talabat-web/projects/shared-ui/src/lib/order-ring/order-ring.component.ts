@@ -7,8 +7,10 @@ export type OrderRingSegments = 0 | 1 | 2 | 3 | 4;
  * - `active`: the first segments are filled in the colour of the current stage.
  * - `ready`: the same, with a solid centre. Something is waiting to be collected.
  * - `ended`: it stopped early. Grey, with a cross. Pass 0 segments when nobody knows how far it got.
+ * - `stuck`: there is a problem with it. The filled segments turn grey, and the next one is red and slips outwards,
+ *   with "!" in the centre. At 4 segments nothing is left to wait for, so the last one takes the red.
  */
-export type OrderRingState = 'active' | 'ready' | 'ended';
+export type OrderRingState = 'active' | 'ready' | 'ended' | 'stuck';
 
 interface FilledSegment {
   readonly index: number;
@@ -18,6 +20,9 @@ interface FilledSegment {
 /** One segment, drawn at the top; `rotate()` places the other three. The cut leans 24° backwards towards the inside. */
 const CUT_LEAN_DEGREES = 24;
 const OUTER_RADIUS = 53;
+/** How far a stuck segment slips out, and in which direction, measured from the start of its quarter. */
+const SLIP = 9;
+const SLIP_DEGREES = 33;
 
 /** The picture in the centre of a large ring, by number of filled segments (24 × 24, stroked). */
 const STAGE_PICTURES = [
@@ -34,9 +39,10 @@ const STAGE_PICTURES = [
   { name: 'house', path: 'M4 11.5 12 4l8 7.5V20h-5.5v-5h-5v5H4z' },
 ] as const;
 
-function point(radius: number, degrees: number): string {
+/** A place `radius` away from (`centre`, `centre`), clockwise from the top. */
+function point(radius: number, degrees: number, centre = 60): string {
   const radians = (degrees * Math.PI) / 180;
-  return `${(60 + radius * Math.sin(radians)).toFixed(2)} ${(60 - radius * Math.cos(radians)).toFixed(2)}`;
+  return `${(centre + radius * Math.sin(radians)).toFixed(2)} ${(centre - radius * Math.cos(radians)).toFixed(2)}`;
 }
 
 function segmentPath(innerRadius: number): string {
@@ -113,6 +119,12 @@ function segmentPath(innerRadius: number): string {
           ></path>
         </g>
       }
+      @if (slip(); as slip) {
+        <g data-segment="stuck" [attr.transform]="slip" fill="var(--tal-ring-stuck)">
+          <path [attr.d]="path()" stroke="var(--tal-ring-on-edge)" stroke-width="13"></path>
+          <path [attr.d]="path()" stroke="var(--tal-ring-stuck)" stroke-width="2"></path>
+        </g>
+      }
       @switch (centre()) {
         @case ('solid') {
           <circle data-centre="solid" cx="60" cy="60" [attr.r]="small() ? 19 : 21.5" fill="var(--tal-ring-edge)"></circle>
@@ -135,6 +147,12 @@ function segmentPath(innerRadius: number): string {
             stroke="var(--tal-ring-edge)"
             stroke-width="2.2"
           ></path>
+        }
+        @case ('problem') {
+          <g data-centre="problem" fill="var(--tal-ring-stuck)">
+            <path d="M55 42h10l-2 20h-6z" stroke="var(--tal-ring-stuck)" stroke-width="4"></path>
+            <circle cx="60" cy="74.5" r="5.5"></circle>
+          </g>
         }
         @case ('picture') {
           <path
@@ -186,16 +204,22 @@ export class OrderRingComponent {
     source: this.filled,
     computation: (filled, previous) => ({ filled, before: previous?.value.filled ?? filled }),
   });
+  private readonly stuckSegment = computed(() => (this.state() === 'stuck' ? Math.min(this.filled(), 3) : null));
+  protected readonly slip = computed(() => {
+    const index = this.stuckSegment();
+    return index === null ? null : `translate(${point(SLIP, index * 90 + SLIP_DEGREES, 0)}) ${this.turn(index)}`;
+  });
   protected readonly filledSegments = computed<FilledSegment[]>(() => {
     const { filled, before } = this.progress();
-    return Array.from({ length: filled }, (_, index) => ({ index, arrived: index >= before }));
+    const reached = Math.min(filled, this.stuckSegment() ?? filled);
+    return Array.from({ length: reached }, (_, index) => ({ index, arrived: index >= before }));
   });
   protected readonly empty = computed(() =>
-    Array.from({ length: 4 - this.filled() }, (_, index) => this.filled() + index),
+    [0, 1, 2, 3].filter((index) => index >= this.filled() && index !== this.stuckSegment()),
   );
 
   protected readonly colour = computed(() =>
-    this.state() === 'ended' ? 'var(--tal-ring-ended)' : `var(--tal-ring-${this.filled()})`,
+    this.state() === 'ended' || this.state() === 'stuck' ? 'var(--tal-ring-ended)' : `var(--tal-ring-${this.filled()})`,
   );
   protected readonly picture = computed(() => STAGE_PICTURES[this.filled()]);
   protected readonly centre = computed(() => {
@@ -204,6 +228,8 @@ export class OrderRingComponent {
         return 'solid';
       case 'ended':
         return this.ringSize() >= 30 ? 'cross' : null;
+      case 'stuck':
+        return this.ringSize() >= 26 ? 'problem' : null;
       default:
         return this.ringSize() >= 56 ? 'picture' : null;
     }

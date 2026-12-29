@@ -51,6 +51,23 @@ describe('shared UI primitives', () => {
     expect(valueChange).toHaveBeenCalledWith('Talabat');
   });
 
+  it('shows what stands before the value, says it with the label, and asks for the right keyboard', () => {
+    const fixture = TestBed.createComponent(InputComponent);
+    fixture.componentRef.setInput('inputId', 'price');
+    fixture.componentRef.setInput('label', 'Price');
+    fixture.detectChanges();
+    const input = fixture.nativeElement.querySelector('input') as HTMLInputElement;
+    expect(input.hasAttribute('inputmode')).toBe(false);
+    expect(input.hasAttribute('name')).toBe(false);
+    expect(input.labels?.[0]?.textContent.trim()).toBe('Price');
+
+    fixture.componentRef.setInput('prefix', 'EGP');
+    fixture.componentRef.setInput('keyboard', 'decimal');
+    fixture.detectChanges();
+    expect(input.getAttribute('inputmode')).toBe('decimal');
+    expect(input.labels?.[0]?.textContent).toMatch(/^\s*Price\s*EGP\s*$/);
+  });
+
   it('emits retry intent from an error state', () => {
     const fixture = TestBed.createComponent(ErrorStateComponent);
     const retry = vi.fn();

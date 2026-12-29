@@ -11,7 +11,7 @@ import {
   OrdersApiService,
 } from '@talabat/api-customer';
 import { ButtonComponent, DialogService, EmptyStateComponent, ErrorStateComponent, StageLineComponent } from '@talabat/shared-ui';
-import { MoneyPipe, formatStageTime } from '@talabat/shared-util';
+import { MoneyPipe, createPollScheduler, formatStageTime } from '@talabat/shared-util';
 
 import { CUSTOMER_POLL_INTERVALS } from '../../../core/config/customer-poll-intervals';
 import { doorOf, placeOf } from '../../../core/delivery-address/address-copy';
@@ -37,7 +37,6 @@ import { OrderSceneComponent } from '../components/order-scene.component';
 import { OrderTopRowComponent } from '../components/order-top-row.component';
 import { orderDetailCopy } from '../copy/order-detail-copy';
 import { orderStageLine } from '../copy/order-stage-line';
-import { createPollScheduler } from '../../../core/polling/poll-scheduler';
 
 type OrderView = 'loading' | 'loaded' | 'not-found' | 'failed';
 type LoadMode = 'initial' | 'poll';

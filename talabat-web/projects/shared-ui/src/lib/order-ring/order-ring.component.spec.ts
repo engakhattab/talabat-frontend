@@ -24,7 +24,7 @@ describe('OrderRingComponent', () => {
     if (!svg) throw new Error('the ring draws nothing');
     return svg;
   };
-  const segments = (kind: 'filled' | 'empty'): Element[] =>
+  const segments = (kind: 'filled' | 'empty' | 'stuck'): Element[] =>
     Array.from(ring().querySelectorAll(`[data-segment="${kind}"]`));
   const centre = (): string | null => ring().querySelector('[data-centre]')?.getAttribute('data-centre') ?? null;
 
@@ -70,6 +70,50 @@ describe('OrderRingComponent', () => {
 
     expect(segments('empty')).toHaveLength(4);
     expect(centre()).toBe('cross');
+  });
+
+  it.each([0, 2, 3] as const)('shows a problem after %i segments: the next one red and slipped out, with "!"', (filled) => {
+    show({ filled, state: 'stuck', label: 'Late by 3 minutes', size: 84 });
+
+    expect(segments('filled')).toHaveLength(filled);
+    expect(segments('filled').every((segment) => segment.getAttribute('fill') === 'var(--tal-ring-ended)')).toBe(true);
+    expect(segments('stuck')).toHaveLength(1);
+    expect(segments('stuck')[0]?.getAttribute('fill')).toBe('var(--tal-ring-stuck)');
+    expect(segments('empty')).toHaveLength(3 - filled);
+    expect(centre()).toBe('problem');
+    expect(ring().getAttribute('role')).toBe('img');
+    expect(ring().getAttribute('aria-label')).toBe('Late by 3 minutes');
+  });
+
+  it('still shows the red segment when all four were filled', () => {
+    show({ filled: 4, state: 'stuck' });
+
+    expect(segments('filled')).toHaveLength(3);
+    expect(segments('stuck')).toHaveLength(1);
+    expect(segments('empty')).toHaveLength(0);
+  });
+
+  it('slips the stuck segment outwards, away from the centre', () => {
+    // The first quarter is top right on the page and the third bottom left, whatever the reading direction.
+    for (const [filled, right, down] of [
+      [0, 1, -1],
+      [2, -1, 1],
+    ] as const) {
+      show({ filled, state: 'stuck' });
+      const [, x, y] = /translate\(([-\d.]+) ([-\d.]+)\)/.exec(segments('stuck')[0]?.getAttribute('transform') ?? '') ?? [];
+
+      expect(Math.sign(Number(x))).toBe(right);
+      expect(Math.sign(Number(y))).toBe(down);
+    }
+  });
+
+  it('keeps the "!" down to 26 pixels, and the red segment at every size', () => {
+    show({ filled: 0, state: 'stuck', size: 26 });
+    expect(centre()).toBe('problem');
+
+    show({ filled: 0, state: 'stuck', size: 25 });
+    expect(centre()).toBeNull();
+    expect(segments('stuck')).toHaveLength(1);
   });
 
   it('draws the centre picture only where it stays readable', () => {

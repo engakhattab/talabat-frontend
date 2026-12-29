@@ -12,7 +12,7 @@ export const cliEntry = resolve(cliRoot, 'main.js');
 export const openApiToolsConfig = resolve(workspaceRoot, 'openapitools.json');
 
 // The generated clients. Each one owns exactly projects/api-<name>/src and openapi/<name>.config.json.
-export const clientNames = Object.freeze(['customer', 'delivery']);
+export const clientNames = Object.freeze(['customer', 'delivery', 'owner']);
 
 export function clientTarget(name, root = workspaceRoot) {
   if (!clientNames.includes(name)) {

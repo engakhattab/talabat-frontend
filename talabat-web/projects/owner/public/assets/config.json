@@ -1,0 +1,9 @@
+{
+  "identityAuthority": "https://localhost:7237",
+  "apiBaseUrl": "https://localhost:7410",
+  "clientId": "talabat-owner-spa",
+  "scopes": "openid profile roles owner.api offline_access",
+  "ordersPollMs": 10000,
+  "restaurantPollMs": 60000,
+  "photosBaseUrl": "https://localhost:7056"
+}

@@ -21,8 +21,8 @@ have. Build only what the roadmap gives to the current phase, and leave out what
 
 **Building Phase 6b? Use boards 60 to 68.** They show only what the APIs can send in the first version. The reasons are in
 its [design document](../../specs/008-otlob-first-version/design.md). The other Customer and Delivery boards show the
-finished product. Restaurant owner boards 30 to 34, 38 and 39 do the same job for
-Phase 7, with their reasons in [its design document](../../specs/009-restaurant-owner-app/design.md).
+finished product. Restaurant owner boards 30 to 34, 38, 39 and 45 do the same job for Phase 7,
+with their reasons in [its design document](../../specs/009-restaurant-owner-app/design.md).
 
 - The identity works all year. Nothing in it depends on a season.
 - "Otlob" (أطلب) was a real Egyptian food-ordering brand. Read [What you should know](#what-you-should-know) before any
@@ -31,6 +31,8 @@ Phase 7, with their reasons in [its design document](../../specs/009-restaurant-
 - **Updated on 23 December 2026 after a senior design review.** It changed the ring, the colours, the fonts for numbers
   and most of the restaurant owner app. Customer, agent and admin screens took the new ring, colours and fonts; their
   flows are the same.
+- **Three boards added on 28 December 2026,** all for the restaurant owner app on day one: 38 (the phone and an upright
+  tablet), 39 (new dishes, past orders and small windows) and 45 (before a kitchen is open, and page not found).
 
 **Contents:** [The idea](#the-idea) · [Customer](#customer) · [Delivery agent](#delivery-agent) ·
 [Signing in](#signing-in) · [Restaurant owner](#restaurant-owner) · [Admin](#admin) · [Design system](#design-system) ·
@@ -312,6 +314,7 @@ kitchen](otlob-2026-12/34-owner-states.webp)
 
 - When the connection drops, the last board stays, greyed out and with its time. Its buttons are off.
 - When someone else changed the order first (`409`), the app says what happened and refreshes that ticket.
+- **Choosing a kitchen and "No kitchen on this account"** keep these words, but board 45 shows the page around them.
 
 #### The phone, a tablet held upright, and the small windows
 
@@ -329,6 +332,31 @@ Approved on 28 December 2026.
 - **One strip at a time** under the order bar: a lost connection, then paused, then sound.
 - **The account button is an icon.** The letter "S" on boards 30, 32 and 33 needs a name that Identity doesn't send.
 - **"It's ready now"** is behind the dots, for food that needs no cooking.
+
+#### At the door of the kitchen
+
+![Eight states: coming in, sign-in that didn't finish or isn't available, signed out, going out, a session that ended, a
+kitchen that didn't load, page not found](otlob-2026-12/45-owner-at-the-door.webp)
+
+Approved on 28 December 2026.
+
+- **The tiles of the sign-in page, at night.** Going from Identity (board 68) into the kitchen app feels like one place.
+- **When a working device falls out, it says that new orders don't ring.** Otherwise a kitchen misses orders and doesn't
+  know why.
+- **"No kitchen on this account" and "Which kitchen is this device for?"** stand on the same white sheet. Their words are
+  still those of board 34.
+- **Page not found keeps the rail or the tabs,** because the kitchen is open.
+
+#### "Show" points at the order
+
+![A line around order 43 after a tap on Show, how it fades, and a red one around a late
+order](otlob-2026-12/46-owner-show-points-at-the-order.webp)
+
+Approved on 29 December 2026.
+
+- **Without it, "Show" can look broken.** When the order is already on the screen, nothing visible happens.
+- **A line, not a blink or a jump.** No button moves away from the cook's finger, and "Accept" works while it shows.
+- **Red in the last three minutes and when late,** like the order bar.
 
 ### Later, when the backend can support it
 
@@ -555,7 +583,7 @@ settled in the phase that builds its screen, listed under Design coverage in `RO
 
 - Boards: [`otlob-2026-12/`](otlob-2026-12/)
 - Editable source: [`otlob-2026-12/source/`](otlob-2026-12/source/). Open `page.html?b=c1` in a browser; `c1` to `c9`
-  are customer boards, `a1`–`a2` agent, `f1`–`f9` the first version (60 to 68), `o1`–`o5` and `o9`–`o10` owner on day one (30 to 34, 38 and 39),
+  are customer boards, `a1`–`a2` agent, `f1`–`f9` the first version (60 to 68), `o1`–`o5` and `o9`–`o12` owner on day one (30 to 34, 38, 39, 45 and 46),
   `o6`–`o8` owner later, `d1`–`d5` admin, `b0`–`b8` brand. It needs an internet connection for the fonts and some photos.
 - Illustrations, maps, skylines and banknotes were drawn in code for this report. The banknotes are simplified.
 

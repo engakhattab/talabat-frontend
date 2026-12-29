@@ -145,6 +145,12 @@ const workspaceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const deliverySource = join(workspaceRoot, 'projects', 'api-delivery', 'src');
 const customerSource = join(workspaceRoot, 'projects', 'api-customer', 'src');
 
+const ownerSource = join(workspaceRoot, 'projects', 'api-owner', 'src');
+
+function ownerFile(relativePath) {
+  return readFileSync(join(ownerSource, relativePath), 'utf8');
+}
+
 function deliveryFile(relativePath) {
   return readFileSync(join(deliverySource, relativePath), 'utf8');
 }
@@ -268,4 +274,52 @@ test('the committed Customer client has the approved shape', () => {
     orders: 11,
     shared: 4,
   });
+});
+
+test('the committed Owner client has the approved shape', () => {
+  const summary = runStructuralChecks('owner');
+
+  assert.equal(summary.operations, 20);
+  assert.deepEqual(summary.services, ['orders-api.service', 'products-api.service', 'restaurants-api.service']);
+  assert.deepEqual(summary.modelDomains, { orders: 7, products: 2, restaurants: 8, shared: 7 });
+});
+
+test('the Owner enums are string-literal unions of their names', () => {
+  const status = ownerFile('model/shared/order-fulfillment-status.ts');
+  assert(
+    status.includes(
+      "export type OrderFulfillmentStatus = 'AwaitingRestaurant' | 'Accepted' | 'Preparing' | 'ReadyForPickup' | 'HandedOver' | 'Rejected' | 'Cancelled';",
+    ),
+    status,
+  );
+  for (const file of ['order-fulfillment-status', 'delivery-status', 'fulfillment-reason-code', 'cancellation-actor']) {
+    assert.doesNotMatch(ownerFile(`model/shared/${file}.ts`), /export\s+enum\s/, file);
+  }
+});
+
+// A nullable enum gets an alias named after the first property that uses it; the alias is the enum itself.
+test('the Owner client types the order, the kitchen and the dish as the contract states', () => {
+  const active = ownerFile('model/restaurants/owner-active-order-response.ts');
+  assert.match(active, /\bacceptanceDeadline: string;/);
+  assert.match(active, /\bfulfillmentStatus: OrderFulfillmentStatus;/);
+  assert.match(active, /\bdeliveryStatus: OwnerActiveOrderResponseDeliveryStatus \| null;/);
+  assert.match(active, /\bdeliveryAgentFirstName: string \| null;/);
+
+  const ended = ownerFile('model/shared/owner-order-response.ts');
+  assert.match(ended, /\bcancelledBy: OwnerOrderResponseCancelledBy \| null;/);
+  assert.match(ended, /\breasonCode: CancelOrderRequestReasonCode \| null;/);
+  assert.match(ended, /\breasonNote: string \| null;/);
+
+  const kitchen = ownerFile('model/restaurants/owned-restaurant-details-response.ts');
+  for (const flag of ['isListed', 'isPaused', 'isOpen']) {
+    assert.match(kitchen, new RegExp(`\\b${flag}: boolean;`));
+  }
+  assert.match(ownerFile('model/products/product-response.ts'), /\bimageUrl: string \| null;/);
+});
+
+test('removing a dish is generated as Observable<void>', () => {
+  assert.match(
+    ownerFile('api/products/products-api.service.ts'),
+    /public\s+removeProduct\([^;]+\): Observable<void>;/,
+  );
 });

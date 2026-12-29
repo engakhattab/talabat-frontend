@@ -183,4 +183,23 @@ describe('parseAppConfig', () => {
   it('rejects an app poll key that shadows a neutral key', () => {
     expect(() => parseAppConfig(neutralConfig, ['clientId'])).toThrow(AppConfigError);
   });
+
+  it('returns the addresses an app owns apart from the neutral config', () => {
+    const parsed = parseAppConfig({ ...neutralConfig, photosBaseUrl: 'https://photos.example.test' }, [], ['photosBaseUrl']);
+
+    expect(parsed.config).toEqual(neutralConfig);
+    expect(parsed.urls).toEqual({ photosBaseUrl: 'https://photos.example.test' });
+  });
+
+  it.each([
+    ['missing', {}],
+    ['relative', { photosBaseUrl: '/photos' }],
+    ['not http', { photosBaseUrl: 'ftp://photos.example.test' }],
+  ])('rejects an address an app owns that is %s', (_label, urls) => {
+    expect(() => parseAppConfig({ ...neutralConfig, ...urls }, [], ['photosBaseUrl'])).toThrow(/photosBaseUrl/);
+  });
+
+  it('rejects an address key that shadows a neutral key', () => {
+    expect(() => parseAppConfig(neutralConfig, [], ['apiBaseUrl'])).toThrow(/shadows/);
+  });
 });

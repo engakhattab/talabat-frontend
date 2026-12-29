@@ -95,6 +95,7 @@
   --tal-color-danger: var(--color-hibiscus);
   --tal-color-danger-tint: var(--color-hibiscus-tint);
   --tal-color-success: var(--color-mint);
+  --tal-color-switch-off: var(--color-switch-off);
   --tal-color-text: var(--color-ink);
   --tal-color-text-muted: var(--color-muted-ink);
   --tal-color-canvas: var(--color-canvas);
@@ -127,6 +128,7 @@
   --tal-ring-3: var(--color-nile);
   --tal-ring-4: var(--color-mint);
   --tal-ring-ended: var(--color-ended);
+  --tal-ring-stuck: var(--color-hibiscus);
   --tal-ring-edge: var(--color-ink);
   --tal-ring-line: var(--color-edge);
   --tal-ring-empty: var(--color-canvas);
@@ -136,6 +138,7 @@
   --tal-ring-night-3: #5b9be8;
   --tal-ring-night-4: #4fbf73;
   --tal-ring-night-ended: #8a6f80;
+  --tal-ring-night-stuck: #f0567a;
   --tal-ring-night-edge: #f3dce8;
   --tal-ring-night-line: #8a6a80;
   --tal-ring-night-empty: var(--color-night-card);
@@ -149,6 +152,7 @@
   --tal-shadow-md: var(--shadow-tal-md);
   --tal-shadow-lg: var(--shadow-tal-lg);
   --tal-font-display: var(--font-display);
+  --tal-font-sans: var(--font-sans);
   /* Field and button sizes (DESIGN.md §5.3): 54px fields, and the 42px button is the small one. */
   --tal-field-size: 3.375rem;
   --tal-button-radius: var(--radius-tal-sm);
