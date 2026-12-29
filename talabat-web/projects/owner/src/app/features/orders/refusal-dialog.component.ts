@@ -1,19 +1,21 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
 import { FormField, form, validate } from '@angular/forms/signals';
-import { FulfillmentReasonCode } from '@talabat/api-owner';
 import { ButtonComponent } from '@talabat/shared-ui';
 
+import { KitchenStore } from '../../core/kitchen/kitchen.store';
 import { ActiveOrdersStore } from '../../core/orders/active-orders.store';
 import { AdaptiveDialog } from '../../core/windows/adaptive-dialog';
+import { IconComponent } from '../../ui/icon.component';
+import { NOTE_MAX } from './note-max';
 import { OvertakenDialogComponent } from './overtaken-dialog.component';
 import { RanOutDishesComponent } from './ran-out-dishes.component';
-import { NOTE_MAX, REFUSAL_PROBLEMS, REFUSAL_REASONS, RefusalRequest, refusalProblem, refusalWords } from './refusal-window';
-
-interface RefusalModel {
-  reason: FulfillmentReasonCode | '';
-  note: string;
-}
+import { RefusalDraft } from './refusal-draft';
+import { refusalProblem } from './refusal-problem';
+import { REFUSAL_PROBLEMS } from './refusal-problems';
+import { REFUSAL_REASONS } from './refusal-reasons';
+import { RefusalRequest } from './refusal-request';
+import { refusalWords } from './refusal-words';
 
 /**
  * "Can't take order 41?" and "Cancel order 35?" (boards 31 and 39, specs/009 D21, D22). It offers the reasons of its own
@@ -22,7 +24,7 @@ interface RefusalModel {
  */
 @Component({
   selector: 'tal-refusal-dialog',
-  imports: [ButtonComponent, FormField, RanOutDishesComponent],
+  imports: [ButtonComponent, FormField, IconComponent, RanOutDishesComponent],
   template: `
     <div class="tal-owner-dialog">
       @if (askWhichDish()) {
@@ -32,7 +34,7 @@ interface RefusalModel {
         <p id="refusal-who-sees" class="mb-4 mt-1 text-muted-ink wrap-anywhere">{{ words.whoSees }}</p>
 
         <form novalidate (submit)="$event.preventDefault(); send()">
-          <fieldset class="m-0 flex flex-col gap-3 border-0 p-0" aria-describedby="refusal-who-sees" [disabled]="sending()">
+          <fieldset class="m-0 flex flex-col gap-3 border-0 p-0" aria-describedby="refusal-who-sees refusal-problem" [disabled]="sending()">
             <legend class="sr-only">Reason</legend>
             @for (reason of reasons; track reason.code) {
               <label class="choice">
@@ -63,7 +65,10 @@ interface RefusalModel {
           </fieldset>
 
           @if (problem(); as problem) {
-            <p id="refusal-problem" class="mb-0 mt-3 font-semibold text-hibiscus" role="alert">{{ problem }}</p>
+            <p id="refusal-problem" class="mb-0 mt-3 flex items-center gap-2 font-semibold text-hibiscus" role="alert">
+              <tal-icon name="warning" [size]="20" />
+              <span>{{ problem }}</span>
+            </p>
           }
 
           <div class="mt-5 flex flex-wrap gap-3">
@@ -96,13 +101,17 @@ export class RefusalDialogComponent {
   private readonly dialog = inject<DialogRef<void>>(DialogRef);
   private readonly dialogs = inject(AdaptiveDialog);
   private readonly store = inject(ActiveOrdersStore);
+  private readonly kitchens = inject(KitchenStore);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly request = inject<RefusalRequest>(DIALOG_DATA);
 
   protected readonly words = refusalWords(this.request);
   protected readonly reasons = REFUSAL_REASONS[this.request.step];
   protected readonly noteMax = NOTE_MAX;
 
-  protected readonly model = signal<RefusalModel>({ reason: '', note: '' });
+  protected readonly model = signal<RefusalDraft>(this.request.resume?.draft ?? { reason: '', note: '' });
   protected readonly refusalForm = form(this.model, (path) => {
     validate(path.reason, ({ value }) =>
       value() === '' ? { kind: 'reason-required', message: REFUSAL_PROBLEMS.noReason } : undefined,
@@ -115,9 +124,9 @@ export class RefusalDialogComponent {
   });
 
   private readonly attempted = signal(false);
-  private readonly serverProblem = signal<string | null>(null);
+  private readonly serverProblem = signal(this.request.resume?.problem ?? null);
   protected readonly sending = signal(false);
-  protected readonly askWhichDish = signal(false);
+  protected readonly askWhichDish = signal(this.request.resume?.askWhichDish ?? false);
 
   protected readonly noteNeeded = computed(() => this.model().reason === 'Other');
   protected readonly showProblem = computed(() => this.attempted() || this.model().note.trim().length > NOTE_MAX);
@@ -146,13 +155,32 @@ export class RefusalDialogComponent {
     this.sending.set(false);
     this.dialog.disableClose = false;
 
-    if (outcome.kind === 'failed') {
-      this.attempted.set(false);
-      this.serverProblem.set(refusalProblem(outcome.error));
-    } else if (outcome.kind === 'overtaken') {
+    const problem = outcome.kind === 'failed' ? refusalProblem(outcome.error) : null;
+    const askWhichDish = outcome.kind === 'done' && reason === 'ItemsUnavailable';
+    if (this.destroyRef.destroyed && (problem || askWhichDish)) this.openAgain(problem, askWhichDish);
+    else if (problem) this.showProblemOfServer(problem);
+    else if (outcome.kind === 'overtaken') {
       this.close();
       this.dialogs.open(OvertakenDialogComponent, { ariaLabel: 'Someone was faster', data: outcome.overtaken });
-    } else if (reason === 'ItemsUnavailable') this.askWhichDish.set(true);
+    } else if (askWhichDish) this.askWhichDish.set(true);
     else this.close();
+  }
+
+  private showProblemOfServer(problem: string): void {
+    this.attempted.set(false);
+    this.serverProblem.set(problem);
+    // The button was off while it ran, and lost the keyboard focus.
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('button[type="submit"]')?.focus(), {
+      injector: this.injector,
+    });
+  }
+
+  /** The person went to another page, and the window closed with it. What it has to say still counts. */
+  private openAgain(problem: string | null, askWhichDish: boolean): void {
+    // Nothing may stand over the page of an ended session.
+    if (this.kitchens.activeId() === null) return;
+    const { order, step } = this.request;
+    const data: RefusalRequest = { order, step, resume: { draft: this.model(), problem, askWhichDish } };
+    this.dialogs.open(RefusalDialogComponent, { ariaLabel: `Order ${order.id}`, data });
   }
 }

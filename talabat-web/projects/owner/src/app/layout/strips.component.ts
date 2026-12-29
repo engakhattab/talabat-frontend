@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, DOCUMENT, computed, inject } from '@angular/core';
 import { formatStageTime } from '@talabat/shared-util';
 
 import { ActiveOrdersStore } from '../core/orders/active-orders.store';
@@ -31,7 +31,7 @@ interface OwnerStrip {
           <span class="block text-[0.8125rem]">{{ strip.detail }}</span>
         </p>
         @if (strip.tone === 'silent') {
-          <button type="button" class="strip__action" (click)="sound.turnOn()">Turn sound on</button>
+          <button type="button" class="strip__action" (click)="turnSoundOn()">Turn sound on</button>
         }
       </div>
     }
@@ -84,7 +84,8 @@ interface OwnerStrip {
 })
 export class StripsComponent {
   private readonly orders = inject(ActiveOrdersStore);
-  protected readonly sound = inject(SoundStore);
+  private readonly sound = inject(SoundStore);
+  private readonly document = inject(DOCUMENT);
 
   protected readonly strip = computed<OwnerStrip | null>(() => {
     const since = this.orders.staleSince();
@@ -104,4 +105,10 @@ export class StripsComponent {
     }
     return null;
   });
+
+  /** The button leaves with its strip, so the page takes the keyboard focus. */
+  protected turnSoundOn(): void {
+    this.sound.turnOn();
+    this.document.getElementById('main-content')?.focus({ preventScroll: true });
+  }
 }

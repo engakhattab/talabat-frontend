@@ -62,10 +62,15 @@ export class KitchenSounds {
     this.ringLater(urgent);
   }
 
-  /** Counts from the last ring, so a read of the board in between doesn't put the next one off. */
+  /**
+   * Counts from the last ring, so a read of the board in between doesn't put the next one off. It never waits longer than
+   * the interval, also when the device has put its clock back.
+   */
   private ringLater(urgent: boolean): void {
-    const due = this.lastRing + (urgent ? URGENT_MS : CALM_MS) - Date.now();
-    this.bellTimer = setTimeout(() => this.ring(urgent), Math.max(0, due));
+    const interval = urgent ? URGENT_MS : CALM_MS;
+    const sinceLast = Date.now() - this.lastRing;
+    if (sinceLast < 0) this.lastRing = Date.now();
+    this.bellTimer = setTimeout(() => this.ring(urgent), sinceLast < 0 ? interval : Math.max(0, interval - sinceLast));
   }
 
   private updateConnection(lost: boolean, read: boolean): void {

@@ -4,7 +4,7 @@ import { ButtonComponent } from '@talabat/shared-ui';
 
 import { ActiveOrdersStore } from '../../core/orders/active-orders.store';
 import { OrderStep } from '../../core/orders/order-step';
-import { RefusalStep } from '../../core/orders/refusal';
+import { RefusalStep } from '../../core/orders/refusal-step';
 import { TicketRequest } from '../../core/orders/ticket-request';
 import { WaitingOrders } from '../../core/orders/waiting-orders';
 import { keepScreenOn } from '../../core/screen/keep-screen-on';
@@ -17,7 +17,7 @@ import { OrderTicketComponent } from './order-ticket.component';
 import { OvertakenDialogComponent } from './overtaken-dialog.component';
 import { QuietBoardComponent } from './quiet-board.component';
 import { RefusalDialogComponent } from './refusal-dialog.component';
-import { RefusalRequest } from './refusal-window';
+import { RefusalRequest } from './refusal-request';
 
 /** The columns of the board (specs/009 D13). `short` is the name in the switcher of a phone. */
 const COLUMNS = [

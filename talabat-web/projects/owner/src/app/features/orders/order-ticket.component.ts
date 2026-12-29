@@ -6,7 +6,7 @@ import { ButtonComponent, FixedNumberComponent, OrderRingComponent, OrderRingSeg
 import { MoneyPipe, formatDateTime } from '@talabat/shared-util';
 
 import { OrderStep } from '../../core/orders/order-step';
-import { RefusalStep } from '../../core/orders/refusal';
+import { RefusalStep } from '../../core/orders/refusal-step';
 import { waitingTime } from '../../core/orders/waiting-time';
 import { IconComponent } from '../../ui/icon.component';
 import { agentProgress } from './agent-progress';

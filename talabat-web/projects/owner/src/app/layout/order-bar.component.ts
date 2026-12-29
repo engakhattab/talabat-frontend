@@ -51,11 +51,11 @@ interface BarWords {
       box-sizing: border-box;
       min-block-size: 4.75rem;
       align-items: center;
-      gap: 0.75rem;
+      gap: 0.5rem;
       margin: 0.25rem 1rem 0.5rem;
       border-radius: var(--radius-tal-lg);
       background: var(--color-aubergine);
-      padding: 0.5rem 0.625rem 0.5rem 1rem;
+      padding: 0.5rem 0.625rem 0.5rem 0.875rem;
       color: var(--color-canvas);
     }
 
@@ -78,7 +78,7 @@ interface BarWords {
 
     .bar__heading {
       display: block;
-      font-size: 1.125rem;
+      font-size: 1.0625rem;
       font-weight: 600;
     }
 
@@ -99,7 +99,7 @@ interface BarWords {
       flex: none;
       border-radius: var(--radius-tal-md);
       background: var(--color-canvas);
-      padding-inline: 1.125rem;
+      padding-inline: 0.875rem;
       color: var(--color-ink);
       font-size: 1.0625rem;
       font-weight: 600;
@@ -119,6 +119,14 @@ interface BarWords {
 
       .bar__words--long {
         display: block;
+      }
+
+      .bar__heading {
+        font-size: 1.125rem;
+      }
+
+      .bar__show {
+        padding-inline: 1.125rem;
       }
 
       .bar__number {
@@ -170,10 +178,12 @@ export class OrderBarComponent {
     return { heading: '1 new order', detail, shortHeading: '1 new', shortDetail: detail, spoken: `1 new order: ${detail}` };
   });
 
-  protected show(): void {
+  protected async show(): Promise<void> {
     const oldest = this.waiting.oldest();
     if (!oldest) return;
     this.ticket.show(oldest.id);
-    void this.router.navigateByUrl('/orders');
+    await this.router.navigateByUrl('/orders');
+    // The board didn't open, and a later visit must not jump to this ticket.
+    if (!this.router.url.startsWith('/orders')) this.ticket.done();
   }
 }

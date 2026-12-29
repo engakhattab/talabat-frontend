@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { OwnerActiveOrderResponse, ProductResponse } from '@talabat/api-owner';
 import { NEVER, Subject, of, throwError } from 'rxjs';
@@ -126,8 +127,7 @@ describe('Saying no to an order', () => {
 
       answer.next({});
       answer.complete();
-      await app.settle();
-      expect(app.dialog()).toBeNull();
+      await vi.waitFor(() => expect(app.dialog()).toBeNull());
       expect(app.root.querySelectorAll('article')).toHaveLength(0);
     });
 
@@ -170,6 +170,69 @@ describe('Saying no to an order', () => {
     });
   });
 
+  it('keeps the window busy until the board shows the result, and then puts the focus on the page', async () => {
+    const slow = new Subject<OwnerActiveOrderResponse[]>();
+    const app = await openReject({ orders: reads([order(41)], () => slow) });
+    await choose(app, 'We are closing');
+
+    await app.press('Reject 41');
+    expect(app.findButton('Reject 41')?.disabled).toBe(true);
+
+    slow.next([]);
+    slow.complete();
+    await app.settle();
+    expect(app.dialog()).toBeNull();
+    expect(document.activeElement).toBe(app.root.querySelector('h1'));
+  });
+
+  describe('when the person presses Back meanwhile, which closes every window', () => {
+    async function leaveWhileSending(reason: string, answer: Subject<unknown>): Promise<App> {
+      const app = await openOwnerApp({
+        restaurants: () => of([CAIRO_GRILL]),
+        orders: () => of([order(41)]),
+        reject: () => answer,
+        products: () => of(MENU),
+      });
+      // The app does this at its start; the test harness doesn't.
+      app.router.setUpLocationChangeListener();
+      await app.goTo('/menu');
+      await app.goTo('/orders');
+      await app.press('Can’t');
+      await choose(app, reason);
+      await write(app, 'No bread left');
+      await app.press('Reject 41');
+      TestBed.inject(Location).back();
+      await vi.waitFor(() => expect(app.heading()).toBe('Menu'));
+      expect(app.dialog()).toBeNull();
+      return app;
+    }
+
+    it('opens the window again with the choice and the note after a failure', async () => {
+      const answer = new Subject<unknown>();
+      const app = await leaveWhileSending('Too busy right now', answer);
+
+      answer.error(failure('Unknown', true));
+      await vi.waitFor(() => expect(title(app)).toBe('Can’t take order 41?'));
+      await app.settle();
+
+      expect(alertIn(app)).toBe('That didn’t go through. Try again.');
+      expect(app.dialog()?.querySelector<HTMLInputElement>('input:checked')?.value).toBe('RestaurantBusy');
+      expect(note(app)?.value).toBe('No bread left');
+    });
+
+    it('still asks which dish ran out', async () => {
+      const answer = new Subject<unknown>();
+      const app = await leaveWhileSending('A dish ran out', answer);
+
+      answer.next({});
+      answer.complete();
+      await vi.waitFor(() => expect(title(app)).toBe('Order 41 is rejected'));
+      await app.settle();
+
+      expect(words(app)).toContain('Which dish ran out?');
+    });
+  });
+
   describe('when it does not work', () => {
     it.each([
       ['the network fails', offline, 'That didn’t go through. Try again.'],
@@ -185,6 +248,7 @@ describe('Saying no to an order', () => {
       expect(words(app)).not.toContain('Raw title');
       expect(app.dialog()?.querySelector<HTMLInputElement>('input:checked')?.value).toBe('Other');
       expect(note(app)?.value).toBe('The street is closed');
+      expect(document.activeElement).toBe(app.findButton('Reject 41'));
       expect(app.ordersApi.rejectOrder).toHaveBeenCalledOnce();
 
       await app.press('Reject 41');
@@ -287,6 +351,23 @@ describe('Saying no to an order', () => {
       expect(alertIn(app)).toBe('That didn’t go through. Try again.');
     });
 
+    it('stays open until a switch has its answer, so a failure is never hidden', async () => {
+      const answer = new Subject<unknown>();
+      const app = await rejectForDish({ turnOff: () => answer });
+      await app.press('Mixed Grill Plate');
+
+      app.findButton('Done')?.click();
+      app.dialog()?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }));
+      await app.settle();
+      expect(app.dialog()).not.toBeNull();
+
+      answer.error(failure('Unknown', true));
+      await app.settle();
+      expect(alertIn(app)).toBe('That didn’t go through. Try again.');
+      await app.press('Done');
+      expect(app.dialog()).toBeNull();
+    });
+
     it('says that it reads the menu, and can be closed meanwhile', async () => {
       const app = await openReject({ orders: reads([order(41)], []), products: () => NEVER });
       await choose(app, 'A dish ran out');
@@ -308,6 +389,7 @@ describe('Saying no to an order', () => {
       await app.press('Try again');
 
       expect(switches(app)).toHaveLength(2);
+      expect(document.activeElement?.textContent.trim()).toBe('Order 41 is rejected');
     });
 
     it('asks nothing when none of the dishes is on the menu any more', async () => {
@@ -315,6 +397,7 @@ describe('Saying no to an order', () => {
 
       expect(title(app)).toBe('Order 41 is rejected');
       expect(words(app)).not.toContain('Which dish ran out?');
+      expect(words(app)).toContain('None of its dishes is on the menu any more.');
       expect(app.findButton('Done')).toBeDefined();
     });
   });

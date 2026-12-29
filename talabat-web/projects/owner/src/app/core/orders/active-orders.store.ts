@@ -15,9 +15,12 @@ import { OwnerErrorCode } from '../errors/owner-error-code';
 import { KitchenStore } from '../kitchen/kitchen.store';
 import { ANSWER_TIMEOUT_MS } from '../reading/answer-timeout';
 import { createLatestRead } from '../reading/latest-read';
-import { KitchenStep, OrderStep } from './order-step';
+import { KitchenStep } from './kitchen-step';
+import { OrderStep } from './order-step';
 import { OvertakenStep } from './overtaken-step';
-import { RefusalOutcome, RefusalReason, RefusalStep } from './refusal';
+import { RefusalOutcome } from './refusal-outcome';
+import { RefusalReason } from './refusal-reason';
+import { RefusalStep } from './refusal-step';
 
 /** How long "Up to date again" stays (board 39). */
 const BACK_MS = 5_000;
@@ -121,9 +124,9 @@ export class ActiveOrdersStore {
   }
 
   /**
-   * Rejects an order, or cancels an accepted one, then reads the board again. The outcome comes as soon as the server
-   * has answered, because its window waits for it. The window may also try again while the board is old: it is the only
-   * way on from a failure there, and the server checks the order anyway.
+   * Rejects an order, or cancels an accepted one, then reads the board again. The window that asks for it may
+   * also do so while the board is old: trying again is the only way on from a failure there, and the server checks the
+   * order anyway.
    */
   async refuse(order: OwnerActiveOrderResponse, step: RefusalStep, reason: RefusalReason): Promise<RefusalOutcome> {
     this.runningSteps.update((running) => new Set(running).add(order.id));
@@ -134,7 +137,7 @@ export class ActiveOrdersStore {
       const overtaken = await this.whoWasFaster(order, step, error);
       outcome = overtaken ? { kind: 'overtaken', overtaken } : { kind: 'failed', error: isOwnerError(error) ? error : null };
     }
-    void this.showResult(order.id);
+    await this.showResult(order.id);
     return outcome;
   }
 

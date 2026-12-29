@@ -149,6 +149,17 @@ describe('Order bar and sound', () => {
       expect(late.audio.rings()).toEqual([0, 5, 10]);
     });
 
+    it('keeps ringing when the clock of the device is put back', async () => {
+      const app = await open({ orders: () => of([order(41)]) });
+      vi.setSystemTime(new Date(NOW.getTime() - 600_000));
+      const before = app.audio.rings().length;
+
+      // The next read counts again from its own time, so the bell is late by one interval at most.
+      await wait(app, 51);
+
+      expect(app.audio.rings().length).toBeGreaterThanOrEqual(before + 2);
+    });
+
     it('is silent for the orders of a kitchen this device left', async () => {
       const app = await openOwnerApp({
         restaurants: () => of([CAIRO_GRILL, DOKKI]),
@@ -200,6 +211,7 @@ describe('Order bar and sound', () => {
       await app.press('Turn sound on');
 
       expect(strips(app).trim()).toBe('');
+      expect(document.activeElement?.id).toBe('main-content');
     });
 
     it('stays off on this device after the owner muted it, until they turn it on', async () => {

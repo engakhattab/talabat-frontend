@@ -1,3 +1,4 @@
+import { DialogRef } from '@angular/cdk/dialog';
 import { Component, ElementRef, afterNextRender, computed, inject, input, output, resource, signal, viewChild } from '@angular/core';
 import { OwnerActiveOrderResponse, ProductResponse, ProductsApiService } from '@talabat/api-owner';
 import { ButtonComponent, SpinnerComponent, SwitchComponent } from '@talabat/shared-ui';
@@ -22,14 +23,14 @@ import { DishPhotoComponent } from '../../ui/dish-photo.component';
         <p class="m-0 font-semibold">We couldn’t load the dishes</p>
         <p class="m-0 mt-1 text-muted-ink">You can turn off a dish that ran out on the menu page too.</p>
       </div>
-      <tal-button class="tal-button--fluid mb-3" variant="secondary" (pressed)="menu.reload()">Try again</tal-button>
+      <tal-button class="tal-button--fluid mb-3" variant="secondary" (pressed)="readAgain()">Try again</tal-button>
     } @else if (dishes().length > 0) {
       <p class="mb-3 mt-1 text-muted-ink">Which dish ran out? Turn it off, so nobody else orders it.</p>
       <ul class="mb-4">
         @for (dish of dishes(); track dish.id) {
           <li class="flex items-center gap-3 border-t border-line py-3">
             <tal-dish-photo [url]="dish.imageUrl" [off]="!dish.isAvailable" />
-            <span class="min-w-0 flex-1 font-semibold wrap-anywhere" [class.text-muted-ink]="!dish.isAvailable">{{ dish.name }}</span>
+            <span class="min-w-0 flex-1 font-semibold wrap-anywhere" aria-hidden="true" [class.text-muted-ink]="!dish.isAvailable">{{ dish.name }}</span>
             <tal-switch
               [label]="dish.name"
               [checked]="dish.isAvailable"
@@ -42,12 +43,15 @@ import { DishPhotoComponent } from '../../ui/dish-photo.component';
       @if (failed()) {
         <p class="mb-4 mt-0 font-semibold text-hibiscus" role="alert">That didn’t go through. Try again.</p>
       }
+    } @else {
+      <p class="mb-4 mt-1 text-muted-ink">None of its dishes is on the menu any more.</p>
     }
-    <tal-button class="tal-button--fluid" [class.mt-4]="dishes().length === 0" size="lg" (pressed)="finished.emit()">Done</tal-button>
+    <tal-button class="tal-button--fluid" size="lg" [busy]="changing().size > 0" (pressed)="finished.emit()">Done</tal-button>
   `,
 })
 export class RanOutDishesComponent {
   private readonly api = inject(ProductsApiService);
+  private readonly dialog = inject<DialogRef<void>>(DialogRef);
 
   readonly order = input.required<OwnerActiveOrderResponse>();
   /** "Order 41 is rejected" */
@@ -77,14 +81,31 @@ export class RanOutDishesComponent {
   protected async change(dish: ProductResponse, on: boolean): Promise<void> {
     const request = { restaurantId: this.order().restaurantId, productId: dish.id };
     this.failed.set(false);
-    this.changing.update((ids) => new Set(ids).add(dish.id));
+    this.setChanging(dish.id, true);
     try {
       await this.answer<unknown>(on ? this.api.markProductAvailable(request) : this.api.markProductUnavailable(request));
       this.menu.update((menu) => menu?.map((entry) => (entry.id === dish.id ? { ...entry, isAvailable: on } : entry)));
     } catch {
       this.failed.set(true);
     }
-    this.changing.update((ids) => new Set([...ids].filter((id) => id !== dish.id)));
+    this.setChanging(dish.id, false);
+  }
+
+  /** The button that was pressed leaves with the message. */
+  protected readAgain(): void {
+    this.title().nativeElement.focus();
+    this.menu.reload();
+  }
+
+  /** The window stays while a switch waits for its answer. Otherwise a dish could stay on sale and nobody would know. */
+  private setChanging(dishId: number, isChanging: boolean): void {
+    this.changing.update((ids) => {
+      const next = new Set(ids);
+      if (isChanging) next.add(dishId);
+      else next.delete(dishId);
+      return next;
+    });
+    this.dialog.disableClose = this.changing().size > 0;
   }
 
   private answer<T>(call: Observable<T>): Promise<T> {
