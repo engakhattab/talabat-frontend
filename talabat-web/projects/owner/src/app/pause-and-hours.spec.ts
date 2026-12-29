@@ -175,6 +175,45 @@ describe('Pause and hours', () => {
       expect(strips(app)).toContain('That didn’t go through. Try again.');
     });
 
+    it('forgets a lost answer once the server has shown that the pause worked', async () => {
+      const server = kitchen();
+      const app = await open(
+        {
+          ...server.setup,
+          pause: () => {
+            server.become({ isPaused: true, isOpen: false });
+            return offline();
+          },
+        },
+        '/orders',
+      );
+      await app.press('Pause orders');
+
+      // The owner starts again from another device.
+      server.become({ isPaused: false, isOpen: true });
+      await wait(app, 61);
+
+      expect(app.findButton('Pause orders')).toBeDefined();
+      expect(app.root.querySelector('header [role="alert"]')).toBeNull();
+    });
+
+    it('pauses the other kitchen while the first one still waits for its answer', async () => {
+      const app = await open({
+        restaurants: () => of([CAIRO_GRILL, { ...DOKKI, isPaused: false }]),
+        restaurant: ({ restaurantId }) => of(restaurantId === 1 ? OPEN : { ...detailsOf(DOKKI), isPaused: false }),
+        pause: () => NEVER,
+      });
+      await app.press('Cairo Grill');
+      await app.press('Pause orders');
+      await app.press('Your account');
+      await app.press('Cairo Grill, Dokki');
+      await app.press('Close');
+
+      await app.press('Pause orders');
+
+      expect(app.restaurantsApi.pauseRestaurant).toHaveBeenLastCalledWith({ restaurantId: 2 });
+    });
+
     it('is still possible while the opening hours keep the kitchen closed', async () => {
       const app = await open(kitchen({ ...OPEN, isOpen: false }).setup);
 
@@ -277,6 +316,33 @@ describe('Pause and hours', () => {
       expect(page(app)).not.toContain('You’re open');
     });
 
+    it('says that they are saved when only the answer was lost', async () => {
+      const server = kitchen();
+      const app = await open({
+        ...server.setup,
+        saveHours: () => {
+          server.become({ isOpen: false, openingHours: { opensAt: '12:00:00', closesAt: '20:00:00' } });
+          return offline();
+        },
+      });
+
+      await write(app, { Closes: '20:00' });
+      await app.press('Save hours');
+
+      expect(dialog(app)).toContain('Saved. You’re closed now');
+      expect(page(app)).not.toContain('That didn’t go through');
+    });
+
+    it('does not go on saying that the kitchen is open after a pause', async () => {
+      const app = await open();
+      await write(app, { Closes: '02:30' });
+      await app.press('Save hours');
+
+      await app.press('Pause orders');
+
+      expect(page(app)).not.toContain('You’re open');
+    });
+
     it('lets the server refuse equal times, and says so at the field', async () => {
       const app = await open({ saveHours: () => throwError(() => failure('InvalidOpeningHours')) });
 
@@ -358,6 +424,46 @@ describe('Pause and hours', () => {
     });
   });
 
+  it('takes back what was not saved once it is saved', async () => {
+    const first = new Subject<OwnedRestaurantDetailsResponse>();
+    const server = kitchen();
+    const answers = [() => first, server.setup.saveHours];
+    const app = await open({ ...server.setup, saveHours: (request) => (answers.shift() ?? server.setup.saveHours)(request) });
+    await write(app, { Closes: '03:00' });
+    await app.press('Save hours');
+    await app.goTo('/menu');
+    first.error(failure('Unknown', true));
+    await app.settle();
+    await app.goTo('/hours');
+    expect(page(app)).toContain('Your new hours weren’t saved.');
+
+    await write(app, { Closes: '03:00' });
+    await app.press('Save hours');
+
+    expect(page(app)).toContain('Saved.');
+    expect(page(app)).not.toContain('weren’t saved');
+  });
+
+  it('tells everything that was not saved, and only to its own kitchen', async () => {
+    const hours = new Subject<OwnedRestaurantDetailsResponse>();
+    const words = new Subject<OwnedRestaurantDetailsResponse>();
+    const app = await open({ saveHours: () => hours, saveDescription: () => words });
+    await write(app, { Closes: '03:00' });
+    await app.press('Save hours');
+    await app.press('Edit');
+    await write(app, { 'About the kitchen': 'New words' });
+    await app.press('Save text');
+    await app.goTo('/menu');
+    hours.error(failure('Unknown', true));
+    words.error(failure('Unknown', true));
+    await app.settle();
+
+    await app.goTo('/hours');
+
+    expect(page(app)).toContain('Your new hours weren’t saved.');
+    expect(page(app)).toContain('The text about your kitchen wasn’t saved.');
+  });
+
   describe('about the kitchen', () => {
     it('changes the description, and only that', async () => {
       const app = await open();
@@ -400,6 +506,20 @@ describe('Pause and hours', () => {
 
       expect(problemOf(app, 'About the kitchen')).toBe('Write something about the kitchen.');
       expect(app.restaurantsApi.updateDescription).not.toHaveBeenCalled();
+    });
+
+    it('leaves the keyboard focus where the person has moved it', async () => {
+      const answer = new Subject<OwnedRestaurantDetailsResponse>();
+      const app = await open({ saveDescription: () => answer });
+      await app.press('Edit');
+      await write(app, { 'About the kitchen': 'New words' });
+      await app.press('Save text');
+      field(app, 'Opens').focus();
+
+      answer.next({ ...OPEN, description: 'New words' });
+      await app.settle();
+
+      expect(document.activeElement).toBe(field(app, 'Opens'));
     });
 
     it('keeps the words after a failure', async () => {

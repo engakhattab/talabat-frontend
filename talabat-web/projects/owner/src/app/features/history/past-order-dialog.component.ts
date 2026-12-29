@@ -23,6 +23,9 @@ import { placedAt } from './placed-at';
         <p class="m-0 min-w-0 wrap-anywhere">
           <span class="block text-[1.0625rem] font-semibold">{{ words.heading }}</span>
           <span class="block text-[0.8125rem] text-muted-ink">{{ order.customerFirstName }}, {{ placed }}</span>
+          @if (words.agent; as agent) {
+            <span class="block text-[0.8125rem] text-muted-ink">{{ agent }}</span>
+          }
         </p>
       </div>
       @if (words.reason || order.reasonNote) {

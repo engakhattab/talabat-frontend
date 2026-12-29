@@ -1,11 +1,11 @@
-import { Component, DestroyRef, computed, effect, inject, untracked } from '@angular/core';
+import { Component, DestroyRef, effect, inject, untracked } from '@angular/core';
 import { PickupAddressResponse } from '@talabat/api-owner';
 import { ButtonComponent } from '@talabat/shared-ui';
 
 import { KitchenStore } from '../../core/kitchen/kitchen.store';
 import { ActiveOrdersStore } from '../../core/orders/active-orders.store';
 import { injectRefocus } from '../../core/page/inject-refocus';
-import { IconComponent } from '../../ui/icon.component';
+import { FailureNoteComponent } from '../../ui/failure-note.component';
 import { StateDiscComponent } from '../../ui/state-disc.component';
 import { StatePanelComponent } from '../../ui/state-panel.component';
 import { AboutCardComponent } from './about-card.component';
@@ -22,8 +22,8 @@ import { PauseCardComponent } from './pause-card.component';
   imports: [
     AboutCardComponent,
     ButtonComponent,
+    FailureNoteComponent,
     HoursCardComponent,
-    IconComponent,
     PauseCardComponent,
     StateDiscComponent,
     StatePanelComponent,
@@ -39,8 +39,8 @@ import { PauseCardComponent } from './pause-card.component';
       </div>
     } @else if (kitchens.details(); as kitchen) {
       <div class="hours" [class.hours--old]="stale()">
-        @if (settings.missed(); as missed) {
-          <p class="missed" role="alert"><tal-icon name="warning" [size]="20" /><span>{{ missed }}</span></p>
+        @for (missed of settings.missed(); track missed) {
+          <tal-failure-note class="missed" [words]="missed" />
         }
         <div class="column column--side">
           <tal-pause-card class="card pause" [stale]="stale()" />
@@ -120,16 +120,10 @@ import { PauseCardComponent } from './pause-card.component';
     }
 
     .missed {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
       order: -2;
-      margin: 0;
       border-radius: var(--radius-tal-md);
       background: var(--color-hibiscus-tint);
       padding: 0.75rem 1rem;
-      color: var(--color-hibiscus);
-      font-weight: 600;
     }
 
     @media (min-width: 48rem) {
@@ -181,11 +175,10 @@ import { PauseCardComponent } from './pause-card.component';
 export class HoursPage {
   protected readonly kitchens = inject(KitchenStore);
   protected readonly settings = inject(KitchenSettingsStore);
-  private readonly orders = inject(ActiveOrdersStore);
   private readonly refocus = injectRefocus();
 
   /** The connection is lost: what was read last stays, and nothing can be pressed (D31). */
-  protected readonly stale = computed(() => this.orders.staleSince() !== null);
+  protected readonly stale = inject(ActiveOrdersStore).stale;
 
   constructor() {
     // On every visit, and for another kitchen.
@@ -194,7 +187,7 @@ export class HoursPage {
       untracked(() => void this.kitchens.read());
     });
     inject(DestroyRef).onDestroy(() => {
-      this.settings.forgetMissed();
+      this.settings.forgetMissed(this.kitchens.activeId());
       this.kitchens.forgetFailedSwitch();
     });
   }

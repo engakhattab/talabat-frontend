@@ -8,11 +8,14 @@ import { formatClockTime } from '@talabat/shared-util';
 import { KitchenStore } from '../../core/kitchen/kitchen.store';
 import { injectRefocus } from '../../core/page/inject-refocus';
 import { AdaptiveDialog } from '../../core/windows/adaptive-dialog';
+import { FailureNoteComponent } from '../../ui/failure-note.component';
 import { IconComponent } from '../../ui/icon.component';
 import { kitchenState } from '../../ui/kitchen-state';
 import { ClosedNowDialogComponent } from './closed-now-dialog.component';
-import { HoursDraft, draftOf, hoursOf } from './hours-draft';
+import { HoursDraft } from './hours-draft';
 import { KitchenSettingsStore } from './kitchen-settings.store';
+import { toHoursDraft } from './to-hours-draft';
+import { toOpeningHours } from './to-opening-hours';
 
 /**
  * "Every day" (boards 33, 38 and 39, specs/009 D28): one range for every day, which may pass midnight. Any two times can be
@@ -20,7 +23,7 @@ import { KitchenSettingsStore } from './kitchen-settings.store';
  */
 @Component({
   selector: 'tal-hours-card',
-  imports: [ButtonComponent, IconComponent, InputComponent],
+  imports: [ButtonComponent, FailureNoteComponent, IconComponent, InputComponent],
   template: `
     <h2 class="m-0 text-[1.0625rem] font-semibold">Every day</h2>
     <form novalidate (submit)="$event.preventDefault(); save()">
@@ -52,10 +55,7 @@ import { KitchenSettingsStore } from './kitchen-settings.store';
         <p class="m-0 mt-2 text-[0.8125rem] text-muted-ink">{{ words }}</p>
       }
       @if (failed()) {
-        <p class="m-0 mt-3 flex items-center gap-2 font-semibold text-hibiscus" role="alert">
-          <tal-icon name="warning" [size]="20" />
-          <span>That didn’t go through. Try again.</span>
-        </p>
+        <tal-failure-note class="mt-3" />
       }
       <tal-button class="tal-button--fluid mt-4" type="submit" [busy]="saving()" [disabled]="stale()">Save hours</tal-button>
       <p class="saved" role="status">
@@ -101,20 +101,12 @@ export class HoursCardComponent {
   /** The connection is lost, so nothing can be sent (specs/009 D31). */
   readonly stale = input(false, { transform: booleanAttribute });
 
-  /** The hours of the server, as one text, because a read brings a new object every minute and equal texts stop there. */
-  private readonly known = computed(() => {
-    const { opens, closes } = draftOf(this.kitchen().openingHours);
-    return `${opens}|${closes}`;
-  });
+  /** The hours of the server. A read brings a new object every minute, and equal hours stop here. */
+  private readonly known = computed(() => toHoursDraft(this.kitchen().openingHours), { equal: isSame });
   /** Follows the server until the person types. */
-  protected readonly model = linkedSignal<string, HoursDraft>({
+  protected readonly model = linkedSignal<HoursDraft, HoursDraft>({
     source: this.known,
-    computation: (known, previous) => {
-      const typed = previous && `${previous.value.opens}|${previous.value.closes}` !== previous.source;
-      if (typed) return previous.value;
-      const [opens = '', closes = ''] = known.split('|');
-      return { opens, closes };
-    },
+    computation: (known, previous) => (previous && !isSame(previous.value, previous.source) ? previous.value : known),
   });
   protected readonly fields: FieldTree<HoursDraft> = form(this.model, (path) => {
     required(path.opens, { message: 'Choose a time.' });
@@ -123,7 +115,13 @@ export class HoursCardComponent {
 
   protected readonly saving = signal(false);
   protected readonly failed = signal(false);
-  protected readonly saved = signal<string | null>(null);
+  private readonly justSaved = signal(false);
+  /** Worded from the kitchen as it is now, so it never says "open" after a pause or after closing time. */
+  protected readonly saved = computed(() => {
+    if (!this.justSaved()) return null;
+    const { open, words } = kitchenState(this.kitchen());
+    return open ? `Saved. You’re ${words.replace('Open', 'open')}` : 'Saved.';
+  });
   /** The times the server refused. The message stays until one of them changes. */
   private readonly refused = signal<HoursDraft | null>(null);
   protected readonly closesProblem = computed(() =>
@@ -141,7 +139,7 @@ export class HoursCardComponent {
   });
 
   protected write(field: keyof HoursDraft, value: string): void {
-    this.saved.set(null);
+    this.justSaved.set(false);
     this.model.update((draft) => ({ ...draft, [field]: value }));
   }
 
@@ -152,7 +150,7 @@ export class HoursCardComponent {
   protected async save(): Promise<void> {
     if (this.saving() || this.stale()) return;
     this.failed.set(false);
-    this.saved.set(null);
+    this.justSaved.set(false);
     this.fields.opens().markAsTouched();
     this.fields.closes().markAsTouched();
     if (this.fields().invalid()) {
@@ -163,13 +161,13 @@ export class HoursCardComponent {
     const draft = this.model();
     const { id, openingHours } = this.kitchen();
     this.saving.set(true);
-    const outcome = await this.settings.saveHours(hoursOf(draft, openingHours));
+    const outcome = await this.settings.saveHours(toOpeningHours(draft, openingHours));
     this.saving.set(false);
 
     if (outcome.kind === 'saved') {
       this.showResult(outcome.kitchen);
     } else if (this.destroyRef.destroyed) {
-      this.settings.miss(id, 'Your new hours weren’t saved. Try again.');
+      this.settings.miss(id, 'hours');
     } else if (outcome.kind === 'equal-times') {
       this.refused.set(draft);
       this.refocus('[aria-invalid="true"]', { always: true });
@@ -186,8 +184,7 @@ export class HoursCardComponent {
       if (kitchen.id === this.kitchens.activeId()) this.sayClosed(kitchen);
       return;
     }
-    const { open, words } = kitchenState(kitchen);
-    this.saved.set(open ? `Saved. You’re ${words.replace('Open', 'open')}` : 'Saved.');
+    this.justSaved.set(true);
     this.refocus('button[type="submit"]');
   }
 
@@ -203,4 +200,8 @@ export class HoursCardComponent {
         else this.refocus('button[type="submit"]');
       });
   }
+}
+
+function isSame(one: HoursDraft, other: HoursDraft): boolean {
+  return one.opens === other.opens && one.closes === other.closes;
 }

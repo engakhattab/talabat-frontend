@@ -56,7 +56,7 @@ export class QuietBoardComponent {
   });
 
   protected async resume(): Promise<void> {
-    await this.kitchens.pause(false);
+    await this.kitchens.setPaused(false);
     this.tried.emit();
   }
 }

@@ -95,6 +95,7 @@ interface OwnerStrip {
     }
 
     .strip__action:disabled {
+      border: 1px solid var(--color-line);
       background: var(--color-soft);
       color: var(--color-muted-ink);
       cursor: progress;
@@ -148,7 +149,7 @@ export class StripsComponent {
   });
 
   protected async startAgain(): Promise<void> {
-    await this.kitchens.pause(false);
+    await this.kitchens.setPaused(false);
     this.refocus('.strip__action');
   }
 

@@ -73,6 +73,8 @@ export class ActiveOrdersStore {
   readonly unreadable = computed(() => this.board().orders === null && this.board().failed);
   /** Set while the connection is lost: the time of the orders that are still shown. */
   readonly staleSince = computed(() => (this.board().failed ? this.board().readAt : null));
+  /** Old orders are shown, so nothing on any page can be sent (D31). */
+  readonly stale = computed(() => this.staleSince() !== null);
   readonly connectionLost = computed(() => this.board().failed);
   readonly backAgain = computed(() => this.board().back);
   readonly running = this.runningSteps.asReadonly();

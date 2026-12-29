@@ -3,6 +3,8 @@ import { DOCUMENT, DestroyRef, ElementRef, Injector, afterNextRender, inject } f
 interface RefocusOptions {
   /** Takes the keyboard focus also from something that still has it. */
   readonly always?: boolean;
+  /** Scrolls there. Otherwise nothing moves, because the next tap may already be on its way. */
+  readonly scroll?: boolean;
 }
 
 /**
@@ -15,7 +17,7 @@ export function injectRefocus(): (selector: string, options?: RefocusOptions) =>
   const destroyRef = inject(DestroyRef);
   const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
-  return (selector, { always = false } = {}) => {
+  return (selector, { always = false, scroll = always } = {}) => {
     // The answer may come after the person has left.
     if (destroyRef.destroyed) return;
     afterNextRender(
@@ -23,7 +25,7 @@ export function injectRefocus(): (selector: string, options?: RefocusOptions) =>
         const { activeElement, body } = document;
         if (!always && activeElement && activeElement !== body) return;
         const target = host.querySelector<HTMLElement>(selector) ?? document.getElementById('main-content');
-        target?.focus({ preventScroll: !always });
+        target?.focus({ preventScroll: !scroll });
       },
       { injector },
     );

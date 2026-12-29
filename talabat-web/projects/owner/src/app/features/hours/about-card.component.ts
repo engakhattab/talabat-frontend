@@ -4,6 +4,7 @@ import { OwnedRestaurantDetailsResponse } from '@talabat/api-owner';
 import { ButtonComponent } from '@talabat/shared-ui';
 
 import { injectRefocus } from '../../core/page/inject-refocus';
+import { FailureNoteComponent } from '../../ui/failure-note.component';
 import { IconComponent } from '../../ui/icon.component';
 import { KitchenSettingsStore } from './kitchen-settings.store';
 
@@ -13,7 +14,7 @@ const MAX_DESCRIPTION = 1000;
 /** The description customers read (boards 33 and 38). It is the only part of the profile the owner may change. */
 @Component({
   selector: 'tal-about-card',
-  imports: [ButtonComponent, FormField, IconComponent],
+  imports: [ButtonComponent, FailureNoteComponent, FormField, IconComponent],
   template: `
     @if (editing()) {
       <form novalidate (submit)="$event.preventDefault(); save()">
@@ -29,17 +30,16 @@ const MAX_DESCRIPTION = 1000;
           ></textarea>
         </fieldset>
         @if (problem(); as problem) {
-          <p id="kitchen-description-problem" class="m-0 mt-1.5 text-[0.8125rem] font-medium text-hibiscus">{{ problem }}</p>
-        }
-        @if (failed()) {
-          <p class="m-0 mt-3 flex items-center gap-2 font-semibold text-hibiscus" role="alert">
-            <tal-icon name="warning" [size]="20" />
-            <span>That didn’t go through. Try again.</span>
+          <p id="kitchen-description-problem" class="m-0 mt-1.5 flex items-center gap-2 text-[0.8125rem] font-medium text-hibiscus">
+            <tal-icon name="warning" [size]="20" />{{ problem }}
           </p>
         }
+        @if (failed()) {
+          <tal-failure-note class="mt-3" />
+        }
         <div class="mt-3 flex flex-wrap gap-3">
-          <tal-button type="submit" [busy]="saving()" [disabled]="stale()">Save text</tal-button>
-          <tal-button variant="secondary" [disabled]="saving()" (pressed)="leave()">Cancel</tal-button>
+          <tal-button type="submit" variant="secondary" [busy]="saving()" [disabled]="stale()">Save text</tal-button>
+          <tal-button variant="ghost" [disabled]="saving()" (pressed)="leave()">Cancel</tal-button>
         </div>
       </form>
     } @else {
@@ -115,7 +115,7 @@ export class AboutCardComponent {
 
   protected leave(): void {
     this.editing.set(false);
-    this.refocus('button', { always: true });
+    this.refocus('button');
   }
 
   protected async save(): Promise<void> {
@@ -135,7 +135,7 @@ export class AboutCardComponent {
     if (outcome.kind === 'saved') {
       this.leave();
     } else if (this.destroyRef.destroyed) {
-      this.settings.miss(kitchenId, 'The text about your kitchen wasn’t saved. Try again.');
+      this.settings.miss(kitchenId, 'description');
     } else {
       this.failed.set(true);
       this.refocus('button[type="submit"]');

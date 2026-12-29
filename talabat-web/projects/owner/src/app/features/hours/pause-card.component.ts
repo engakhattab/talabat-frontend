@@ -3,13 +3,13 @@ import { ButtonComponent, PlateComponent } from '@talabat/shared-ui';
 
 import { KitchenStore } from '../../core/kitchen/kitchen.store';
 import { injectRefocus } from '../../core/page/inject-refocus';
-import { IconComponent } from '../../ui/icon.component';
+import { FailureNoteComponent } from '../../ui/failure-note.component';
 import { kitchenState } from '../../ui/kitchen-state';
 
 /** Whether customers can order now, and the one tap that stops them or starts again (boards 33 and 38, specs/009 D27). */
 @Component({
   selector: 'tal-pause-card',
-  imports: [ButtonComponent, IconComponent, PlateComponent],
+  imports: [ButtonComponent, FailureNoteComponent, PlateComponent],
   template: `
     @if (state(); as state) {
       <div class="flex items-center gap-4">
@@ -26,10 +26,7 @@ import { kitchenState } from '../../ui/kitchen-state';
           </p>
         }
         @if (kitchens.switchFailed()) {
-          <p class="m-0 mt-3 flex items-center gap-2 font-semibold text-hibiscus" role="alert">
-            <tal-icon name="warning" [size]="20" />
-            <span>That didn’t go through. Try again.</span>
-          </p>
+          <tal-failure-note class="mt-3" />
         }
         <tal-button class="tal-button--fluid mt-4" variant="secondary" [busy]="kitchens.switching()" [disabled]="stale()" (pressed)="turn()">{{
           kitchens.paused() ? 'Start taking orders' : 'Pause orders'
@@ -56,7 +53,7 @@ export class PauseCardComponent {
   });
 
   protected async turn(): Promise<void> {
-    await this.kitchens.pause(!this.kitchens.paused());
+    await this.kitchens.setPaused(!this.kitchens.paused());
     this.refocus('button');
   }
 }

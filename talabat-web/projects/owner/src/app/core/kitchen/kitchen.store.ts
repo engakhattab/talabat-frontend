@@ -65,9 +65,12 @@ export class KitchenStore {
     const kitchen = this.chosen();
     return kitchen !== null && kitchen.isListed && kitchen.isPaused;
   });
-  private readonly switchingId = signal<number | null>(null);
+  private readonly switchingIds = signal<ReadonlySet<number>>(new Set());
   /** The server hasn't confirmed a pause, or its end, yet. */
-  readonly switching = computed(() => this.switchingId() !== null && this.switchingId() === this.activeId());
+  readonly switching = computed(() => {
+    const id = this.activeId();
+    return id !== null && this.switchingIds().has(id);
+  });
   private readonly unconfirmed = signal<UnconfirmedPause | null>(null);
   /** The last pause, or its end, failed, and the server still says the opposite. */
   readonly switchFailed = computed(() => {
@@ -108,19 +111,21 @@ export class KitchenStore {
    * Stops new orders, or takes them again (D27). Nothing is assumed: the kitchen is paused when the server says so, and a
    * request that failed is never repeated. A second tap while it runs does nothing.
    */
-  async pause(paused: boolean): Promise<void> {
+  async setPaused(paused: boolean): Promise<void> {
     const kitchenId = this.activeId();
-    if (kitchenId === null || this.switchingId() !== null) return;
-    this.switchingId.set(kitchenId);
+    if (kitchenId === null || this.switching()) return;
+    this.switchingIds.update((ids) => new Set(ids).add(kitchenId));
     this.unconfirmed.set(null);
     try {
       await this.change((restaurantId) =>
         paused ? this.api.pauseRestaurant({ restaurantId }) : this.api.resumeRestaurant({ restaurantId }),
       );
     } catch {
-      this.unconfirmed.set({ kitchenId, paused });
+      const kitchen = this.kitchens().find(({ id }) => id === kitchenId);
+      // Only the answer was lost when the read after it shows the change.
+      if (kitchen?.isPaused !== paused) this.unconfirmed.set({ kitchenId, paused });
     }
-    this.switchingId.set(null);
+    this.switchingIds.update((ids) => new Set([...ids].filter((id) => id !== kitchenId)));
   }
 
   /** The person has seen the failure and left. */
@@ -152,10 +157,10 @@ export class KitchenStore {
   read(): Promise<void> {
     const restaurantId = this.activeId();
     if (restaurantId === null) return Promise.resolve();
+    this.readFailed.set(false);
     return this.reads.start(this.api.getMyRestaurant({ restaurantId }), {
       next: (fresh) => {
         this.show(fresh);
-        this.readFailed.set(false);
         this.scheduler.settled({ ok: true });
       },
       error: () => {
@@ -168,6 +173,10 @@ export class KitchenStore {
   private show(fresh: OwnedRestaurantDetailsResponse): void {
     this.list.update((kitchens) => kitchens?.map((kitchen) => (kitchen.id === fresh.id ? fresh : kitchen)));
     if (fresh.id === this.activeId()) this.knownDetails.set(fresh);
+    // What was asked for is there. A later change by somebody else is not a failure of this device.
+    this.unconfirmed.update((wanted) =>
+      wanted?.kitchenId === fresh.id && wanted.paused === fresh.isPaused ? null : wanted,
+    );
   }
 
   private async load(): Promise<OwnedRestaurantResponse[]> {

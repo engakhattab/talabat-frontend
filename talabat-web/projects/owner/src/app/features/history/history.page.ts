@@ -5,6 +5,7 @@ import { MoneyPipe } from '@talabat/shared-util';
 
 import { KitchenStore } from '../../core/kitchen/kitchen.store';
 import { ActiveOrdersStore } from '../../core/orders/active-orders.store';
+import { WaitingOrders } from '../../core/orders/waiting-orders';
 import { injectRefocus } from '../../core/page/inject-refocus';
 import { createLatestRead } from '../../core/reading/latest-read';
 import { AdaptiveDialog } from '../../core/windows/adaptive-dialog';
@@ -97,7 +98,7 @@ type Direction = 'newer' | 'older';
   styles: `
     .title {
       margin: 0;
-      font-size: 1.6875rem;
+      font-size: 2.125rem;
     }
 
     .orders--old {
@@ -199,7 +200,6 @@ type Direction = 'newer' | 'older';
     @media (min-width: 48rem) {
       .title {
         margin-block-end: 1.125rem;
-        font-size: 2.125rem;
       }
 
       .orders {
@@ -246,7 +246,6 @@ type Direction = 'newer' | 'older';
 export class HistoryPage {
   private readonly api = inject(RestaurantsApiService);
   private readonly kitchens = inject(KitchenStore);
-  private readonly orders = inject(ActiveOrdersStore);
   private readonly dialogs = inject(AdaptiveDialog);
   private readonly reads = createLatestRead();
   private readonly refocus = injectRefocus();
@@ -257,10 +256,13 @@ export class HistoryPage {
   /** The button that waits for its page. */
   protected readonly turning = signal<Direction | null>(null);
   /** The connection is lost: the page stays and can't be turned (D31). */
-  protected readonly stale = computed(() => this.orders.staleSince() !== null);
+  protected readonly stale = inject(ActiveOrdersStore).stale;
 
+  /** Midnight, when it comes, turns "Today" into "Yesterday" on a page that stays open. */
+  private readonly clock = inject(WaitingOrders).now;
+  private readonly today = computed(() => new Date(this.clock()).toDateString());
   protected readonly rows = computed(() => {
-    const now = new Date();
+    const now = new Date(this.today());
     return (this.shown()?.items ?? []).map((order) => ({
       order,
       words: pastOrderWords(order),
@@ -295,7 +297,7 @@ export class HistoryPage {
     this.turning.set(null);
     // The new page starts at its top. After a failure the button is still the next thing to press.
     if (this.failed()) this.refocus(`[data-turn="${direction}"] button`);
-    else this.refocus('h1', { always: true });
+    else this.refocus('h1', { scroll: true });
   }
 
   protected async retry(): Promise<void> {

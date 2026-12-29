@@ -141,6 +141,30 @@ describe('Past orders', () => {
     expect(app.restaurantsApi.getOrderHistory).toHaveBeenCalledTimes(2);
   });
 
+  it('calls yesterday yesterday when the page is still open after midnight', async () => {
+    const app = await open(() => pageOf([NOUR]));
+    expect(text(row(app, 14))).toContain('Today, 8:20 PM');
+
+    await vi.advanceTimersByTimeAsync(4 * 3_600_000);
+    await app.settle();
+
+    expect(text(row(app, 14))).toContain('Yesterday, 8:20 PM');
+  });
+
+  it('leaves the keyboard focus in a window that was opened while the next page loads', async () => {
+    const answer = new Subject<OwnerOrderHistoryResponse>();
+    const app = await open((request) => (request.page === 2 ? answer : (fiftyEight?.(request) ?? NEVER)));
+    await app.press('Older');
+    await openOrder(app, 158);
+    const focused = document.activeElement;
+    expect(app.dialog()?.contains(focused)).toBe(true);
+
+    answer.next({ items: [past(138)], page: 2, pageSize: 20, totalCount: 58 });
+    await app.settle();
+
+    expect(document.activeElement).toBe(focused);
+  });
+
   describe('one order', () => {
     it('shows its dishes, its total and who delivered it', async () => {
       const app = await open(() => pageOf([past(21)]));
@@ -165,6 +189,12 @@ describe('Past orders', () => {
       expect(words).toContain('A problem in the kitchen');
       expect(words).toContain('The gas went out and the grill was cold.');
       expect(words).toContain('Nour can’t see this note.');
+    });
+
+    it('names the agent who had taken an order that was cancelled', async () => {
+      const app = await open(() => pageOf([{ ...NOUR, deliveryStatus: 'Cancelled', deliveryAgentFirstName: 'Ramy' }]));
+
+      expect(await openOrder(app, 14)).toContain('Ramy had taken this order');
     });
 
     it('does not say that a customer cannot see their own note', async () => {
