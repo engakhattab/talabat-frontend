@@ -4,7 +4,7 @@ import { OwnerActiveOrderResponse, ProductResponse } from '@talabat/api-owner';
 import { NEVER, Subject, of, throwError } from 'rxjs';
 
 import { conflict, failure, now41, offline, order, reads } from '../testing/kitchen-orders';
-import { CAIRO_GRILL, openOwnerApp } from '../testing/open-owner-app';
+import { CAIRO_GRILL, DOKKI, openOwnerApp } from '../testing/open-owner-app';
 
 /** Rejecting and cancelling an order (specs/009 D16, D21 to D23; boards 31 and 39; test catalogue 23 to 25). */
 describe('Saying no to an order', () => {
@@ -230,7 +230,29 @@ describe('Saying no to an order', () => {
       await app.settle();
 
       expect(words(app)).toContain('Which dish ran out?');
+
+      // The window lies over the menu now, which must not keep the dish on.
+      app.productsApi.getProducts.mockImplementation(() => of([dish(1, 'Mixed Grill Plate', false)]));
+      app.dialog()?.querySelector<HTMLElement>('[role="switch"]')?.click();
+      await app.settle();
+      await app.press('Done');
+      expect(app.root.querySelector('main [role="switch"]')?.getAttribute('aria-checked')).toBe('false');
     });
+  });
+
+  it('closes the window when this kitchen is not theirs any more', async () => {
+    vi.useFakeTimers();
+    const kitchens = [[CAIRO_GRILL], [DOKKI]];
+    const app = await openReject({
+      restaurants: () => of(kitchens.shift() ?? [DOKKI]),
+      orders: reads([order(41)], () => throwError(() => failure('RestaurantNotFound')), []),
+    });
+    expect(app.dialog()).not.toBeNull();
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    await app.settle();
+
+    expect(app.dialog()).toBeNull();
   });
 
   describe('when it does not work', () => {

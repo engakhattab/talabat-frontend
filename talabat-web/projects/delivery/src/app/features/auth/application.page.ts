@@ -4,7 +4,7 @@ import { AuthStore } from '@talabat/core-auth';
 import { ButtonComponent, ErrorStateComponent, SpinnerComponent } from '@talabat/shared-ui';
 import { firstValueFrom } from 'rxjs';
 
-import { DELIVERY_AUTH_OPTIONS } from '../../core/auth/delivery-auth-options';
+import { SignInStarter } from '../../core/auth/sign-in-starter';
 import { DeliveryErrorCode } from '../../core/errors/delivery-error-code';
 import { isDeliveryError } from '../../core/errors/is-delivery-error';
 import { AccessUnavailableComponent } from '../../ui/access-unavailable.component';
@@ -85,6 +85,7 @@ type FailureView = 'no-application' | 'session-ended' | 'access-unavailable' | '
 export class ApplicationPage {
   private readonly api = inject(ApplicantProfileApiService);
   private readonly auth = inject(AuthStore);
+  private readonly signIns = inject(SignInStarter);
 
   protected readonly application = resource({
     loader: () => firstValueFrom(this.api.getDeliveryApplicantApplication()),
@@ -116,7 +117,7 @@ export class ApplicationPage {
 
   /** Approved (or session ended): a fresh sign-in, so Identity issues a token that carries the current roles. */
   protected signInAgain(): void {
-    void this.auth.signIn(DELIVERY_AUTH_OPTIONS.fallbackUrl).catch(() => undefined);
+    this.signIns.start();
   }
 }
 

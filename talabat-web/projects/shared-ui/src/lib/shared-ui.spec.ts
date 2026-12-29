@@ -58,6 +58,7 @@ describe('shared UI primitives', () => {
     fixture.detectChanges();
     const input = fixture.nativeElement.querySelector('input') as HTMLInputElement;
     expect(input.hasAttribute('inputmode')).toBe(false);
+    expect(input.hasAttribute('name')).toBe(false);
     expect(input.labels?.[0]?.textContent.trim()).toBe('Price');
 
     fixture.componentRef.setInput('prefix', 'EGP');

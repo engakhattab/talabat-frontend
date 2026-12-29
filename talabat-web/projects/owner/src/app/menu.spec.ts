@@ -158,6 +158,27 @@ describe('The menu', () => {
       expect(switchOf(app, 'Hummus').disabled).toBe(true);
     });
 
+    it('is read again when the connection is back', async () => {
+      const answers = [() => of(MENU), () => of([SHAWARMA])];
+      const app = await openWithClock({ orders: reads([], offline, []), products: () => (answers.shift() ?? offline)() });
+      await pass(app, 10);
+      expect(page(app)).toContain('Hummus');
+
+      await pass(app, 20);
+
+      expect(groups(app)).toEqual({ 'On the menu, 1': ['Chicken Shawarma'] });
+    });
+
+    it('loads by itself when the connection is back', async () => {
+      const answers = [offline, () => of([SHAWARMA])];
+      const app = await openWithClock({ orders: reads(offline, []), products: () => (answers.shift() ?? offline)() });
+      expect(page(app)).toContain('We couldn’t load your menu');
+
+      await pass(app, 20);
+
+      expect(groups(app)).toEqual({ 'On the menu, 1': ['Chicken Shawarma'] });
+    });
+
     it('sends nothing from a form or an undo while the connection is lost', async () => {
       vi.useFakeTimers();
       const app = await openMenu({ orders: reads([], offline) }, '/menu/5');

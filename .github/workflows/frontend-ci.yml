@@ -79,6 +79,10 @@ jobs:
         run: npm run test:e2e-delivery-support
         timeout-minutes: 2
 
+      - name: Stage owner E2E support tests
+        run: npm run test:e2e-owner-support
+        timeout-minutes: 2
+
       - name: Stage delivery tests
         run: npx ng test delivery --watch=false
         timeout-minutes: 2
@@ -141,6 +145,19 @@ jobs:
           echo "::group::Delivery SPA config readiness"
           curl -fsS --retry 30 --retry-delay 2 http://localhost:4300/assets/config.json
           echo "::endgroup::"
+          echo "::group::Owner API readiness"
+          # It has no health endpoint: 401 without a token means that it runs.
+          for attempt in $(seq 1 30); do
+            status=$(curl -s -o /dev/null -w '%{http_code}' https://localhost:7410/api/owner/restaurants || true)
+            [ "$status" = 401 ] && break
+            sleep 2
+          done
+          echo "Owner API: $status"
+          [ "$status" = 401 ]
+          echo "::endgroup::"
+          echo "::group::Owner SPA config readiness"
+          curl -fsS --retry 30 --retry-delay 2 http://localhost:4500/assets/config.json
+          echo "::endgroup::"
         env:
           NODE_TLS_REJECT_UNAUTHORIZED: '0'
 
@@ -176,13 +193,31 @@ jobs:
           E2E_CUSTOMER_PASSWORD: ${{ secrets.E2E_CUSTOMER_PASSWORD }}
           E2E_AGENT_PASSWORD: ${{ secrets.E2E_AGENT_PASSWORD }}
 
+      # Restaurant Owner suite (specs/009, tests 42 to 46): it also orders in the Customer app, and puts the kitchen's
+      # hours back at the end.
+      - name: Owner E2E preflight
+        run: npm run e2e:owner:preflight
+        timeout-minutes: 3
+        env:
+          E2E_CUSTOMER_EMAIL: ${{ secrets.E2E_CUSTOMER_EMAIL }}
+          E2E_CUSTOMER_PASSWORD: ${{ secrets.E2E_CUSTOMER_PASSWORD }}
+          E2E_OWNER_PASSWORD: ${{ secrets.E2E_OWNER_PASSWORD }}
+
+      - name: Owner E2E execution
+        run: npm run e2e:owner
+        # Longer than the suite can take: a killed step would not put the kitchen back.
+        timeout-minutes: 30
+        env:
+          E2E_CUSTOMER_EMAIL: ${{ secrets.E2E_CUSTOMER_EMAIL }}
+          E2E_CUSTOMER_PASSWORD: ${{ secrets.E2E_CUSTOMER_PASSWORD }}
+          E2E_OWNER_PASSWORD: ${{ secrets.E2E_OWNER_PASSWORD }}
+
       - name: Upload sanitized failure artifacts
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: frontend-e2e-failure
-          path: |
-            talabat-web/playwright-report/
-            talabat-web/test-results/
+          # Not the HTML report: it shows the value of every step, so also the typed passwords.
+          path: talabat-web/test-results/
           retention-days: 3
           if-no-files-found: ignore

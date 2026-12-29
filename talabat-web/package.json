@@ -26,7 +26,10 @@
     "e2e": "playwright test --config playwright.config.ts",
     "test:e2e-delivery-support": "playwright test --config playwright.delivery.config.ts --project=support",
     "e2e:delivery:preflight": "playwright test --config playwright.delivery.config.ts e2e-delivery/preflight.spec.ts --project=chromium",
-    "e2e:delivery": "playwright test --config playwright.delivery.config.ts --project=chromium"
+    "e2e:delivery": "playwright test --config playwright.delivery.config.ts --project=chromium",
+    "test:e2e-owner-support": "playwright test --config playwright.owner.config.ts --project=support",
+    "e2e:owner:preflight": "playwright test --config playwright.owner.config.ts e2e-owner/preflight.spec.ts --project=chromium",
+    "e2e:owner": "playwright test --config playwright.owner.config.ts --project=chromium"
   },
   "private": true,
   "packageManager": "npm@11.16.0",

@@ -5,6 +5,7 @@ import { ProductResponse } from '@talabat/api-owner';
 import { ButtonComponent, PlateComponent } from '@talabat/shared-ui';
 
 import { KitchenStore } from '../../core/kitchen/kitchen.store';
+import { MenuChanges } from '../../core/menu/menu-changes';
 import { ActiveOrdersStore } from '../../core/orders/active-orders.store';
 import { PageHead } from '../../core/page/page-head';
 import { IconComponent } from '../../ui/icon.component';
@@ -350,9 +351,12 @@ export class MenuPage {
       this.store.forgetMessages();
     });
 
-    // On every visit, and for another kitchen.
+    // On every visit, for another kitchen, when the connection is back, and after a change from outside this page.
+    const changes = inject(MenuChanges);
     effect(() => {
       this.kitchens.activeId();
+      this.orders.reconnects();
+      changes.count();
       untracked(() => this.store.read());
     });
 

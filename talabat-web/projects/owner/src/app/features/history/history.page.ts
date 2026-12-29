@@ -256,7 +256,8 @@ export class HistoryPage {
   /** The button that waits for its page. */
   protected readonly turning = signal<Direction | null>(null);
   /** The connection is lost: the page stays and can't be turned (D31). */
-  protected readonly stale = inject(ActiveOrdersStore).stale;
+  private readonly orders = inject(ActiveOrdersStore);
+  protected readonly stale = this.orders.stale;
 
   /** Midnight, when it comes, turns "Today" into "Yesterday" on a page that stays open. */
   private readonly clock = inject(WaitingOrders).now;
@@ -286,6 +287,16 @@ export class HistoryPage {
         void this.read(1);
       });
       onCleanup(() => this.reads.stop());
+    });
+    // The connection is back. A page that is just being turned reads itself.
+    let reconnectsBefore = untracked(this.orders.reconnects);
+    effect(() => {
+      const reconnects = this.orders.reconnects();
+      if (reconnects === reconnectsBefore) return;
+      reconnectsBefore = reconnects;
+      untracked(() => {
+        if (this.turning() === null) void this.read(this.shown()?.page ?? 1);
+      });
     });
   }
 

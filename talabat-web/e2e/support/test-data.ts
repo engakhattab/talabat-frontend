@@ -19,6 +19,13 @@ export interface CatalogFixture {
   negativeProduct: { id: number; name: string; available: boolean };
 }
 
+/** The test owner of a seeded kitchen (backend spec 013). */
+export interface RestaurantOwnerFixture {
+  readonly id: number;
+  readonly email: string;
+  readonly restaurantId: number;
+}
+
 export interface ProvisionMetadata {
   version: number;
   operation: string;
@@ -26,6 +33,7 @@ export interface ProvisionMetadata {
   customer: { email: string; displayName: string };
   addresses: { default: AddressFixture; alternate: AddressFixture };
   catalog: CatalogFixture;
+  restaurantOwner?: RestaurantOwnerFixture | null;
 }
 
 export type ProvisionOperation = 'prepare' | 'make-negative-product-unavailable' | 'restore';

@@ -4,6 +4,7 @@ import { OwnerActiveOrderResponse, ProductResponse, ProductsApiService } from '@
 import { ButtonComponent, SpinnerComponent, SwitchComponent } from '@talabat/shared-ui';
 import { Observable, firstValueFrom, timeout } from 'rxjs';
 
+import { MenuChanges } from '../../core/menu/menu-changes';
 import { ANSWER_TIMEOUT_MS } from '../../core/reading/answer-timeout';
 import { DishPhotoComponent } from '../../ui/dish-photo.component';
 
@@ -51,6 +52,7 @@ import { DishPhotoComponent } from '../../ui/dish-photo.component';
 })
 export class RanOutDishesComponent {
   private readonly api = inject(ProductsApiService);
+  private readonly changes = inject(MenuChanges);
   private readonly dialog = inject<DialogRef<void>>(DialogRef);
 
   readonly order = input.required<OwnerActiveOrderResponse>();
@@ -85,6 +87,7 @@ export class RanOutDishesComponent {
     try {
       await this.answer<unknown>(on ? this.api.markProductAvailable(request) : this.api.markProductUnavailable(request));
       this.menu.update((menu) => menu?.map((entry) => (entry.id === dish.id ? { ...entry, isAvailable: on } : entry)));
+      this.changes.tell();
     } catch {
       this.failed.set(true);
     }
