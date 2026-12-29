@@ -58,8 +58,8 @@ account window, where the choice is made, stays.
   lost" on a sign-in page. `keepOldOrders()` now asks first whether there still is a kitchen.
 - **A test must not trust an empty screen.** The first version of test 44 looked for a deleted dish while the window was
   still open. An open window hides the page from role queries, so every dish looked deleted. It now waits for the window to close.
-- **Windows are opened anew in every view.** The CDK chooses sheet or window, and the text direction, when it opens.
-  Resizing an open window shows something no person ever sees.
+- **Windows are opened anew in every view.** The CDK chooses sheet or window when it opens, and reads the text direction once,
+  when the app starts. Changing an open window shows something no person ever sees, so the test also loads the page right to left.
 - **The suite changes a real kitchen,** so putting it back was tested too, with a deliberate crash in the middle of a run.
 - **Left as it is:** when only the read of the menu fails and the orders still arrive, the last menu stays without a sign.
   A sign for that needs a board first.
