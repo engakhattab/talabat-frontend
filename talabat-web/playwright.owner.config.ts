@@ -53,6 +53,8 @@ export default defineConfig({
         screenshot: 'only-on-failure',
         video: 'off',
         ignoreHTTPSErrors: true,
+        // A step that can't be done fails soon, not at the end of the test.
+        actionTimeout: 20_000,
       },
     },
   ],
