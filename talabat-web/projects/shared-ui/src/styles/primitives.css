@@ -251,6 +251,29 @@ tal-plate {
     padding-inline-start: 3rem;
   }
 
+  /* An amount: large, after its currency. The room fits a currency code of three letters. */
+  .tal-input-field__box--amount > .tal-input {
+    padding-inline-start: 4.25rem;
+    font-size: 1.375rem;
+    font-weight: 700;
+  }
+
+  .tal-input-field__prefix {
+    position: absolute;
+    inset-inline-start: 1rem;
+    font-size: 1.375rem;
+    font-weight: 700;
+    pointer-events: none;
+  }
+
+  .tal-input-field__icon ~ .tal-input-field__prefix {
+    inset-inline-start: 3rem;
+  }
+
+  .tal-input-field__box--amount > .tal-input-field__icon ~ .tal-input {
+    padding-inline-start: 6.25rem;
+  }
+
   textarea.tal-input {
     padding-block: 0.875rem;
   }

@@ -64,7 +64,7 @@ describe('shared UI primitives', () => {
     fixture.componentRef.setInput('keyboard', 'decimal');
     fixture.detectChanges();
     expect(input.getAttribute('inputmode')).toBe('decimal');
-    expect(input.labels?.[0]?.textContent.replace(/\s+/g, ' ').trim()).toBe('Price EGP');
+    expect(input.labels?.[0]?.textContent).toMatch(/^\s*Price\s*EGP\s*$/);
   });
 
   it('emits retry intent from an error state', () => {

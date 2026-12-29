@@ -4,6 +4,7 @@ import { authGuard } from '@talabat/core-auth';
 import { noKitchenGuard } from './core/access/no-kitchen.guard';
 import { ownerAccessGuard } from './core/access/owner-access.guard';
 import { signinUnavailableGuard } from './core/auth/signin-unavailable.guard';
+import { menuAddress } from './core/page/menu-address';
 import { AccessShellComponent } from './layout/access-shell.component';
 import { OwnerShellComponent } from './layout/owner-shell.component';
 
@@ -51,7 +52,11 @@ export const routes: Routes = [
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'orders' },
       kitchenRoute('orders', 'Orders', () => import('./features/orders/orders.page').then((m) => m.OrdersPage)),
-      kitchenRoute('menu', 'Menu', () => import('./features/menu/menu.page').then((m) => m.MenuPage)),
+      {
+        matcher: menuAddress,
+        title: 'Menu · Otlob Kitchen',
+        loadComponent: () => import('./features/menu/menu.page').then((m) => m.MenuPage),
+      },
       kitchenRoute('history', 'Past orders', () => import('./features/history/history.page').then((m) => m.HistoryPage)),
       kitchenRoute('hours', 'Hours', () => import('./features/hours/hours.page').then((m) => m.HoursPage)),
       kitchenRoute('**', 'Page not found', () => import('./features/not-found/not-found.page').then((m) => m.NotFoundPage)),

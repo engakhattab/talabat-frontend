@@ -29,7 +29,7 @@ import { DishPhotoComponent } from '../../ui/dish-photo.component';
       <ul class="mb-4">
         @for (dish of dishes(); track dish.id) {
           <li class="flex items-center gap-3 border-t border-line py-3">
-            <tal-dish-photo [url]="dish.imageUrl" [off]="!dish.isAvailable" />
+            <tal-dish-photo class="size-14 rounded-tal-sm" [url]="dish.imageUrl" [off]="!dish.isAvailable" />
             <span class="min-w-0 flex-1 font-semibold wrap-anywhere" aria-hidden="true" [class.text-muted-ink]="!dish.isAvailable">{{ dish.name }}</span>
             <tal-switch
               [label]="dish.name"
