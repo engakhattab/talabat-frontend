@@ -287,11 +287,17 @@ describe('Saying no to an order', () => {
       expect(alertIn(app)).toBe('That didn’t go through. Try again.');
     });
 
-    it('waits for the menu, and offers to read it again when that fails', async () => {
-      const app = await rejectForDish({ products: () => NEVER });
-      expect(app.dialog()?.querySelector('[role="status"]')?.textContent).toContain('Loading the dishes');
-      await app.press('Done');
-      expect(app.dialog()).toBeNull();
+    it('says that it reads the menu, and can be closed meanwhile', async () => {
+      const app = await openReject({ orders: reads([order(41)], []), products: () => NEVER });
+      await choose(app, 'A dish ran out');
+
+      // Not `press`: the app doesn't settle while the menu loads.
+      app.findButton('Reject 41')?.click();
+      await vi.waitFor(() =>
+        expect(app.dialog()?.querySelector('[role="status"]')?.textContent).toContain('Loading the dishes'),
+      );
+      app.findButton('Done')?.click();
+      await vi.waitFor(() => expect(app.dialog()).toBeNull());
     });
 
     it('reads the menu again after a failure', async () => {

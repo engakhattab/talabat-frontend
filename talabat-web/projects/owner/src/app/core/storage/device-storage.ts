@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 
 /** Everything this app may keep on the device (specs/009 D9). Never a token or an order. */
-type DeviceSetting = 'kitchen';
+type DeviceSetting = 'kitchen' | 'sound';
 
 /**
  * What this device remembers over a reload. A browser may refuse storage (private mode, blocked, full); then nothing

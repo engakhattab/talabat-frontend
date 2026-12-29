@@ -1,5 +1,6 @@
 import { OwnerActiveOrderResponse } from '@talabat/api-owner';
 
+import { hasAgent } from './has-agent';
 import { isAgentHere } from './is-agent-here';
 
 interface AgentProgress {
@@ -14,7 +15,7 @@ interface AgentProgress {
 export function agentProgress(order: OwnerActiveOrderResponse): AgentProgress {
   const onCounter = order.fulfillmentStatus === 'ReadyForPickup';
   const leaves = onCounter ? 'Leaves the board at pickup' : null;
-  if (order.deliveryStatus === null || order.deliveryStatus === 'PendingAssignment') {
+  if (!hasAgent(order)) {
     return { initial: null, words: 'No agent yet', detail: leaves };
   }
 

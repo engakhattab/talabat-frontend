@@ -7,6 +7,8 @@ import { ButtonComponent, LogoComponent, StatusChipComponent } from '@talabat/sh
 import { OwnerAccessStore } from '../core/access/owner-access.store';
 import { SignInStarter } from '../core/auth/sign-in-starter';
 import { KitchenStore } from '../core/kitchen/kitchen.store';
+import { KitchenSounds } from '../core/sound/kitchen-sounds';
+import { SoundStore } from '../core/sound/sound.store';
 import { AdaptiveDialog } from '../core/windows/adaptive-dialog';
 import { BusyPanelComponent } from '../ui/busy-panel.component';
 import { IconComponent } from '../ui/icon.component';
@@ -18,6 +20,7 @@ import { StatePanelComponent } from '../ui/state-panel.component';
 import { AccessFrameComponent } from './access-frame.component';
 import { AccountDialogComponent } from './account-dialog.component';
 import { NavigationComponent } from './navigation.component';
+import { OrderBarComponent } from './order-bar.component';
 import { StripsComponent } from './strips.component';
 
 /**
@@ -39,6 +42,7 @@ import { StripsComponent } from './strips.component';
     LogoComponent,
     NavigationComponent,
     NoRingNoteComponent,
+    OrderBarComponent,
     RouterOutlet,
     StateDiscComponent,
     StatePanelComponent,
@@ -81,7 +85,11 @@ import { StripsComponent } from './strips.component';
           @if (state(); as state) {
             <tal-status-chip [label]="state.words" [tone]="state.tone" />
           }
+          @if (sound.on()) {
+            <p class="tal-owner-header__sound"><tal-icon name="bell" [size]="22" /> Sound on</p>
+          }
         </header>
+        <tal-order-bar class="tal-owner-bar" [class.tal-owner-bar--reserved]="onBoard()" />
         <tal-strips class="tal-owner-strips" />
         <main id="main-content" class="tal-owner-main" tabindex="-1" #main>
           <router-outlet />
@@ -115,6 +123,7 @@ export class OwnerShellComponent {
   private readonly windows = inject(Dialog);
   protected readonly access = inject(OwnerAccessStore);
   protected readonly kitchens = inject(KitchenStore);
+  protected readonly sound = inject(SoundStore);
 
   protected readonly onBoard = isActive('/orders', this.router, {
     paths: 'subset',
@@ -136,6 +145,8 @@ export class OwnerShellComponent {
   private focusPage = false;
 
   constructor() {
+    // They work by themselves, on every page.
+    inject(KitchenSounds);
     // An open window belongs to a page that is no longer there.
     effect(() => {
       if (this.access.refused() || this.sessionEnded()) this.windows.closeAll();
