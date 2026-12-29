@@ -115,13 +115,15 @@ describe('Pause and hours', () => {
 
     it('waits for the server, and sends one request for a double tap', async () => {
       const answer = new Subject<OwnedRestaurantDetailsResponse>();
-      const app = await open({ pause: () => answer });
+      const server = kitchen();
+      const app = await open({ ...server.setup, pause: () => answer });
 
       await app.press('Pause orders');
       await app.press('Pause orders');
       expect(app.restaurantsApi.pauseRestaurant).toHaveBeenCalledOnce();
       expect(strips(app)).toBe('');
 
+      server.become(PAUSED);
       answer.next(PAUSED);
       answer.complete();
       await app.settle();

@@ -274,6 +274,18 @@ tal-plate {
     padding-inline-start: 6.25rem;
   }
 
+  /* A time of day: large. The browser writes it the way the device does. */
+  .tal-input[type='time'] {
+    min-inline-size: 0;
+    padding-inline: 0.75rem;
+    font-size: 1.25rem;
+    font-weight: 700;
+  }
+
+  .tal-input-field__icon + .tal-input[type='time'] {
+    padding-inline-start: 3rem;
+  }
+
   textarea.tal-input {
     padding-block: 0.875rem;
   }

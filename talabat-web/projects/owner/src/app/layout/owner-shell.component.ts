@@ -22,6 +22,7 @@ import { AccessFrameComponent } from './access-frame.component';
 import { AccountDialogComponent } from './account-dialog.component';
 import { NavigationComponent } from './navigation.component';
 import { OrderBarComponent } from './order-bar.component';
+import { PauseButtonComponent } from './pause-button.component';
 import { StripsComponent } from './strips.component';
 
 /** A page and what is behind it, such as `/menu/5`. */
@@ -53,6 +54,7 @@ const WHOLE_SECTION: IsActiveMatchOptions = {
     NavigationComponent,
     NoRingNoteComponent,
     OrderBarComponent,
+    PauseButtonComponent,
     RouterLink,
     RouterOutlet,
     StateDiscComponent,
@@ -79,6 +81,7 @@ const WHOLE_SECTION: IsActiveMatchOptions = {
       <div
         class="tal-owner-shell"
         [class.tal-owner-shell--board]="onBoard() || onMenu()"
+        [class.tal-owner-shell--long]="!onBoard()"
         [class.tal-owner-shell--menu]="onMenu()"
         [class.tal-owner-shell--inner]="head.inner()"
       >
@@ -113,6 +116,9 @@ const WHOLE_SECTION: IsActiveMatchOptions = {
           @if (head.action(); as action) {
             <a class="action" [routerLink]="action.path"><tal-icon name="plus" />{{ action.label }}</a>
           }
+          @if (onBoard()) {
+            <tal-pause-button class="pause" />
+          }
         </header>
         <tal-order-bar class="tal-owner-bar" [class.tal-owner-bar--reserved]="onBoard()" />
         <tal-strips class="tal-owner-strips" />
@@ -141,7 +147,8 @@ const WHOLE_SECTION: IsActiveMatchOptions = {
   `,
   styles: `
     .inner,
-    .action {
+    .action,
+    .pause {
       display: none;
     }
 
@@ -195,22 +202,28 @@ const WHOLE_SECTION: IsActiveMatchOptions = {
         background: var(--color-action-hover);
       }
 
-      .tal-owner-header__sound + .action {
+      .pause {
+        display: block;
+        margin-inline-start: auto;
+      }
+
+      .tal-owner-header__sound + .action,
+      .tal-owner-header__sound + .pause {
         margin-inline-start: 0.5rem;
       }
     }
 
-    /* The menu is long, and an order must not scroll out of sight. */
-    .tal-owner-shell--menu > .tal-owner-bar {
+    /* These pages are long, and an order must not scroll out of sight. */
+    .tal-owner-shell--long > .tal-owner-bar {
       position: sticky;
       z-index: 6;
       inset-block-start: env(safe-area-inset-top);
-      background: var(--color-canvas);
+      background: var(--tal-owner-shell-floor, var(--color-canvas));
     }
 
     /* On a very low screen, such as a tablet at 200% zoom, the tabs make room for the bar and stay at the end of the page. */
     @media (width < 48rem) and (height < 30rem) {
-      .tal-owner-shell--menu {
+      .tal-owner-shell--long {
         --tal-owner-nav-position: static;
       }
     }

@@ -1,37 +1,49 @@
 import { Component, DOCUMENT, computed, inject } from '@angular/core';
+import { PlateComponent } from '@talabat/shared-ui';
 import { formatStageTime } from '@talabat/shared-util';
 
+import { KitchenStore } from '../core/kitchen/kitchen.store';
 import { ActiveOrdersStore } from '../core/orders/active-orders.store';
+import { injectRefocus } from '../core/page/inject-refocus';
 import { SoundStore } from '../core/sound/sound.store';
 import { IconComponent, IconName } from '../ui/icon.component';
 
 interface OwnerStrip {
-  readonly tone: 'lost' | 'back' | 'silent';
-  readonly icon: IconName;
+  readonly tone: 'lost' | 'back' | 'paused' | 'silent';
+  /** Without one the strip shows the empty plate. */
+  readonly icon: IconName | null;
   readonly heading: string;
   readonly detail: string;
 }
 
 /**
  * The strips that stay on every page (board 39, specs/009 D30): one at a time, the most urgent first. A lost
- * connection comes first, then the sound. The paused strip goes between them, with its own ticket.
+ * connection comes first, then a pause, then the sound.
  *
  * The region is always there and only its text changes, because a screen reader doesn't announce a new region.
  */
 @Component({
   selector: 'tal-strips',
-  imports: [IconComponent],
+  imports: [IconComponent, PlateComponent],
   host: { role: 'status', class: 'block' },
   template: `
     @if (strip(); as strip) {
-      <div class="strip" [class.strip--back]="strip.tone === 'back'">
-        <tal-icon [name]="strip.icon" />
+      <div class="strip" [class.strip--back]="strip.tone === 'back'" [class.strip--paused]="strip.tone === 'paused'">
+        @if (strip.icon; as icon) {
+          <tal-icon [name]="icon" />
+        } @else {
+          <tal-plate [open]="false" [label]="strip.heading" labelHidden [size]="36" aria-hidden="true" />
+        }
         <p class="strip__words">
           <span class="block text-[1.0625rem] font-semibold">{{ strip.heading }}</span>
           <span class="block text-[0.8125rem]">{{ strip.detail }}</span>
         </p>
         @if (strip.tone === 'silent') {
           <button type="button" class="strip__action" (click)="turnSoundOn()">Turn sound on</button>
+        } @else if (strip.tone === 'paused') {
+          <button type="button" class="strip__action" [disabled]="kitchens.switching()" [attr.aria-busy]="kitchens.switching() || null" (click)="startAgain()">
+            Start taking orders
+          </button>
         }
       </div>
     }
@@ -54,6 +66,16 @@ interface OwnerStrip {
       color: var(--color-canvas);
     }
 
+    .strip--paused {
+      background: var(--color-night);
+      color: var(--color-canvas);
+    }
+
+    /* The dark ring of the page would disappear on night. */
+    .strip--paused .strip__action:focus-visible {
+      box-shadow: 0 0 0 2px var(--color-night), 0 0 0 5px var(--color-canvas);
+    }
+
     .strip__words {
       flex: 1 1 9rem;
       margin: 0;
@@ -68,7 +90,14 @@ interface OwnerStrip {
       padding-inline: 1.125rem;
       font-size: 1.0625rem;
       font-weight: 600;
+      color: var(--color-ink);
       cursor: pointer;
+    }
+
+    .strip__action:disabled {
+      background: var(--color-soft);
+      color: var(--color-muted-ink);
+      cursor: progress;
     }
 
     @media (min-width: 48rem) {
@@ -83,9 +112,11 @@ interface OwnerStrip {
   `,
 })
 export class StripsComponent {
+  protected readonly kitchens = inject(KitchenStore);
   private readonly orders = inject(ActiveOrdersStore);
   private readonly sound = inject(SoundStore);
   private readonly document = inject(DOCUMENT);
+  private readonly refocus = injectRefocus();
 
   protected readonly strip = computed<OwnerStrip | null>(() => {
     const since = this.orders.staleSince();
@@ -100,11 +131,26 @@ export class StripsComponent {
     if (this.orders.backAgain()) {
       return { tone: 'back', icon: 'tick', heading: 'Up to date again', detail: 'The board shows everything again' };
     }
+    if (this.kitchens.paused()) {
+      return {
+        tone: 'paused',
+        icon: null,
+        heading: 'You’re paused',
+        detail: this.kitchens.switchFailed()
+          ? 'That didn’t go through. Try again.'
+          : 'Customers see you as closed. Orders on the board carry on.',
+      };
+    }
     if (!this.sound.on()) {
       return { tone: 'silent', icon: 'bell', heading: 'Sound is off', detail: 'You won’t hear new orders' };
     }
     return null;
   });
+
+  protected async startAgain(): Promise<void> {
+    await this.kitchens.pause(false);
+    this.refocus('.strip__action');
+  }
 
   /** The button leaves with its strip, so the page takes the keyboard focus. */
   protected turnSoundOn(): void {

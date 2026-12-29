@@ -171,8 +171,8 @@ html {
   text-size-adjust: 100%;
 }
 
-/* On the menu a switch with the keyboard focus stays clear of the order bar, and of the undo strip and the tabs. */
-html:has(.tal-owner-shell--menu) {
+/* On a long page what has the keyboard focus stays clear of the order bar, and of the undo strip or the pages and the tabs. */
+html:has(.tal-owner-shell--long) {
   scroll-padding-block: 7rem 11rem;
 }
 
@@ -488,17 +488,18 @@ a:focus-visible {
   @media (min-width: 48rem) {
     .tal-owner-shell {
       grid-template: 'rail bar' auto 'rail strips' auto 'rail main' 1fr / 6.5rem minmax(0, 1fr);
-      background: var(--color-soft);
+      --tal-owner-shell-floor: var(--color-soft);
+      background: var(--tal-owner-shell-floor);
       padding-block-start: 0;
     }
 
     .tal-owner-shell:has(tal-not-found-page) {
-      background: var(--color-canvas);
+      --tal-owner-shell-floor: var(--color-canvas);
     }
 
     .tal-owner-shell--board {
       grid-template: 'rail header' auto 'rail bar' auto 'rail strips' auto 'rail main' 1fr / 6.5rem minmax(0, 1fr);
-      background: var(--color-canvas);
+      --tal-owner-shell-floor: var(--color-canvas);
     }
 
     .tal-owner-shell:not(.tal-owner-shell--board) > .tal-owner-header {

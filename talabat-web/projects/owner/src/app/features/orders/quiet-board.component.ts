@@ -1,4 +1,4 @@
-import { Component, booleanAttribute, computed, inject, input, output, signal } from '@angular/core';
+import { Component, booleanAttribute, computed, inject, input, output } from '@angular/core';
 import { ButtonComponent, PlateComponent } from '@talabat/shared-ui';
 
 import { KitchenStore } from '../../core/kitchen/kitchen.store';
@@ -19,18 +19,18 @@ interface QuietReason {
     @if (state(); as state) {
       <tal-state-panel [heading]="reason().heading" [detail]="reason().detail">
         <tal-plate panel-picture [open]="state.open" [label]="state.words" labelHidden [size]="72" aria-hidden="true" />
-        @if (paused()) {
-          @if (failed()) {
+        @if (kitchens.paused()) {
+          @if (kitchens.switchFailed()) {
             <p class="m-0 font-semibold text-hibiscus" role="alert">That didn’t go through. Try again.</p>
           }
-          <tal-button size="lg" [busy]="resuming()" [disabled]="off()" (pressed)="resume()">Start taking orders</tal-button>
+          <tal-button size="lg" [busy]="kitchens.switching()" [disabled]="off()" (pressed)="resume()">Start taking orders</tal-button>
         }
       </tal-state-panel>
     }
   `,
 })
 export class QuietBoardComponent {
-  private readonly kitchens = inject(KitchenStore);
+  protected readonly kitchens = inject(KitchenStore);
 
   /** The board is old, so nothing can be pressed (specs/009 D31). */
   readonly off = input(false, { transform: booleanAttribute });
@@ -38,20 +38,14 @@ export class QuietBoardComponent {
   /** An attempt to take orders again has ended, and its button may have lost the focus or be gone. */
   readonly tried = output();
 
-  protected readonly resuming = signal(false);
-  protected readonly failed = signal(false);
   protected readonly state = computed(() => {
     const kitchen = this.kitchens.chosen();
     return kitchen && kitchenState(kitchen);
   });
-  protected readonly paused = computed(() => {
-    const kitchen = this.kitchens.chosen();
-    return kitchen !== null && kitchen.isListed && kitchen.isPaused;
-  });
   protected readonly reason = computed<QuietReason>(() => {
     const state = this.state();
     const words = state?.words ?? '';
-    if (this.paused()) return { heading: 'You’re paused', detail: 'Customers see you as closed.' };
+    if (this.kitchens.paused()) return { heading: 'You’re paused', detail: 'Customers see you as closed.' };
     if (state?.open) {
       return { heading: 'All quiet', detail: `You’re ${words.replace('Open', 'open')}. New orders ring here.` };
     }
@@ -62,14 +56,7 @@ export class QuietBoardComponent {
   });
 
   protected async resume(): Promise<void> {
-    this.resuming.set(true);
-    this.failed.set(false);
-    try {
-      await this.kitchens.resume();
-    } catch {
-      this.failed.set(true);
-    }
-    this.resuming.set(false);
+    await this.kitchens.pause(false);
     this.tried.emit();
   }
 }

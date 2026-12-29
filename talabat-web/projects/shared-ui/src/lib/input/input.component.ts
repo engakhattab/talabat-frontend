@@ -1,6 +1,6 @@
 import { Component, booleanAttribute, computed, input, output } from '@angular/core';
 
-export type TextInputType = 'email' | 'number' | 'search' | 'tel' | 'text';
+export type TextInputType = 'email' | 'number' | 'search' | 'tel' | 'text' | 'time';
 
 @Component({
   selector: 'tal-input',

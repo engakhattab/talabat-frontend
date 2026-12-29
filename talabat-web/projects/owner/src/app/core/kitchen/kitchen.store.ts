@@ -1,14 +1,20 @@
 import { Injectable, computed, effect, inject, resource, signal, untracked } from '@angular/core';
-import { OwnedRestaurantResponse, RestaurantsApiService } from '@talabat/api-owner';
+import { OwnedRestaurantDetailsResponse, OwnedRestaurantResponse, RestaurantsApiService } from '@talabat/api-owner';
 import { AuthStore } from '@talabat/core-auth';
 import { createPollScheduler } from '@talabat/shared-util';
-import { firstValueFrom, timeout } from 'rxjs';
+import { Observable, firstValueFrom, timeout } from 'rxjs';
 
 import { OwnerAccessStore } from '../access/owner-access.store';
 import { OWNER_POLL_INTERVALS } from '../config/owner-poll-intervals';
 import { ANSWER_TIMEOUT_MS } from '../reading/answer-timeout';
 import { createLatestRead } from '../reading/latest-read';
 import { DeviceStorage } from '../storage/device-storage';
+
+/** A pause, or its end, that the server didn't confirm. */
+interface UnconfirmedPause {
+  readonly kitchenId: number;
+  readonly paused: boolean;
+}
 
 /**
  * The owner's kitchens and the one this device is for (specs/009 D9). One kitchen opens by itself; with several, the
@@ -44,9 +50,35 @@ export class KitchenStore {
     this.auth.isAuthenticated() && !this.access.refused() ? (this.chosen()?.id ?? null) : null,
   );
 
+  private readonly knownDetails = signal<OwnedRestaurantDetailsResponse | null>(null);
+  /** The chosen kitchen with its description and address. Null until its own endpoint has answered. */
+  readonly details = computed(() => {
+    const details = this.knownDetails();
+    return details !== null && details.id === this.activeId() ? details : null;
+  });
+  private readonly readFailed = signal(false);
+  /** There are no details to show, and the last read failed. */
+  readonly detailsUnreadable = computed(() => this.details() === null && this.readFailed());
+
+  /** Customers see a pause only on the market, and so does the owner. */
+  readonly paused = computed(() => {
+    const kitchen = this.chosen();
+    return kitchen !== null && kitchen.isListed && kitchen.isPaused;
+  });
+  private readonly switchingId = signal<number | null>(null);
+  /** The server hasn't confirmed a pause, or its end, yet. */
+  readonly switching = computed(() => this.switchingId() !== null && this.switchingId() === this.activeId());
+  private readonly unconfirmed = signal<UnconfirmedPause | null>(null);
+  /** The last pause, or its end, failed, and the server still says the opposite. */
+  readonly switchFailed = computed(() => {
+    const wanted = this.unconfirmed();
+    const kitchen = this.chosen();
+    return wanted !== null && kitchen?.id === wanted.kitchenId && kitchen.isPaused !== wanted.paused;
+  });
+
   private readonly scheduler = createPollScheduler({
     intervalMs: inject(OWNER_POLL_INTERVALS).restaurantPollMs,
-    poll: () => void this.refresh(),
+    poll: () => void this.read(),
   });
   private readonly reads = createLatestRead();
 
@@ -56,6 +88,7 @@ export class KitchenStore {
       const id = this.activeId();
       untracked(() => {
         this.reads.stop();
+        this.readFailed.set(false);
         if (id === null) this.scheduler.halt();
         else this.scheduler.settled({ ok: true });
       });
@@ -71,28 +104,70 @@ export class KitchenStore {
     this.list.reload();
   }
 
-  /** Takes orders again after a pause. Rejects when the server didn't confirm it. */
-  async resume(): Promise<void> {
-    const restaurantId = this.activeId();
-    if (restaurantId === null) return;
+  /**
+   * Stops new orders, or takes them again (D27). Nothing is assumed: the kitchen is paused when the server says so, and a
+   * request that failed is never repeated. A second tap while it runs does nothing.
+   */
+  async pause(paused: boolean): Promise<void> {
+    const kitchenId = this.activeId();
+    if (kitchenId === null || this.switchingId() !== null) return;
+    this.switchingId.set(kitchenId);
+    this.unconfirmed.set(null);
     try {
-      await firstValueFrom(this.api.resumeRestaurant({ restaurantId }).pipe(timeout(ANSWER_TIMEOUT_MS)));
-    } finally {
-      await this.refresh();
+      await this.change((restaurantId) =>
+        paused ? this.api.pauseRestaurant({ restaurantId }) : this.api.resumeRestaurant({ restaurantId }),
+      );
+    } catch {
+      this.unconfirmed.set({ kitchenId, paused });
+    }
+    this.switchingId.set(null);
+  }
+
+  /** The person has seen the failure and left. */
+  forgetFailedSwitch(): void {
+    this.unconfirmed.set(null);
+  }
+
+  /**
+   * Sends a change of the chosen kitchen and shows the kitchen the server answers with. Then it reads the kitchen again
+   * (D14), also after a failure, because only the answer may have been lost. Rejects when the change failed.
+   */
+  async change(
+    send: (restaurantId: number) => Observable<OwnedRestaurantDetailsResponse>,
+  ): Promise<OwnedRestaurantDetailsResponse> {
+    const restaurantId = this.activeId();
+    if (restaurantId === null) throw new Error('No kitchen is chosen');
+    try {
+      const fresh = await firstValueFrom(send(restaurantId).pipe(timeout(ANSWER_TIMEOUT_MS)));
+      this.show(fresh);
+      void this.read();
+      return fresh;
+    } catch (error: unknown) {
+      await this.read();
+      throw error;
     }
   }
 
-  /** Reads the state of the chosen kitchen again. */
-  private refresh(): Promise<void> {
+  /** Reads the chosen kitchen now. Resolves when this read, or a newer one that replaced it, has its outcome. */
+  read(): Promise<void> {
     const restaurantId = this.activeId();
     if (restaurantId === null) return Promise.resolve();
     return this.reads.start(this.api.getMyRestaurant({ restaurantId }), {
       next: (fresh) => {
-        this.list.update((kitchens) => kitchens?.map((kitchen) => (kitchen.id === fresh.id ? fresh : kitchen)));
+        this.show(fresh);
+        this.readFailed.set(false);
         this.scheduler.settled({ ok: true });
       },
-      error: () => this.scheduler.settled({ ok: false }),
+      error: () => {
+        this.readFailed.set(true);
+        this.scheduler.settled({ ok: false });
+      },
     });
+  }
+
+  private show(fresh: OwnedRestaurantDetailsResponse): void {
+    this.list.update((kitchens) => kitchens?.map((kitchen) => (kitchen.id === fresh.id ? fresh : kitchen)));
+    if (fresh.id === this.activeId()) this.knownDetails.set(fresh);
   }
 
   private async load(): Promise<OwnedRestaurantResponse[]> {
