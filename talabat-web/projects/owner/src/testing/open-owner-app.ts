@@ -2,12 +2,20 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { OwnedRestaurantResponse, RestaurantsApiService } from '@talabat/api-owner';
+import {
+  OrdersApiService,
+  OwnedRestaurantDetailsResponse,
+  OwnedRestaurantResponse,
+  OwnerActiveOrderResponse,
+  OwnerOrderResponse,
+  RestaurantsApiService,
+} from '@talabat/api-owner';
 import { AUTH_APP_OPTIONS, AuthError, AuthStore, AuthUser } from '@talabat/core-auth';
-import { Observable } from 'rxjs';
+import { EMPTY, Observable, of } from 'rxjs';
 
 import { routes } from '../app/app.routes';
 import { OWNER_AUTH_OPTIONS } from '../app/core/auth/owner-auth-options';
+import { OWNER_POLL_INTERVALS } from '../app/core/config/owner-poll-intervals';
 
 /** Two kitchens of one owner, as board 34 draws them. */
 export const CAIRO_GRILL: OwnedRestaurantResponse = {
@@ -22,6 +30,18 @@ export const DOKKI: OwnedRestaurantResponse = { ...CAIRO_GRILL, id: 2, name: 'Ca
 
 export const OWNER: AuthUser = { subject: 'owner-1', displayName: 'owner-1', roles: ['RestaurantOwner'] };
 
+/** One kitchen as its own endpoint sends it: the same state, with the parts the board doesn't show. */
+export function detailsOf(kitchen: OwnedRestaurantResponse): OwnedRestaurantDetailsResponse {
+  return {
+    ...kitchen,
+    description: 'Charcoal grill in Zamalek since 1987.',
+    pickupAddress: { street: 'Test Street', city: 'Cairo', buildingNumber: '1', floor: null },
+  };
+}
+
+/** What the server answers to a change. The app reads everything again and never uses the body. */
+type ChangeAnswer = () => Observable<unknown>;
+
 /**
  * Seam 1 of specs/009: the real routes, guards, stores and pages. Only the auth store and the generated client are
  * doubles. `user` is null for a signed-out person.
@@ -29,6 +49,14 @@ export const OWNER: AuthUser = { subject: 'owner-1', displayName: 'owner-1', rol
 export async function openOwnerApp(setup: {
   readonly user?: AuthUser | null;
   readonly restaurants: () => Observable<OwnedRestaurantResponse[]>;
+  /** The active orders. Without this there are none. */
+  readonly orders?: (request: { restaurantId: number }) => Observable<OwnerActiveOrderResponse[]>;
+  readonly order?: (request: { orderId: number }) => Observable<OwnerOrderResponse>;
+  readonly restaurant?: (request: { restaurantId: number }) => Observable<OwnedRestaurantDetailsResponse>;
+  readonly accept?: ChangeAnswer;
+  readonly startCooking?: ChangeAnswer;
+  readonly ready?: ChangeAnswer;
+  readonly resume?: ChangeAnswer;
 }) {
   const user = signal<AuthUser | null>(setup.user === undefined ? OWNER : setup.user);
   const error = signal<AuthError | null>(null);
@@ -45,12 +73,27 @@ export async function openOwnerApp(setup: {
     completeSignOutCallback: vi.fn().mockResolvedValue(undefined),
   };
   const getMyRestaurants = vi.fn(setup.restaurants);
+  const change = <T>(answer: ChangeAnswer = () => of({})) => vi.fn<(request: T) => Observable<unknown>>(answer);
+  const restaurantsApi = {
+    getMyRestaurants,
+    getActiveOrders: vi.fn(setup.orders ?? (() => of<OwnerActiveOrderResponse[]>([]))),
+    getMyRestaurant: vi.fn(setup.restaurant ?? (() => of(detailsOf(CAIRO_GRILL)))),
+    resumeRestaurant: change<{ restaurantId: number }>(setup.resume),
+  };
+  const ordersApi = {
+    acceptOrder: change<{ orderId: number }>(setup.accept),
+    startPreparingOrder: change<{ orderId: number }>(setup.startCooking),
+    markOrderReady: change<{ orderId: number }>(setup.ready),
+    getOwnedOrder: vi.fn(setup.order ?? ((): Observable<OwnerOrderResponse> => EMPTY)),
+  };
   TestBed.configureTestingModule({
     providers: [
       provideRouter(routes),
       { provide: AuthStore, useValue: auth },
       { provide: AUTH_APP_OPTIONS, useValue: OWNER_AUTH_OPTIONS },
-      { provide: RestaurantsApiService, useValue: { getMyRestaurants } },
+      { provide: RestaurantsApiService, useValue: restaurantsApi },
+      { provide: OrdersApiService, useValue: ordersApi },
+      { provide: OWNER_POLL_INTERVALS, useValue: { ordersPollMs: 10_000, restaurantPollMs: 60_000 } },
     ],
   });
   const router = TestBed.inject(Router);
@@ -58,7 +101,13 @@ export async function openOwnerApp(setup: {
   const root = harness.fixture.nativeElement as HTMLElement;
 
   async function settle(): Promise<void> {
-    await harness.fixture.whenStable();
+    let stable = false;
+    const settled = harness.fixture.whenStable().then(() => (stable = true));
+    // Angular plans its next check with a timer, and faked timers stand still. One that is planned while another fires
+    // is due a millisecond later.
+    if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(0);
+    while (vi.isFakeTimers() && !stable) await vi.advanceTimersByTimeAsync(1);
+    await settled;
     harness.fixture.detectChanges();
   }
 
@@ -74,6 +123,8 @@ export async function openOwnerApp(setup: {
     user,
     error,
     getMyRestaurants,
+    restaurantsApi,
+    ordersApi,
     router,
     root,
     settle,
@@ -82,7 +133,9 @@ export async function openOwnerApp(setup: {
     dialog: () => document.querySelector<HTMLElement>('[role="dialog"]'),
     navigation: () => root.querySelector('nav[aria-label="Main navigation"]'),
     async goTo(url: string): Promise<void> {
-      await harness.navigateByUrl(url);
+      const opened = harness.navigateByUrl(url);
+      await settle();
+      await opened;
       await settle();
     },
     async press(name: string): Promise<void> {

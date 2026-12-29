@@ -1,13 +1,13 @@
 import { Dialog } from '@angular/cdk/dialog';
-import { BreakpointObserver } from '@angular/cdk/layout';
 import { Component, ElementRef, computed, effect, inject, viewChild } from '@angular/core';
 import { Router, RouterOutlet, isActive } from '@angular/router';
 import { AuthStore } from '@talabat/core-auth';
-import { ButtonComponent, DialogService, LogoComponent, StatusChipComponent } from '@talabat/shared-ui';
+import { ButtonComponent, LogoComponent, StatusChipComponent } from '@talabat/shared-ui';
 
 import { OwnerAccessStore } from '../core/access/owner-access.store';
 import { SignInStarter } from '../core/auth/sign-in-starter';
 import { KitchenStore } from '../core/kitchen/kitchen.store';
+import { AdaptiveDialog } from '../core/windows/adaptive-dialog';
 import { BusyPanelComponent } from '../ui/busy-panel.component';
 import { IconComponent } from '../ui/icon.component';
 import { KitchenListComponent } from '../ui/kitchen-list.component';
@@ -18,9 +18,7 @@ import { StatePanelComponent } from '../ui/state-panel.component';
 import { AccessFrameComponent } from './access-frame.component';
 import { AccountDialogComponent } from './account-dialog.component';
 import { NavigationComponent } from './navigation.component';
-
-/** Where the stylesheet turns the tabs into the rail (specs/009 D11). */
-const RAIL_WIDTH = '(min-width: 48rem)';
+import { StripsComponent } from './strips.component';
 
 /**
  * The Owner shell (specs/009 D9, D11). It opens the pages only when the kitchen of this device is known, so every page
@@ -45,6 +43,7 @@ const RAIL_WIDTH = '(min-width: 48rem)';
     StateDiscComponent,
     StatePanelComponent,
     StatusChipComponent,
+    StripsComponent,
   ],
   template: `
     @if (sessionEnded()) {
@@ -83,6 +82,7 @@ const RAIL_WIDTH = '(min-width: 48rem)';
             <tal-status-chip [label]="state.words" [tone]="state.tone" />
           }
         </header>
+        <tal-strips class="tal-owner-strips" />
         <main id="main-content" class="tal-owner-main" tabindex="-1" #main>
           <router-outlet />
         </main>
@@ -111,9 +111,8 @@ export class OwnerShellComponent {
   protected readonly auth = inject(AuthStore);
   private readonly router = inject(Router);
   private readonly signIns = inject(SignInStarter);
-  private readonly dialogs = inject(DialogService);
+  private readonly dialogs = inject(AdaptiveDialog);
   private readonly windows = inject(Dialog);
-  private readonly breakpoints = inject(BreakpointObserver);
   protected readonly access = inject(OwnerAccessStore);
   protected readonly kitchens = inject(KitchenStore);
 
@@ -154,11 +153,8 @@ export class OwnerShellComponent {
     });
   }
 
-  /** A sheet on a phone, a window in the middle on a wider screen (DESIGN.md §5.3). */
   protected openAccount(): void {
-    const config = { ariaLabel: 'Your account' };
-    if (this.breakpoints.isMatched(RAIL_WIDTH)) this.dialogs.openModal(AccountDialogComponent, config);
-    else this.dialogs.openSheet(AccountDialogComponent, config);
+    this.dialogs.open(AccountDialogComponent, { ariaLabel: 'Your account' });
   }
 
   protected choose(id: number): void {
