@@ -37,6 +37,7 @@ test('validation runs every app\'s unit tests, the client checks and every produ
     'npm run api:verify',
     'npm run test:build-tools',
     'npm run test:e2e-delivery-support',
+    'npm run test:e2e-owner-support',
     'npx ng test core-config --watch=false',
     'npx ng test core-auth --watch=false',
     'npx ng test core-http --watch=false',
@@ -82,4 +83,14 @@ test('the live job runs the Delivery suite with the agent password from secrets 
   assert.match(live, /E2E_AGENT_PASSWORD: \$\{\{ secrets\.E2E_AGENT_PASSWORD \}\}/u);
   assert.match(live, /https:\/\/localhost:7225\/health/u, 'live job does not probe the Delivery API');
   assert.match(live, /http:\/\/localhost:4300\/assets\/config\.json/u, 'live job does not probe the Delivery app');
+});
+
+test('the live job runs the Owner suite with the owner password from secrets only', () => {
+  const live = jobBlock(readFileSync(workflowPath, 'utf8'), 'live-e2e');
+  const commands = runs(live);
+  assert.ok(commands.includes('npm run e2e:owner:preflight'), 'live job does not run the Owner preflight');
+  assert.ok(commands.includes('npm run e2e:owner'), 'live job does not run the Owner suite');
+  assert.match(live, /E2E_OWNER_PASSWORD: \$\{\{ secrets\.E2E_OWNER_PASSWORD \}\}/u);
+  assert.match(live, /https:\/\/localhost:7410\/api\/owner\/restaurants/u, 'live job does not probe the Owner API');
+  assert.match(live, /http:\/\/localhost:4500\/assets\/config\.json/u, 'live job does not probe the Owner app');
 });
