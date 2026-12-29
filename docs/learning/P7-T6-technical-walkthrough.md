@@ -2,7 +2,7 @@
 
 Ticket: [frontend #91](https://github.com/engakhattab/talabat-frontend/issues/91) · Spec:
 [`specs/009-restaurant-owner-app/design.md`](../../specs/009-restaurant-owner-app/design.md) (D14, D15, D27 to D31, tests 36 to
-41) · Boards: [33](../design/otlob-2026-12/33-owner-hours-pause-history.webp),
+41) · Boards: [33](../design/otlob-2026-12/33-owner-hours-and-history.webp),
 [38](../design/otlob-2026-12/38-owner-phone-and-upright-tablet.webp),
 [39](../design/otlob-2026-12/39-owner-dishes-past-orders-and-windows.webp)
 
