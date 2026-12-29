@@ -129,8 +129,8 @@ describe('Order bar and sound', () => {
   describe('the line around the ticket', () => {
     const pointedAt = (app: App): string[] =>
       Array.from(app.root.querySelectorAll('article[data-pointed="true"] h3')).map((heading) => heading.id);
-    const isRed = (app: App, id: number): boolean =>
-      app.root.querySelector(`#order-${id}`)?.closest('article')?.dataset['urgent'] === 'true';
+    const urgent = (app: App, id: number): string | undefined =>
+      app.root.querySelector(`#order-${id}`)?.closest('article')?.dataset['urgent'];
     const twoOrders = () => of([order(41), order(42)]);
 
     it('stands around the order of the bar only, for two seconds', async () => {
@@ -180,18 +180,18 @@ describe('Order bar and sound', () => {
     it('is red from the last three minutes on, also when late', async () => {
       const app = await open({ orders: () => of([order(41, { acceptanceDeadline: inSeconds(182) }), order(42)]) });
       await app.press('Show 41');
-      expect(isRed(app, 41)).toBe(false);
+      expect(urgent(app, 41)).toBe('false');
 
       await wait(app, 3);
       await app.press('Show 41');
       expect(pointedAt(app)).toEqual(['order-41']);
-      expect(isRed(app, 41)).toBe(true);
-      expect(isRed(app, 42)).toBe(false);
+      expect(urgent(app, 41)).toBe('true');
+      expect(urgent(app, 42)).toBe('false');
 
       await wait(app, 200);
       await app.press('Show 41');
       expect(pointedAt(app)).toEqual(['order-41']);
-      expect(isRed(app, 41)).toBe(true);
+      expect(urgent(app, 41)).toBe('true');
     });
 
     it('leaves with an answered order, and the next one gets its own two seconds', async () => {
@@ -211,17 +211,16 @@ describe('Order bar and sound', () => {
 
     it('leaves no timer behind when the person leaves the board', async () => {
       const app = await open({ orders: twoOrders });
-      const clear = vi.spyOn(globalThis, 'clearTimeout');
-      const set = vi.spyOn(globalThis, 'setTimeout');
-      await app.press('Show 41');
-      const line = set.mock.results[set.mock.calls.findIndex(([, time]) => time === 2000)]?.value;
-      expect(line).toBeDefined();
-
       await app.goTo('/menu');
-      expect(clear).toHaveBeenCalledWith(line);
+      const timers = vi.getTimerCount();
 
-      await app.goTo('/orders');
-      expect(pointedAt(app)).toEqual([]);
+      await app.press('Show 41');
+      expect(pointedAt(app)).toEqual(['order-41']);
+      await app.goTo('/menu');
+      // The focus on the ticket leaves an event of the test browser for the next moment.
+      await wait(app, 0.1);
+
+      expect(vi.getTimerCount()).toBe(timers);
     });
   });
 

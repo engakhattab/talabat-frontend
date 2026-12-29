@@ -5,6 +5,7 @@ import { OwnerActiveOrderResponse } from '@talabat/api-owner';
 import { ButtonComponent, FixedNumberComponent, OrderRingComponent, OrderRingSegments, OrderRingState, TicketComponent } from '@talabat/shared-ui';
 import { MoneyPipe, formatDateTime } from '@talabat/shared-util';
 
+import { isUrgent } from '../../core/orders/is-urgent';
 import { OrderStep } from '../../core/orders/order-step';
 import { RefusalStep } from '../../core/orders/refusal-step';
 import { waitingTime } from '../../core/orders/waiting-time';
@@ -327,7 +328,7 @@ export class OrderTicketComponent {
     this.order().fulfillmentStatus === 'AwaitingRestaurant' ? waitingTime(this.order(), this.now()) : null,
   );
   /** The last three minutes, and after the deadline. */
-  protected readonly urgent = computed(() => (this.waiting()?.state ?? 'waiting') !== 'waiting');
+  protected readonly urgent = computed(() => isUrgent(this.waiting()));
   protected readonly agent = computed(() => agentProgress(this.order()));
 
   protected readonly ring = computed<Ring>(() => {

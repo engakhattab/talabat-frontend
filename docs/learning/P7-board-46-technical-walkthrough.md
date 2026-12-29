@@ -35,6 +35,8 @@ No request goes to the backend, and the loading, error, empty and data states of
   the page knows that exactly one ticket has the line, and when that ticket is on the screen.
 - `features/orders/order-ticket.component.ts` (changed): the input `pointed`, the computed `urgent`, and the line. The
   ticket still only shows what it is given.
+- `core/orders/is-urgent.ts` (new): when an order is urgent. `WaitingOrders` (the bar) and the ticket (the line) both ask it, so
+  they can't turn red at different moments. It is in `core`, because the layout and a feature use it.
 - `order-bar-and-sound.spec.ts` (changed): nine tests through the real routes, stores and pages.
 - `DESIGN.md` and the design report (changed): they no longer say that this isn't built.
 
@@ -63,6 +65,9 @@ Nothing changed in the shared `tal-ticket`: the Customer and Delivery apps have 
 2. `test(owner)`: nine tests that fail, because no ticket has a line.
 3. `feat(owner)`: the line. The nine tests pass.
 4. `docs`: the design documents say that it is built, and this walkthrough.
+
+5. `refactor(owner)`: what the code review found. The bar and the line share one rule for red, and the test of the timer counts
+   the timers that are left, so it doesn't know how the page stops its own.
 
 The tests run without a real layout, so sizes, colours, the fade and the taps were measured in Chromium with stubbed API
 answers: at 320, 768 and 1280px, right to left, late, and with reduced motion.
