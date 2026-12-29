@@ -1,5 +1,6 @@
 import { FulfillmentReasonCode } from '@talabat/api-owner';
 
+import { REASON_WORDS } from '../../core/orders/reason-words';
 import { RefusalStep } from '../../core/orders/refusal-step';
 
 interface ReasonChoice {
@@ -7,16 +8,10 @@ interface ReasonChoice {
   readonly label: string;
 }
 
-const RAN_OUT: ReasonChoice = { code: 'ItemsUnavailable', label: 'A dish ran out' };
-const OTHER: ReasonChoice = { code: 'Other', label: 'Another reason' };
+const choice = (code: FulfillmentReasonCode): ReasonChoice => ({ code, label: REASON_WORDS[code] });
 
 /** The codes the server allows for each action, and no other (backend `FulfillmentReasons.Reject`, `RestaurantCancel`). */
 export const REFUSAL_REASONS: Readonly<Record<RefusalStep, readonly ReasonChoice[]>> = {
-  reject: [
-    RAN_OUT,
-    { code: 'RestaurantBusy', label: 'Too busy right now' },
-    { code: 'RestaurantClosing', label: 'We are closing' },
-    OTHER,
-  ],
-  cancel: [RAN_OUT, { code: 'KitchenIssue', label: 'A problem in the kitchen' }, OTHER],
+  reject: [choice('ItemsUnavailable'), choice('RestaurantBusy'), choice('RestaurantClosing'), choice('Other')],
+  cancel: [choice('ItemsUnavailable'), choice('KitchenIssue'), choice('Other')],
 };

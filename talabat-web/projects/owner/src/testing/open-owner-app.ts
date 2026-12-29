@@ -5,15 +5,19 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import {
   AddProductRequestParams,
   CancelOrderRequestParams,
+  GetOrderHistoryRequestParams,
   OrdersApiService,
   OwnedRestaurantDetailsResponse,
   OwnedRestaurantResponse,
   OwnerActiveOrderResponse,
+  OwnerOrderHistoryResponse,
   OwnerOrderResponse,
   ProductResponse,
   ProductsApiService,
   RejectOrderRequestParams,
   RestaurantsApiService,
+  UpdateDescriptionRequestParams,
+  UpdateOpeningHoursRequestParams,
   UpdateProductRequestParams,
 } from '@talabat/api-owner';
 import { AUTH_APP_OPTIONS, AuthError, AuthStore, AuthUser } from '@talabat/core-auth';
@@ -47,7 +51,7 @@ export function detailsOf(kitchen: OwnedRestaurantResponse): OwnedRestaurantDeta
   };
 }
 
-/** What the server answers to a change. The app reads everything again and never uses the body. */
+/** What the server answers to a change. The app reads it again, and ignores a body that isn't the changed thing. */
 type ChangeAnswer = () => Observable<unknown>;
 
 /**
@@ -65,6 +69,11 @@ export async function openOwnerApp(setup: {
   readonly startCooking?: ChangeAnswer;
   readonly ready?: ChangeAnswer;
   readonly resume?: ChangeAnswer;
+  readonly pause?: ChangeAnswer;
+  readonly saveHours?: (request: UpdateOpeningHoursRequestParams) => Observable<OwnedRestaurantDetailsResponse>;
+  readonly saveDescription?: (request: UpdateDescriptionRequestParams) => Observable<OwnedRestaurantDetailsResponse>;
+  /** The past orders. Without this there are none. */
+  readonly history?: (request: GetOrderHistoryRequestParams) => Observable<OwnerOrderHistoryResponse>;
   readonly reject?: ChangeAnswer;
   readonly cancel?: ChangeAnswer;
   /** The menu. Without this it is empty. */
@@ -102,6 +111,13 @@ export async function openOwnerApp(setup: {
     getActiveOrders: vi.fn(setup.orders ?? (() => of<OwnerActiveOrderResponse[]>([]))),
     getMyRestaurant: vi.fn(setup.restaurant ?? (() => of(detailsOf(CAIRO_GRILL)))),
     resumeRestaurant: change<{ restaurantId: number }>(setup.resume),
+    pauseRestaurant: change<{ restaurantId: number }>(setup.pause),
+    updateOpeningHours: vi.fn(setup.saveHours ?? ((): Observable<OwnedRestaurantDetailsResponse> => EMPTY)),
+    updateDescription: vi.fn(setup.saveDescription ?? ((): Observable<OwnedRestaurantDetailsResponse> => EMPTY)),
+    getOrderHistory: vi.fn(
+      setup.history ??
+        ((): Observable<OwnerOrderHistoryResponse> => of({ items: [], page: 1, pageSize: 20, totalCount: 0 })),
+    ),
   };
   const ordersApi = {
     acceptOrder: change<{ orderId: number }>(setup.accept),

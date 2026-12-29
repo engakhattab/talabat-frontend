@@ -310,7 +310,7 @@ export class MenuPage {
 
   private readonly params = toSignal(inject(ActivatedRoute).paramMap, { requireSync: true });
   /** The connection is lost: the last menu stays, and nothing can be pressed (D31). */
-  protected readonly stale = computed(() => this.orders.staleSince() !== null);
+  protected readonly stale = this.orders.stale;
 
   /** The person closed the form of an empty menu. */
   private readonly dismissed = linkedSignal({ source: this.kitchens.activeId, computation: () => false });
