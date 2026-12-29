@@ -1,5 +1,5 @@
 import { Dialog } from '@angular/cdk/dialog';
-import { Component, ElementRef, computed, effect, inject, viewChild } from '@angular/core';
+import { Component, ElementRef, computed, effect, inject, untracked, viewChild } from '@angular/core';
 import { IsActiveMatchOptions, Router, RouterLink, RouterOutlet, isActive } from '@angular/router';
 import { AuthStore } from '@talabat/core-auth';
 import { ButtonComponent, LogoComponent, StatusChipComponent } from '@talabat/shared-ui';
@@ -271,9 +271,14 @@ export class OwnerShellComponent {
   constructor() {
     // They work by themselves, on every page.
     inject(KitchenSounds);
-    // An open window belongs to a page that is no longer there.
+    // An open window belongs to a kitchen, or a session, that is no longer there.
+    let kitchenBefore: number | null = null;
     effect(() => {
-      if (this.access.refused() || this.sessionEnded()) this.windows.closeAll();
+      const kitchen = this.kitchens.activeId();
+      // Choosing another kitchen keeps the account window, where it is chosen.
+      const lost = kitchenBefore !== null && !this.kitchens.kitchens().some(({ id }) => id === kitchenBefore);
+      if (lost || this.access.refused() || this.sessionEnded()) untracked(() => this.windows.closeAll());
+      kitchenBefore = kitchen;
     });
     // The button the person pressed is gone when the page opens, and the keyboard focus with it.
     effect(() => {

@@ -30,13 +30,13 @@ interface Board {
   readonly orders: readonly OwnerActiveOrderResponse[] | null;
   /** When `orders` were read. */
   readonly readAt: Date | null;
-  /** The last read failed. */
-  readonly failed: boolean;
+  /** When the reads began to fail. Null after a good one. */
+  readonly failedAt: Date | null;
   /** The last read was the first good one after a failure, a few seconds ago. */
   readonly back: boolean;
 }
 
-const UNREAD: Board = { orders: null, readAt: null, failed: false, back: false };
+const UNREAD: Board = { orders: null, readAt: null, failedAt: null, back: false };
 
 /**
  * The active orders of this device's kitchen (specs/009 D13 to D15, D23, D31). It lives in `core`, because every page
@@ -70,13 +70,19 @@ export class ActiveOrdersStore {
 
   readonly orders = computed(() => this.board().orders);
   /** There is nothing to show, because no read has succeeded yet and the last one failed. */
-  readonly unreadable = computed(() => this.board().orders === null && this.board().failed);
-  /** Set while the connection is lost: the time of the orders that are still shown. */
-  readonly staleSince = computed(() => (this.board().failed ? this.board().readAt : null));
-  /** Old orders are shown, so nothing on any page can be sent (D31). */
+  readonly unreadable = computed(() => this.board().orders === null && this.connectionLost());
+  /** Set while the connection is lost: the time of the orders that are still shown, or of the first failure without any. */
+  readonly staleSince = computed(() => {
+    const { readAt, failedAt } = this.board();
+    return failedAt === null ? null : (readAt ?? failedAt);
+  });
+  /** The orders are old or missing, so nothing on any page can be sent (D31). */
   readonly stale = computed(() => this.staleSince() !== null);
-  readonly connectionLost = computed(() => this.board().failed);
+  readonly connectionLost = computed(() => this.board().failedAt !== null);
   readonly backAgain = computed(() => this.board().back);
+  private readonly reconnectCount = signal(0);
+  /** Goes up when the connection is back, so an open page knows that it has to read its own data again. */
+  readonly reconnects = this.reconnectCount.asReadonly();
   readonly running = this.runningSteps.asReadonly();
   /** The orders whose last step didn't reach the server, or was refused, and that haven't moved since. */
   readonly failedOrders = computed<ReadonlySet<number>>(() => {
@@ -111,7 +117,7 @@ export class ActiveOrdersStore {
    * step that failed is never repeated. Resolves with the order when somebody else was faster, otherwise with null.
    */
   async take(order: OwnerActiveOrderResponse, step: OrderStep): Promise<OvertakenStep | null> {
-    if (this.runningSteps().has(order.id) || this.board().failed) return null;
+    if (this.runningSteps().has(order.id) || this.connectionLost()) return null;
     this.runningSteps.update((running) => new Set(running).add(order.id));
     this.setFailed(order, false);
     let overtaken: OvertakenStep | null = null;
@@ -191,8 +197,10 @@ export class ActiveOrdersStore {
 
   private showOrders(orders: readonly OwnerActiveOrderResponse[]): void {
     const before = this.board();
-    const back = before.back || (before.failed && before.orders !== null);
-    this.board.set({ orders, readAt: new Date(), failed: false, back });
+    const reconnected = before.failedAt !== null;
+    const back = before.back || reconnected;
+    this.board.set({ orders, readAt: new Date(), failedAt: null, back });
+    if (reconnected) this.reconnectCount.update((count) => count + 1);
     if (back && this.backTimer === null) {
       this.backTimer = setTimeout(() => {
         this.backTimer = null;
@@ -204,7 +212,9 @@ export class ActiveOrdersStore {
 
   private keepOldOrders(error: unknown): void {
     this.clearBackTimer();
-    this.board.update((board) => ({ ...board, failed: true, back: false }));
+    // The read was refused because the session has ended, which is not a lost connection.
+    if (this.kitchens.activeId() === null) return;
+    this.board.update((board) => ({ ...board, failedAt: board.failedAt ?? new Date(), back: false }));
     this.scheduler.settled({ ok: false });
     // The kitchen may belong to someone else now. The list says so, and the shell asks again or leaves.
     if (isOwnerError(error) && error.code === OwnerErrorCode.RestaurantNotFound) this.kitchens.reload();

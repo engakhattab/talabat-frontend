@@ -233,7 +233,8 @@ describe('Saying no to an order', () => {
 
       // The window lies over the menu now, which must not keep the dish on.
       app.productsApi.getProducts.mockImplementation(() => of([dish(1, 'Mixed Grill Plate', false)]));
-      await app.press('Mixed Grill Plate');
+      app.dialog()?.querySelector<HTMLElement>('[role="switch"]')?.click();
+      await app.settle();
       await app.press('Done');
       expect(app.root.querySelector('main [role="switch"]')?.getAttribute('aria-checked')).toBe('false');
     });
