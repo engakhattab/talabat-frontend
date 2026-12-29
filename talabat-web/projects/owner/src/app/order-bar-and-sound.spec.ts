@@ -4,7 +4,7 @@ import { NEVER, of } from 'rxjs';
 import { NOW, inSeconds, offline, order, reads } from '../testing/kitchen-orders';
 import { CAIRO_GRILL, DOKKI, openOwnerApp } from '../testing/open-owner-app';
 
-/** The order bar and every sound (specs/009 D19, D20, D30, D31; boards 30, 31, 38 and 39; test catalogue 26 to 30). */
+/** The order bar and every sound (specs/009 D19, D20, D30, D31; boards 30, 31, 38, 39 and 46; test catalogue 26 to 30). */
 describe('Order bar and sound', () => {
   type Setup = Parameters<typeof openOwnerApp>[0];
   type App = Awaited<ReturnType<typeof openOwnerApp>>;
@@ -122,6 +122,106 @@ describe('Order bar and sound', () => {
         expect(app.root.querySelector('main button[aria-pressed="true"]')?.textContent).toContain('New');
         expect(document.activeElement?.id).toBe('order-41');
       }
+    });
+  });
+
+  /** Board 46: "Show" puts a line around the ticket for two seconds. */
+  describe('the line around the ticket', () => {
+    const pointedAt = (app: App): string[] =>
+      Array.from(app.root.querySelectorAll('article[data-pointed="true"] h3')).map((heading) => heading.id);
+    const isRed = (app: App, id: number): boolean =>
+      app.root.querySelector(`#order-${id}`)?.closest('article')?.dataset['urgent'] === 'true';
+    const twoOrders = () => of([order(41), order(42)]);
+
+    it('stands around the order of the bar only, for two seconds', async () => {
+      const app = await open({ orders: twoOrders });
+      expect(pointedAt(app)).toEqual([]);
+
+      await app.press('Show 41');
+      expect(pointedAt(app)).toEqual(['order-41']);
+      await wait(app, 1.9);
+      expect(pointedAt(app)).toEqual(['order-41']);
+      await wait(app, 0.2);
+      expect(pointedAt(app)).toEqual([]);
+    });
+
+    it('starts its two seconds again at a second tap, and comes back after it went away', async () => {
+      const app = await open({ orders: twoOrders });
+
+      await app.press('Show 41');
+      await wait(app, 1.5);
+      await app.press('Show 41');
+      await wait(app, 1.5);
+      expect(pointedAt(app)).toEqual(['order-41']);
+      await wait(app, 0.6);
+      expect(pointedAt(app)).toEqual([]);
+
+      await app.press('Show 41');
+      expect(pointedAt(app)).toEqual(['order-41']);
+    });
+
+    it.each(['/menu', '/history', '/hours'])('is there when the board opens from %s', async (url) => {
+      const app = await open({ orders: twoOrders }, url);
+
+      await app.press('Show 41');
+
+      expect(pointedAt(app)).toEqual(['order-41']);
+    });
+
+    it('is there when a narrow screen shows another column', async () => {
+      const app = await open({ orders: () => of([order(41), order(35, { fulfillmentStatus: 'Preparing' })]) });
+      await app.press('Kitchen');
+
+      await app.press('Show 41');
+
+      expect(pointedAt(app)).toEqual(['order-41']);
+    });
+
+    it('is red from the last three minutes on, also when late', async () => {
+      const app = await open({ orders: () => of([order(41, { acceptanceDeadline: inSeconds(182) }), order(42)]) });
+      await app.press('Show 41');
+      expect(isRed(app, 41)).toBe(false);
+
+      await wait(app, 3);
+      await app.press('Show 41');
+      expect(pointedAt(app)).toEqual(['order-41']);
+      expect(isRed(app, 41)).toBe(true);
+      expect(isRed(app, 42)).toBe(false);
+
+      await wait(app, 200);
+      await app.press('Show 41');
+      expect(pointedAt(app)).toEqual(['order-41']);
+      expect(isRed(app, 41)).toBe(true);
+    });
+
+    it('leaves with an answered order, and the next one gets its own two seconds', async () => {
+      const answered = order(41, { fulfillmentStatus: 'Accepted' });
+      const app = await open({ orders: reads([order(41), order(42)], [answered, order(42)]) });
+      await app.press('Show 41');
+      await wait(app, 1);
+      await app.press('Accept');
+      expect(pointedAt(app)).toEqual([]);
+
+      await app.press('Show 42');
+      await wait(app, 1.5);
+      expect(pointedAt(app)).toEqual(['order-42']);
+      await wait(app, 0.6);
+      expect(pointedAt(app)).toEqual([]);
+    });
+
+    it('leaves no timer behind when the person leaves the board', async () => {
+      const app = await open({ orders: twoOrders });
+      const clear = vi.spyOn(globalThis, 'clearTimeout');
+      const set = vi.spyOn(globalThis, 'setTimeout');
+      await app.press('Show 41');
+      const line = set.mock.results[set.mock.calls.findIndex(([, time]) => time === 2000)]?.value;
+      expect(line).toBeDefined();
+
+      await app.goTo('/menu');
+      expect(clear).toHaveBeenCalledWith(line);
+
+      await app.goTo('/orders');
+      expect(pointedAt(app)).toEqual([]);
     });
   });
 
