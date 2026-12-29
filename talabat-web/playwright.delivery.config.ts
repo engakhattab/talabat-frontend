@@ -54,7 +54,8 @@ export default defineConfig({
       use: {
         browserName: 'chromium',
         baseURL: DELIVERY_SPA_URL,
-        trace: 'retain-on-failure',
+        // A trace records what is typed and every token, and CI uploads its failures from a public repository.
+        trace: process.env['CI'] ? 'off' : 'retain-on-failure',
         screenshot: 'only-on-failure',
         video: 'off',
         ignoreHTTPSErrors: true,

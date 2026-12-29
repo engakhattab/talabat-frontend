@@ -49,12 +49,14 @@ export default defineConfig({
       use: {
         browserName: 'chromium',
         baseURL: OWNER_SPA_URL,
-        trace: 'retain-on-failure',
+        // A trace records what is typed and every token, and CI uploads its failures from a public repository.
+        trace: process.env['CI'] ? 'off' : 'retain-on-failure',
         screenshot: 'only-on-failure',
         video: 'off',
         ignoreHTTPSErrors: true,
         // A step that can't be done fails soon, not at the end of the test.
         actionTimeout: 20_000,
+        navigationTimeout: 30_000,
       },
     },
   ],

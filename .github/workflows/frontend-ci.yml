@@ -205,7 +205,8 @@ jobs:
 
       - name: Owner E2E execution
         run: npm run e2e:owner
-        timeout-minutes: 10
+        # Longer than the suite can take: a killed step would not put the kitchen back.
+        timeout-minutes: 30
         env:
           E2E_CUSTOMER_EMAIL: ${{ secrets.E2E_CUSTOMER_EMAIL }}
           E2E_CUSTOMER_PASSWORD: ${{ secrets.E2E_CUSTOMER_PASSWORD }}
@@ -216,8 +217,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: frontend-e2e-failure
-          path: |
-            talabat-web/playwright-report/
-            talabat-web/test-results/
+          # Not the HTML report: it shows the value of every step, so also the typed passwords.
+          path: talabat-web/test-results/
           retention-days: 3
           if-no-files-found: ignore

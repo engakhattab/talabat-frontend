@@ -85,6 +85,14 @@ test('the live job runs the Delivery suite with the agent password from secrets 
   assert.match(live, /http:\/\/localhost:4300\/assets\/config\.json/u, 'live job does not probe the Delivery app');
 });
 
+test('the live job uploads nothing that holds a typed password or a token', () => {
+  assert.doesNotMatch(jobBlock(readFileSync(workflowPath, 'utf8'), 'live-e2e'), /playwright-report/u);
+  for (const config of ['playwright.config.ts', 'playwright.delivery.config.ts', 'playwright.owner.config.ts']) {
+    const text = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', config), 'utf8');
+    assert.match(text, /trace: process\.env\['CI'\] \? 'off'/u, `${config} records a trace in CI`);
+  }
+});
+
 test('the live job runs the Owner suite with the owner password from secrets only', () => {
   const live = jobBlock(readFileSync(workflowPath, 'utf8'), 'live-e2e');
   const commands = runs(live);
