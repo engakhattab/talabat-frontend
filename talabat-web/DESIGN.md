@@ -329,7 +329,7 @@ behaviour is in [`specs/009-restaurant-owner-app/design.md`](../specs/009-restau
 - The order bar is `aubergine`, and `hibiscus` for the last three minutes and when late.
 - **"Show" points at the order** (board [46](../docs/design/otlob-2026-12/46-owner-show-points-at-the-order.webp)): a 5px
   line, 4px away from the ticket, for two seconds, then it fades. It has the colour of the order bar. It covers no button
-  and moves nothing, and a second tap starts it again. Not built yet.
+  and moves nothing, and a second tap starts it again.
 - **Strips** sit under the order bar, one at a time: a lost connection (`saffron`), then paused (`night`), then sound off
   (`saffron`).
 - The account button is an icon. Identity sends no name to take a letter from.

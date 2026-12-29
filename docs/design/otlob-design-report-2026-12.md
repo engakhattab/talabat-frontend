@@ -352,7 +352,7 @@ Approved on 28 December 2026.
 ![A line around order 43 after a tap on Show, how it fades, and a red one around a late
 order](otlob-2026-12/46-owner-show-points-at-the-order.webp)
 
-Approved on 29 December 2026. It isn't built yet.
+Approved on 29 December 2026.
 
 - **Without it, "Show" can look broken.** When the order is already on the screen, nothing visible happens.
 - **A line, not a blink or a jump.** No button moves away from the cook's finger, and "Accept" works while it shows.
