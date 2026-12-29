@@ -90,6 +90,8 @@ npm run api:verify
 npm run e2e:preflight
 npm run e2e:delivery:preflight
 npm run e2e:delivery
+npm run e2e:owner:preflight
+npm run e2e:owner
 ```
 
 - Library test targets: `core-config`, `core-auth`, `core-http`, `shared-ui`, `shared-util` (Vitest via
@@ -105,10 +107,11 @@ npm run e2e:delivery
 - Playwright E2E (`e2e/`) needs the backend running and credentials in `E2E_CUSTOMER_EMAIL` / `E2E_CUSTOMER_PASSWORD`
   (never commit them); endpoints are overridable with `E2E_IDENTITY_ORIGIN`, `E2E_CUSTOMER_API_ORIGIN`, `E2E_SPA_URL`.
   The Delivery suite (`e2e-delivery/`, `playwright.delivery.config.ts`) also needs `E2E_AGENT_PASSWORD`; its browserless
-  helper tests run with `npm run test:e2e-delivery-support`. The runbook for both is
+  helper tests run with `npm run test:e2e-delivery-support`. The Owner suite (`e2e-owner/`, `playwright.owner.config.ts`,
+  `npm run test:e2e-owner-support`) needs `E2E_OWNER_PASSWORD` and the Customer app too. The runbook for all three is
   `talabat-web/docs/customer-release-runbook.md`.
 - CI: `.github/workflows/frontend-ci.yml` (staged unit tests for every library and app, tooling tests, Delivery
-  E2E support tests, client verify, the three prod builds). Its `live-e2e` job runs
+  and Owner E2E support tests, client verify, the three prod builds). Its `live-e2e` job runs
   only on manual dispatch and merely probes already-running services — it does not start the backend or SPA.
 - GitHub: use `gh` (logged in as `engakhattab`); if Bash cannot find it, use `"/c/Program Files/GitHub CLI/gh.exe"`.
   If its GraphQL calls (`gh pr create`, `gh pr checks`, `gh issue view`) time out from this machine, use the REST API

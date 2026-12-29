@@ -195,11 +195,47 @@ What the suite does, in order (serial: the agent holds one active delivery at a 
 Artifacts go to `playwright-report/delivery/` and `test-results/delivery/` (both git-ignored). Failures attach a
 sanitized network summary in which `code`, `state` and `session_state` are redacted.
 
+## Restaurant Owner E2E suite (Phase 7, specs/009 tests 42 to 46)
+
+`playwright.owner.config.ts` with the specs in `e2e-owner/`, built like the Delivery suite:
+
+- `support` runs `npm run test:e2e-owner-support`: browserless tests of the suite's own helpers. CI runs them on every push.
+- `chromium` runs `npm run e2e:owner:preflight`, then `npm run e2e:owner`. Manually only.
+
+The owner cooks what a customer orders, so the suite needs both apps:
+
+| Service | Required URL | Readiness proof |
+|---|---|---|
+| Owner SPA | `http://localhost:4500` | `/assets/config.json` names Identity :7237, the Owner API :7410 and `talabat-owner-spa` |
+| Customer SPA | `http://localhost:4200` | `/assets/config.json` |
+| Identity | `https://localhost:7237` | `/.well-known/openid-configuration` |
+| Owner API | `https://localhost:7410` | `/api/owner/restaurants` answers 401 without a token (it has no `/health`) |
+| Customer API | `https://localhost:7056` | `/health` |
+
+Start the backend hosts one at a time, or build them first and use `dotnet run --no-build`, because concurrent builds lock
+shared assemblies. Secrets come only from the environment: `E2E_CUSTOMER_EMAIL` (it must contain `e2e`),
+`E2E_CUSTOMER_PASSWORD` and `E2E_OWNER_PASSWORD`. `prepare` **sets** these passwords on the marker-owned test accounts, so any
+strong value works, and the last run decides.
+
+What it does:
+
+1. Each spec file runs `prepare`, remembers the opening hours of the test owner's kitchen and opens it all day, because the
+   kitchen's clock is Cairo's. `afterAll` puts the hours back, also after a failed test.
+2. `owner-kitchen.spec.ts` is tests 42 to 45: an order from New to the Hand-over, a rejection and a cancellation as the customer
+   sees them, one dish of its own, and the pause with the hours.
+3. `owner-pages.spec.ts` is test 46: every page and the main windows at eight sizes, with an accessibility scan at 320 and
+   1280px. The pictures are in `test-results/owner-pages/` (git-ignored).
+
+**If `afterAll` itself fails,** the kitchen keeps the test's hours, and the next run would take them for the real ones. Put them
+back on the Hours page first. The seeded hours of Cairo Grill are 10:00 to 23:00.
+
+The suite never touches an order it didn't place, and it leaves ended orders and one *Removed* dish per run.
+
 ## CI timing/failure convention (`.github/workflows/frontend-ci.yml`)
 
-- Fast PR validation runs one named step per stage. The stages are `Stage openapi-tools`, `Stage generated-client verify` (both clients), one per library, `Stage customer tests`, `Stage production build and bundle audit`, `Stage build-tools tests` (which includes the workflow test `tools/frontend-ci.test.mjs`), `Stage delivery E2E support tests`, `Stage delivery tests` and `Stage delivery production build and bundle audit`. No aggregate `verify` wrapper exists.
+- Fast PR validation runs one named step per stage. The stages are `Stage openapi-tools`, `Stage generated-client verify` (both clients), one per library, `Stage customer tests`, `Stage production build and bundle audit`, `Stage build-tools tests` (which includes the workflow test `tools/frontend-ci.test.mjs`), `Stage delivery E2E support tests`, `Stage delivery tests` `Stage delivery production build and bundle audit`, `Stage owner E2E support tests`, `Stage owner tests` and `Stage owner production build and bundle audit`. No aggregate `verify` wrapper exists.
 - Every step reports name, wall-clock duration (GitHub Actions step timing), exit code, warnings, and its own stdout/stderr. A step timeout (`timeout-minutes`) identifies the failed stage directly.
-- The gated live-E2E job runs only on `workflow_dispatch`. It runs the Customer suite, then the Delivery suite (with `E2E_AGENT_PASSWORD` from secrets). It is separate, uses a shared-environment concurrency group to serialize the synthetic account, installs Chromium only, and never uploads credentials/tokens/storage state (failure artifacts are the sanitized report/trace only).
+- The gated live-E2E job runs only on `workflow_dispatch`. It runs the Customer suite, then the Delivery suite (with `E2E_AGENT_PASSWORD` from secrets) and the Owner suite (with `E2E_OWNER_PASSWORD`). It is separate, uses a shared-environment concurrency group to serialize the synthetic account, installs Chromium only, and never uploads credentials/tokens/storage state (failure artifacts are the sanitized report/trace only).
 - Local recording: run each command below independently and append exit code/duration/evidence to the stage tables.
 
 ## Performance evidence (US5, T025/T026)
