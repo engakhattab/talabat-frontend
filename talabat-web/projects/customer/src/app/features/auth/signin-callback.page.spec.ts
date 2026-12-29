@@ -1,8 +1,10 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { AuthError, AuthStore } from '@talabat/core-auth';
+import { AUTH_APP_OPTIONS, AuthError, AuthStore, OIDC_ADAPTER } from '@talabat/core-auth';
 
+import { App } from '../../app';
+import { CUSTOMER_AUTH_OPTIONS } from '../../core/auth/customer-auth-options';
 import { SigninCallbackPage } from './signin-callback.page';
 
 describe('SigninCallbackPage', () => {
@@ -11,12 +13,14 @@ describe('SigninCallbackPage', () => {
   const auth = {
     error: error.asReadonly(),
     completeSignInCallback: vi.fn<(url: string) => Promise<string>>(),
-    signIn: vi.fn<(returnUrl: string) => Promise<void>>().mockResolvedValue(undefined),
+    signIn: vi.fn<(returnUrl: string) => Promise<void>>(),
   };
 
   beforeEach(async () => {
     error.set(null);
     vi.clearAllMocks();
+    // As the real store does: a new attempt forgets the old error first.
+    auth.signIn.mockImplementation(async () => error.set(null));
     auth.completeSignInCallback.mockReturnValue(new Promise(() => undefined));
     await TestBed.configureTestingModule({
       imports: [SigninCallbackPage],
@@ -98,5 +102,75 @@ describe('SigninCallbackPage', () => {
 
     expect(fixture.nativeElement.textContent).toContain('Sign-in was not completed');
     expect(fixture.nativeElement.textContent).not.toContain('state mismatch');
+  });
+});
+
+/** The page inside the app, with the real `AuthStore`: only Identity is a double. */
+describe('A second sign-in after one that was not completed', () => {
+  const startSignIn = vi.fn<(returnUrl: string) => Promise<void>>();
+  let fixture: ComponentFixture<App>;
+
+  beforeEach(async () => {
+    startSignIn.mockReset();
+    sessionStorage.setItem('talabat.rememberedDish', JSON.stringify({ restaurantId: 7, productId: 101, quantity: 1 }));
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: 'signin-callback', component: SigninCallbackPage }]),
+        { provide: AUTH_APP_OPTIONS, useValue: CUSTOMER_AUTH_OPTIONS },
+        {
+          provide: OIDC_ADAPTER,
+          useValue: {
+            setLifecycleHandlers: vi.fn(),
+            completeSignInCallback: vi.fn().mockRejectedValue(new Error('state mismatch')),
+            clearSession: vi.fn().mockResolvedValue(undefined),
+            startSignIn,
+          },
+        },
+      ],
+    });
+    fixture = TestBed.createComponent(App);
+    await TestBed.inject(Router).navigateByUrl('/signin-callback');
+    await settle();
+  });
+
+  afterEach(() => sessionStorage.clear());
+
+  /** The answers of Identity go through several promises, which no pending task announces. */
+  async function settle(): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve));
+    await fixture.whenStable();
+  }
+
+  const text = (): string => fixture.nativeElement.textContent as string;
+
+  async function pressTryAgain(): Promise<void> {
+    const button = fixture.nativeElement.querySelector('button') as HTMLButtonElement | null;
+    if (!button) throw new Error(`no button on: ${text()}`);
+    button.click();
+    await settle();
+  }
+
+  it('says that it could not start, and keeps the button and the way back to the dish', async () => {
+    startSignIn.mockRejectedValue(new TypeError('Failed to fetch'));
+
+    await pressTryAgain();
+
+    expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain('Sign-in could not be started.');
+    expect(text()).not.toContain('Completing sign-in');
+
+    await pressTryAgain();
+    expect(startSignIn.mock.calls).toEqual([['/restaurants/7'], ['/restaurants/7']]);
+  });
+
+  it('keeps the button when Back brings the page out of the back/forward cache', async () => {
+    startSignIn.mockReturnValue(new Promise(() => undefined));
+    await pressTryAgain();
+
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    await settle();
+
+    expect(text()).toContain('Sign-in was not completed');
+    await pressTryAgain();
+    expect(startSignIn).toHaveBeenCalledTimes(2);
   });
 });

@@ -30,7 +30,8 @@ describe('Delivery agent access', () => {
       error: errorState.asReadonly(),
       isAuthenticated: () => userState() !== null,
       initialize: vi.fn().mockResolvedValue(undefined),
-      signIn: vi.fn().mockResolvedValue(undefined),
+      // As the real store does: a new attempt forgets the old error first.
+      signIn: vi.fn(async (_returnUrl: string) => errorState.set(null)),
       signOut: vi.fn().mockResolvedValue(undefined),
       completeSignInCallback: vi.fn<(url: string) => Promise<string>>(),
       completeSignOutCallback: vi.fn().mockResolvedValue(undefined),
@@ -166,6 +167,8 @@ describe('Delivery agent access', () => {
     button('Try sign-in again')?.click();
 
     expect(auth.signIn).toHaveBeenCalledExactlyOnceWith('/queue');
+    await harness.fixture.whenStable();
+    expect(button('Try sign-in again')).toBeDefined();
   });
 
   it('completes sign-out and waits for the agent to sign in again', async () => {
