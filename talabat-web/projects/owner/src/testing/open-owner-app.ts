@@ -3,11 +3,15 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import {
+  CancelOrderRequestParams,
   OrdersApiService,
   OwnedRestaurantDetailsResponse,
   OwnedRestaurantResponse,
   OwnerActiveOrderResponse,
   OwnerOrderResponse,
+  ProductResponse,
+  ProductsApiService,
+  RejectOrderRequestParams,
   RestaurantsApiService,
 } from '@talabat/api-owner';
 import { AUTH_APP_OPTIONS, AuthError, AuthStore, AuthUser } from '@talabat/core-auth';
@@ -16,6 +20,7 @@ import { EMPTY, Observable, of } from 'rxjs';
 import { routes } from '../app/app.routes';
 import { OWNER_AUTH_OPTIONS } from '../app/core/auth/owner-auth-options';
 import { OWNER_POLL_INTERVALS } from '../app/core/config/owner-poll-intervals';
+import { installFakeAudio } from './fake-audio';
 
 /** Two kitchens of one owner, as board 34 draws them. */
 export const CAIRO_GRILL: OwnedRestaurantResponse = {
@@ -43,8 +48,8 @@ export function detailsOf(kitchen: OwnedRestaurantResponse): OwnedRestaurantDeta
 type ChangeAnswer = () => Observable<unknown>;
 
 /**
- * Seam 1 of specs/009: the real routes, guards, stores and pages. Only the auth store and the generated client are
- * doubles. `user` is null for a signed-out person.
+ * Seam 1 of specs/009: the real routes, guards, stores and pages. Only the auth store, the generated client
+ * and the sound of the browser are doubles. `user` is null for a signed-out person.
  */
 export async function openOwnerApp(setup: {
   readonly user?: AuthUser | null;
@@ -57,7 +62,19 @@ export async function openOwnerApp(setup: {
   readonly startCooking?: ChangeAnswer;
   readonly ready?: ChangeAnswer;
   readonly resume?: ChangeAnswer;
+  readonly reject?: ChangeAnswer;
+  readonly cancel?: ChangeAnswer;
+  /** The menu. Without this it is empty. */
+  readonly products?: () => Observable<ProductResponse[]>;
+  readonly turnOff?: ChangeAnswer;
+  readonly turnOn?: ChangeAnswer;
+  /** The browser stays silent until the first tap, as it does after a reload. */
+  readonly soundBlocked?: boolean;
+  /** A browser that knows no sound at all. */
+  readonly soundMissing?: boolean;
 }) {
+  const audio = installFakeAudio({ blocked: setup.soundBlocked ?? false });
+  if (setup.soundMissing) vi.stubGlobal('AudioContext', undefined);
   const user = signal<AuthUser | null>(setup.user === undefined ? OWNER : setup.user);
   const error = signal<AuthError | null>(null);
   const auth = {
@@ -84,7 +101,14 @@ export async function openOwnerApp(setup: {
     acceptOrder: change<{ orderId: number }>(setup.accept),
     startPreparingOrder: change<{ orderId: number }>(setup.startCooking),
     markOrderReady: change<{ orderId: number }>(setup.ready),
+    rejectOrder: change<RejectOrderRequestParams>(setup.reject),
+    cancelOrder: change<CancelOrderRequestParams>(setup.cancel),
     getOwnedOrder: vi.fn(setup.order ?? ((): Observable<OwnerOrderResponse> => EMPTY)),
+  };
+  const productsApi = {
+    getProducts: vi.fn(setup.products ?? (() => of<ProductResponse[]>([]))),
+    markProductUnavailable: change<{ restaurantId: number; productId: number }>(setup.turnOff),
+    markProductAvailable: change<{ restaurantId: number; productId: number }>(setup.turnOn),
   };
   TestBed.configureTestingModule({
     providers: [
@@ -93,6 +117,7 @@ export async function openOwnerApp(setup: {
       { provide: AUTH_APP_OPTIONS, useValue: OWNER_AUTH_OPTIONS },
       { provide: RestaurantsApiService, useValue: restaurantsApi },
       { provide: OrdersApiService, useValue: ordersApi },
+      { provide: ProductsApiService, useValue: productsApi },
       { provide: OWNER_POLL_INTERVALS, useValue: { ordersPollMs: 10_000, restaurantPollMs: 60_000 } },
     ],
   });
@@ -125,6 +150,8 @@ export async function openOwnerApp(setup: {
     getMyRestaurants,
     restaurantsApi,
     ordersApi,
+    productsApi,
+    audio,
     router,
     root,
     settle,
