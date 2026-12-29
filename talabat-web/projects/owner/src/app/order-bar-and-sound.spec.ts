@@ -281,6 +281,20 @@ describe('Order bar and sound', () => {
       expect([...app.audio.lowTones(), ...app.audio.highTones()]).toEqual([]);
     });
 
+    it('plays neither when the read of the orders is what ends the session', async () => {
+      const app = await open({
+        orders: reads([], () => {
+          app.user.set(null);
+          return offline();
+        }),
+      });
+
+      await wait(app, 200);
+
+      expect([...app.audio.lowTones(), ...app.audio.highTones()]).toEqual([]);
+      expect(strips(app)).not.toContain('Not up to date');
+    });
+
     it('plays neither when the owner muted the sound', async () => {
       localStorage.setItem('talabat.owner.sound', 'off');
       const app = await open({ orders: reads([], offline, offline, offline, offline, []) });

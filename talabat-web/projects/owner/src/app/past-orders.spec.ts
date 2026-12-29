@@ -252,4 +252,18 @@ describe('Past orders', () => {
     expect(row(app, 158)).toBeDefined();
     expect(app.findButton('Older')?.disabled).toBe(true);
   });
+
+  it('reads the page on the screen again when the connection is back', async () => {
+    const app = await open(fiftyEight, { orders: reads([], offline, []) });
+    await app.press('Older');
+    app.restaurantsApi.getOrderHistory.mockClear();
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    await app.settle();
+    expect(app.restaurantsApi.getOrderHistory).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(20_000);
+    await app.settle();
+
+    expect(app.restaurantsApi.getOrderHistory.mock.calls.map(([{ page }]) => page)).toEqual([2]);
+  });
 });

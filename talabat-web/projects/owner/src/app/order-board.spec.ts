@@ -522,6 +522,15 @@ describe('Order board', () => {
       expect(strips(app)).toContain('Not up to date since 8:32');
     });
 
+    it('says so before the first orders of this kitchen have arrived', async () => {
+      const app = await openBoard({ orders: reads(offline, offline, []) }, '/menu');
+      expect(strips(app)).toContain('Not up to date since 8:32');
+
+      await wait(app, 60_000);
+
+      expect(strips(app)).toContain('Up to date again');
+    });
+
     it('notices a server that never answers', async () => {
       const app = await openBoard({ orders: reads([order(41)], () => NEVER) });
 
