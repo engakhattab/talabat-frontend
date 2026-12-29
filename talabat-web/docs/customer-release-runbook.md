@@ -220,16 +220,17 @@ strong value works, and the last run decides.
 What it does:
 
 1. Each spec file runs `prepare`, remembers the opening hours of the test owner's kitchen and opens it all day, because the
-   kitchen's clock is Cairo's. `afterAll` puts the hours back, also after a failed test.
+   kitchen's clock is Cairo's. `afterAll` ends the orders
+   the suite left and puts the hours and the pause back, also after a failed test.
 2. `owner-kitchen.spec.ts` is tests 42 to 45: an order from New to the Hand-over, a rejection and a cancellation as the customer
    sees them, one dish of its own, and the pause with the hours.
-3. `owner-pages.spec.ts` is test 46: every page and the main windows at eight sizes, with an accessibility scan at 320 and
+3. `owner-pages.spec.ts` is test 46: every page and the main windows in eight views, each window opened anew because a phone gets a sheet, with an accessibility scan at 320 and
    1280px. The pictures are in `test-results/owner-pages/` (git-ignored).
 
 **If `afterAll` itself fails,** the kitchen keeps the test's hours, and the next run would take them for the real ones. Put them
 back on the Hours page first. The seeded hours of Cairo Grill are 10:00 to 23:00.
 
-The suite never touches an order it didn't place, and it leaves ended orders and one *Removed* dish per run.
+The suite never touches an order it didn't place. It leaves ended orders and one *Removed* dish per run in the database.
 
 ## CI timing/failure convention (`.github/workflows/frontend-ci.yml`)
 

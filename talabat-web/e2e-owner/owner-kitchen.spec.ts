@@ -49,9 +49,11 @@ test('#42 an order is accepted, cooked and ready, and leaves the board at the Ha
     await take(page, orderId, 'Start cooking', 'In the kitchen');
     await take(page, orderId, 'Food is ready', 'On the counter');
 
-    // The agent's part. It also ends the Delivery, so the test agent is free for the next order.
-    expect(await advanceOrder(orderId, 'Delivered', credentials.customer)).toBe('Delivered');
+    // The agent's part. The food has left the kitchen, and the board with it, before the customer has it.
+    expect(await advanceOrder(orderId, 'OutForDelivery', credentials.customer)).toBe('OnTheWay');
     await expect(ticket(page, orderId)).toHaveCount(0, NEXT_READ);
+    // It also ends the Delivery, so the test agent is free for the next order.
+    expect(await advanceOrder(orderId, 'Delivered', credentials.customer)).toBe('Delivered');
 
     await openTab(page, 'History');
     await expect(pastOrder(page, orderId)).toContainText('Handed over');

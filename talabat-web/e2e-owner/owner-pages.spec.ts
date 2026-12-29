@@ -51,18 +51,45 @@ test.afterAll(async ({ browser }) => {
   if (stage) await clearStage(browser, stage);
 });
 
-/** Looks at what is on the screen in every view. `anchor` proves that the right thing is shown. */
-async function look(page: Page, testInfo: TestInfo, name: string, anchor: () => Promise<void>): Promise<void> {
-  for (const view of VIEWS) {
+interface Look {
+  readonly name: string;
+  /** Proves that the right thing is shown. */
+  readonly anchor: () => Promise<void>;
+  /** Brings it on the screen. A window is opened again in every view, because a phone gets a sheet instead. */
+  readonly open?: () => Promise<void>;
+  readonly close?: () => Promise<void>;
+  /** Only the views below this width. */
+  readonly below?: number;
+}
+
+/** Looks at what is on the screen in every view. */
+async function look(page: Page, testInfo: TestInfo, { name, anchor, open, close, below = Infinity }: Look): Promise<void> {
+  for (const view of VIEWS.filter(({ width }) => width < below)) {
     await page.setViewportSize({ width: view.width, height: view.height });
     await page.evaluate((dir) => document.documentElement.setAttribute('dir', dir), view.rtl ? 'rtl' : 'ltr');
+    await open?.();
     await anchor();
     await page.screenshot({ path: `${PICTURES}/${name}-${view.name}.png`, fullPage: true });
     const tooWide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect.soft(tooWide, `${name} scrolls sideways at ${view.name}`).toBeLessThanOrEqual(0);
     if (view.name === '320' || view.name === '1280') await assertAccessiblePage(page, testInfo, `${name}-${view.name}`);
+    await close?.();
   }
   await page.evaluate(() => document.documentElement.setAttribute('dir', 'ltr'));
+}
+
+/** The same for a window: it is opened and closed in every view. */
+async function lookAtWindow(page: Page, testInfo: TestInfo, name: string, open: () => Promise<unknown>): Promise<void> {
+  const dialog = page.getByRole('dialog');
+  await look(page, testInfo, {
+    name,
+    anchor: () => expect(dialog).toBeVisible(),
+    open: async () => void (await open()),
+    close: async () => {
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+    },
+  });
 }
 
 test('#46 every page of the kitchen', async ({ page }, testInfo) => {
@@ -80,15 +107,24 @@ test('#46 every page of the kitchen', async ({ page }, testInfo) => {
     await page.getByRole('menuitem', { name: /It’s ready now/u }).click();
     await expect(ticketIn(page, 'On the counter', ready)).toBeVisible();
 
-    await look(page, testInfo, 'orders', () => expect(ticketIn(page, 'New', waiting)).toBeVisible());
-    await openRefusal(page, waiting, 'reject');
-    await look(page, testInfo, 'orders-reject', () => expect(page.getByRole('dialog')).toBeVisible());
-    await page.keyboard.press('Escape');
-
+    await look(page, testInfo, { name: 'orders', anchor: () => expect(ticketIn(page, 'New', waiting)).toBeVisible() });
+    // Below 1024px the board shows one column at a time.
+    for (const [name, tab, column, id] of [
+      ['orders-counter', /counter/iu, 'On the counter', ready],
+      ['orders-kitchen', /kitchen/iu, 'In the kitchen', cooking],
+    ] as const) {
+      await look(page, testInfo, {
+        name,
+        below: 1024,
+        open: () => page.getByRole('main').getByRole('button', { name: tab }).click(),
+        anchor: () => expect(ticketIn(page, column, id)).toBeVisible(),
+      });
+    }
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await page.getByRole('main').getByRole('button', { name: /^New\b/u }).click();
+    await lookAtWindow(page, testInfo, 'orders-reject', () => openRefusal(page, waiting, 'reject'));
+    await lookAtWindow(page, testInfo, 'account', () => page.getByRole('button', { name: 'Your account' }).click());
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.getByRole('button', { name: 'Your account' }).click();
-    await look(page, testInfo, 'account', () => expect(page.getByRole('dialog')).toBeVisible());
-    await page.keyboard.press('Escape');
 
     // The board is the way to end them, and the History page then has them.
     await refuse(page, waiting, 'reject', 'Too busy right now', 'Made by the gate suite');
@@ -98,25 +134,24 @@ test('#46 every page of the kitchen', async ({ page }, testInfo) => {
     await open('/menu');
     const dish = page.getByRole('main').getByRole('listitem').getByRole('link').first();
     await expect(dish).toBeVisible();
-    await look(page, testInfo, 'menu', () => expect(dish).toBeVisible());
+    await look(page, testInfo, { name: 'menu', anchor: () => expect(dish).toBeVisible() });
     const dishPath = (await dish.getAttribute('href')) ?? '';
     await open('/menu/new');
-    await look(page, testInfo, 'menu-new', () => expect(page.getByLabel('Price')).toBeVisible());
+    await look(page, testInfo, { name: 'menu-new', anchor: () => expect(page.getByLabel('Price')).toBeVisible() });
     await open(dishPath);
-    await look(page, testInfo, 'menu-dish', () => expect(page.getByLabel('Price')).toBeVisible());
+    await look(page, testInfo, { name: 'menu-dish', anchor: () => expect(page.getByLabel('Price')).toBeVisible() });
 
     await open('/history');
     const past = page.getByRole('main').getByRole('button', { name: new RegExp(`^Order ${waiting}\\b`, 'u') });
     await expect(past).toBeVisible();
-    await look(page, testInfo, 'history', () => expect(past).toBeVisible());
-    await past.click();
-    await look(page, testInfo, 'history-order', () => expect(page.getByRole('dialog')).toBeVisible());
+    await look(page, testInfo, { name: 'history', anchor: () => expect(past).toBeVisible() });
+    await lookAtWindow(page, testInfo, 'history-order', () => past.click());
 
     await open('/hours');
-    await look(page, testInfo, 'hours', () => expect(page.getByRole('textbox', { name: 'Opens' })).toBeVisible());
+    await look(page, testInfo, { name: 'hours', anchor: () => expect(page.getByRole('textbox', { name: 'Opens' })).toBeVisible() });
     await open('/no-such-page');
     await expect(page).toHaveTitle(/Page not found/u);
-    await look(page, testInfo, 'not-found', () => expect(page.getByRole('main').getByRole('heading').first()).toBeVisible());
+    await look(page, testInfo, { name: 'not-found', anchor: () => expect(page.getByRole('main').getByRole('heading').first()).toBeVisible() });
   });
 });
 
@@ -129,18 +164,18 @@ test('#46 the pages outside the kitchen', async ({ page }, testInfo) => {
 
   // Somebody without a kitchen: the test customer.
   await signInToOwnerApp(page, customer.email, customer.password, '/no-kitchen');
-  await look(page, testInfo, 'no-kitchen', shown('No kitchen on this account'));
+  await look(page, testInfo, { name: 'no-kitchen', anchor: shown('No kitchen on this account') });
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await page.waitForURL((url) => url.origin === OWNER_SPA_URL && url.pathname === '/signout-callback');
-  await look(page, testInfo, 'signed-out', shown('You’re signed out'));
+  await look(page, testInfo, { name: 'signed-out', anchor: shown('You’re signed out') });
 
   await page.route(`${IDENTITY_ORIGIN}/**`, (route) => route.abort());
   await page.goto(`${OWNER_SPA_URL}/orders`);
   await page.waitForURL((url) => url.pathname === '/signin-unavailable');
-  await look(page, testInfo, 'signin-unavailable', shown('Sign-in isn’t available'));
+  await look(page, testInfo, { name: 'signin-unavailable', anchor: shown('Sign-in isn’t available') });
   await page.goto(`${OWNER_SPA_URL}/signin-callback?error=access_denied`);
-  await look(page, testInfo, 'signin-failed', shown('Sign-in didn’t finish'));
+  await look(page, testInfo, { name: 'signin-failed', anchor: shown('Sign-in didn’t finish') });
   const leaked = audit.requests.filter(({ hasBearer, url }) => hasBearer && !isAllowedBearerRequest(url));
   expect(leaked.map(({ url }) => redactSensitiveUrl(url))).toEqual([]);
 });
