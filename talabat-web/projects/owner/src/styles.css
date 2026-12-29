@@ -171,6 +171,11 @@ html {
   text-size-adjust: 100%;
 }
 
+/* On the menu a switch with the keyboard focus stays clear of the order bar, and of the undo strip and the tabs. */
+html:has(.tal-owner-shell--menu) {
+  scroll-padding-block: 7rem 11rem;
+}
+
 body {
   min-width: 320px;
   margin: 0;
@@ -297,7 +302,8 @@ a:focus-visible {
 
   /* Stays in thumb reach at the bottom; the home indicator area is padded, not covered. */
   .tal-owner-nav {
-    position: sticky;
+    /* The shell lets go of the tabs on a very low screen. */
+    position: var(--tal-owner-nav-position, sticky);
     z-index: 10;
     grid-area: nav;
     inset-block-end: 0;

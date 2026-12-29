@@ -82,11 +82,11 @@ const PRICE = /^\d+(\.\d{1,2})?$/;
             <span>{{ words }}</span>
           </p>
         }
-        <tal-button class="tal-button--fluid" size="lg" type="submit" [busy]="saving()" [disabled]="off()">{{
+        <tal-button class="tal-button--fluid" size="lg" type="submit" [busy]="saving()" [disabled]="stale()">{{
           dish() ? 'Save changes' : 'Add to the menu'
         }}</tal-button>
         @if (dish(); as dish) {
-          <button type="button" class="delete" [disabled]="off() || saving()" (click)="askToDelete(dish)">Delete this dish</button>
+          <button type="button" class="delete" [disabled]="stale() || saving()" (click)="askToDelete(dish)">Delete this dish</button>
         }
       </div>
     </form>
@@ -136,8 +136,10 @@ const PRICE = /^\d+(\.\d{1,2})?$/;
     }
 
     .delete:disabled {
+      border-color: var(--color-line);
+      background: var(--color-soft);
+      color: var(--color-muted-ink);
       cursor: not-allowed;
-      opacity: 0.6;
     }
 
     .head__cross {
@@ -193,7 +195,7 @@ export class DishEditorComponent {
   /** Null for a new dish. */
   readonly dish = input.required<ProductResponse | null>();
   /** The connection is lost, so nothing can be sent (specs/009 D31). */
-  readonly off = input(false, { transform: booleanAttribute });
+  readonly stale = input(false, { transform: booleanAttribute });
 
   readonly closed = output();
   /** The id of the dish that was saved, turned off or deleted. */
@@ -247,7 +249,7 @@ export class DishEditorComponent {
   }
 
   protected async save(): Promise<void> {
-    if (this.saving() || this.off()) return;
+    if (this.saving() || this.stale()) return;
     this.failure.set(null);
     for (const field of [this.fields.name, this.fields.description, this.fields.price]) this.touch(field);
     if (this.fields().invalid()) {
@@ -257,6 +259,7 @@ export class DishEditorComponent {
 
     const { name, description, price } = this.model();
     const dish = this.dish();
+    const kitchenId = this.store.kitchenId();
     this.saving.set(true);
     const outcome = await this.store.save(dish?.id ?? null, {
       name: name.trim(),
@@ -268,7 +271,8 @@ export class DishEditorComponent {
     if (this.destroyRef.destroyed) {
       // The person has opened something else meanwhile, but a dish that was not saved still matters.
       if (outcome.kind === 'duplicate' || outcome.kind === 'failed') {
-        this.store.problem.set(
+        this.store.missed(
+          kitchenId,
           dish ? `${dish.name} wasn’t saved. Open it and try again.` : `${name.trim()} wasn’t added. Add it again.`,
         );
       }
@@ -284,11 +288,12 @@ export class DishEditorComponent {
   }
 
   protected askToDelete(dish: ProductResponse): void {
+    const kitchenId = this.store.kitchenId();
     const data: DeleteRequest = {
       dish,
       remove: () => this.store.remove(dish),
       turnOff: () => this.store.turn(dish, false),
-      missed: () => this.store.problem.set(`${dish.name} wasn’t deleted. Open it and try again.`),
+      missed: () => this.store.missed(kitchenId, `${dish.name} wasn’t deleted. Open it and try again.`),
     };
     this.dialogs
       .open<boolean, DeleteRequest, DeleteDishDialogComponent>(DeleteDishDialogComponent, {

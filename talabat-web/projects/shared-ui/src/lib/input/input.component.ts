@@ -1,7 +1,5 @@
 import { Component, booleanAttribute, computed, input, output } from '@angular/core';
 
-/** The keyboard a phone shows. `decimal` has digits and the point, and the field stays a text field. */
-export type InputKeyboard = 'decimal' | 'numeric' | 'text';
 export type TextInputType = 'email' | 'number' | 'search' | 'tel' | 'text';
 
 @Component({
@@ -62,7 +60,8 @@ export class InputComponent {
   readonly name = input<string | null>(null);
   readonly placeholder = input('');
   readonly autocomplete = input<string | null>(null);
-  readonly keyboard = input<InputKeyboard | null>(null);
+  /** The keyboard a phone shows: `decimal` has digits and the point, and the field stays a text field. */
+  readonly keyboard = input<'decimal' | null>(null);
   /** Stands in the box before the value, such as a currency. It isn't part of the value, and the value is then large. */
   readonly prefix = input<string | null>(null);
   readonly hint = input<string | null>(null);

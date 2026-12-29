@@ -3,11 +3,9 @@ import { Component, booleanAttribute, computed, inject, input, output } from '@a
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FixedNumberComponent, StripComponent } from '@talabat/shared-ui';
 
+import { RAIL_WIDTH } from '../../core/windows/rail-width';
 import { IconComponent } from '../../ui/icon.component';
 import { UndoOffer } from './undo-offer';
-
-/** Where the stylesheet turns the tabs into the rail (specs/009 D11). */
-const RAIL_WIDTH = '(min-width: 48rem)';
 
 /** "Lentil Soup is off", with the seconds left to undo it (boards 32 and 38). The page says it to a screen reader. */
 @Component({
@@ -48,8 +46,9 @@ const RAIL_WIDTH = '(min-width: 48rem)';
 
     .undo:disabled,
     .undo[aria-busy='true'] {
+      background: var(--color-soft);
+      color: var(--color-muted-ink);
       cursor: not-allowed;
-      opacity: 0.6;
     }
 
     .undo__time {

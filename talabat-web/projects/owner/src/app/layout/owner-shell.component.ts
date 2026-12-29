@@ -200,13 +200,18 @@ const WHOLE_SECTION: IsActiveMatchOptions = {
       }
     }
 
-    /* The menu is long, and an order must not scroll out of sight. A very low screen keeps its room for the page. */
-    @media (min-height: 30rem) {
-      .tal-owner-shell--menu > .tal-owner-bar {
-        position: sticky;
-        z-index: 6;
-        inset-block-start: env(safe-area-inset-top);
-        background: var(--color-canvas);
+    /* The menu is long, and an order must not scroll out of sight. */
+    .tal-owner-shell--menu > .tal-owner-bar {
+      position: sticky;
+      z-index: 6;
+      inset-block-start: env(safe-area-inset-top);
+      background: var(--color-canvas);
+    }
+
+    /* On a very low screen, such as a tablet at 200% zoom, the tabs make room for the bar and stay at the end of the page. */
+    @media (width < 48rem) and (height < 30rem) {
+      .tal-owner-shell--menu {
+        --tal-owner-nav-position: static;
       }
     }
 

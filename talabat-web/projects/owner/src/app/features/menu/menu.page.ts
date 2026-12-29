@@ -21,8 +21,6 @@ interface MenuPanel {
   readonly key: string;
   readonly title: string;
   readonly dish: ProductResponse | null;
-  /** The address names a dish that is not on the menu. */
-  readonly gone: boolean;
   /** The form of an empty menu, which nobody asked for: only where there is room beside the message (board 39). */
   readonly besideOnly: boolean;
 }
@@ -45,10 +43,9 @@ interface MenuPanel {
     StatePanelComponent,
     UndoStripComponent,
   ],
-  providers: [MenuStore],
   template: `
     <h1 class="sr-only" tabindex="-1">Menu</h1>
-    @if (store.failed()) {
+    @if (store.unreadable()) {
       <div class="flex flex-1 flex-col" role="alert">
         <tal-state-panel heading="We couldn’t load your menu" detail="Check your connection and try again.">
           <tal-state-disc panel-picture icon="flame" />
@@ -57,18 +54,20 @@ interface MenuPanel {
       </div>
     } @else if (store.dishes(); as dishes) {
       <div class="menu" [class.menu--open]="panel()" [class.menu--page]="panel() && !panel()?.besideOnly">
-        <div class="menu__list">
+        <div class="menu__news">
           <p class="sr-only" role="status">{{ spoken() }}</p>
           @if (store.problem(); as problem) {
             <p class="problem" role="alert"><tal-icon name="warning" [size]="20" /><span>{{ problem }}</span></p>
           }
+        </div>
+        <div class="menu__list">
           @if (dishes.length === 0) {
             <tal-state-panel heading="Nothing on the menu yet" detail="Add your first dish. Customers see it as soon as you save it.">
               <tal-plate panel-picture [open]="false" label="Empty" labelHidden [size]="72" aria-hidden="true" />
               <a class="new new--first" routerLink="/menu/new"><tal-icon name="plus" />New dish</a>
             </tal-state-panel>
           } @else {
-            <div class="groups" [class.groups--old]="off()">
+            <div class="groups" [class.groups--old]="stale()">
               @for (group of groups(); track group.key) {
                 <section [attr.aria-labelledby]="'menu-' + group.key">
                   <div class="flex min-h-14 items-center justify-between gap-3 md:min-h-10">
@@ -85,7 +84,7 @@ interface MenuPanel {
                           [open]="panel()?.dish?.id === dish.id"
                           [busy]="store.running().has(dish.id)"
                           [failed]="store.failedSwitches().has(dish.id)"
-                          [disabled]="off()"
+                          [disabled]="stale()"
                           (switched)="store.turn(dish, $event)"
                         />
                       </li>
@@ -95,31 +94,24 @@ interface MenuPanel {
               }
             </div>
           }
-          @if (store.undo(); as offer) {
-            <div class="undo" data-undo>
-              <tal-undo-strip
-                [offer]="offer"
-                [busy]="store.running().has(offer.dishId)"
-                [disabled]="off()"
-                (undone)="store.turn({ id: offer.dishId, name: offer.name }, !offer.on)"
-              />
-            </div>
-          }
         </div>
         @if (panel(); as panel) {
           <aside class="menu__panel" aria-labelledby="dish-editor-title">
-            @if (panel.gone) {
-              <tal-state-panel heading="This dish isn’t on the menu any more" detail="Somebody may have deleted it.">
-                <tal-state-disc panel-picture icon="search" tone="quiet" />
-                <tal-button class="mt-2" size="lg" (pressed)="close(null)">Back to the menu</tal-button>
-              </tal-state-panel>
-            } @else {
-              <!-- A loop over one key: another dish gets a form of its own, with nothing left of the one before. -->
-              @for (key of [panel.key]; track key) {
-                <tal-dish-editor [dish]="panel.dish" [off]="off()" (closed)="close(panel.dish?.id ?? null)" (finished)="close($event)" />
-              }
+            <!-- A loop over one key: another dish gets a form of its own, with nothing left of the one before. -->
+            @for (key of [panel.key]; track key) {
+              <tal-dish-editor [dish]="panel.dish" [stale]="stale()" (closed)="close(panel.dish?.id ?? null)" (finished)="close($event)" />
             }
           </aside>
+        }
+        @if (store.undo(); as offer) {
+          <div class="undo" data-undo>
+            <tal-undo-strip
+              [offer]="offer"
+              [busy]="store.running().has(offer.dishId)"
+              [disabled]="stale()"
+              (undone)="store.turn({ id: offer.dishId, name: offer.name }, !offer.on)"
+            />
+          </div>
         }
       </div>
     } @else {
@@ -127,6 +119,21 @@ interface MenuPanel {
     }
   `,
   styles: `
+    .menu {
+      /* The height of the tabs. A dish on its own page has none, nor does a very low screen (see the shell). */
+      --menu-tabs: calc(var(--tal-touch-target) + 0.75rem + 1px + env(safe-area-inset-bottom));
+    }
+
+    .menu--page {
+      --menu-tabs: env(safe-area-inset-bottom);
+    }
+
+    @media (height < 30rem) {
+      .menu {
+        --menu-tabs: env(safe-area-inset-bottom);
+      }
+    }
+
     .menu,
     .menu__list,
     .menu__panel {
@@ -146,10 +153,8 @@ interface MenuPanel {
       filter: grayscale(1);
     }
 
-    /* Clear of the order bar above and of the strip and the tabs below. */
     .dishes > li {
       border-block-end: 1px solid var(--color-line);
-      scroll-margin-block: 7rem 11rem;
     }
 
     .problem {
@@ -183,17 +188,33 @@ interface MenuPanel {
     }
 
     /*
-     * The strip has a white floor of its own above the tabs, as on board 38: the list scrolls away under it, and it never
-     * lies on a switch.
+     * The strip has a white floor of its own, as on board 38. In a page that scrolls it stays at the bottom, above the
+     * tabs, and the list ends above it.
      */
     .undo {
       position: sticky;
       z-index: 5;
-      inset-block-end: calc(var(--tal-touch-target) + 0.75rem + 1px + env(safe-area-inset-bottom));
+      inset-block-end: var(--menu-tabs);
       margin: auto -1rem 0;
       border-block-start: 1px solid var(--color-line);
       background: var(--color-canvas);
       padding: 0.625rem 0.75rem;
+    }
+
+    .menu__news {
+      grid-area: news;
+    }
+
+    .menu__list {
+      grid-area: list;
+    }
+
+    .menu__panel {
+      grid-area: panel;
+    }
+
+    .undo {
+      grid-area: undo;
     }
 
     @media (width < 64rem) {
@@ -224,8 +245,11 @@ interface MenuPanel {
         border: 0;
       }
 
+      .menu {
+        --menu-tabs: env(safe-area-inset-bottom);
+      }
+
       .undo {
-        inset-block-end: env(safe-area-inset-bottom);
         margin-inline: -0.75rem;
       }
     }
@@ -238,12 +262,12 @@ interface MenuPanel {
 
       .menu {
         display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        gap: 1.5rem;
+        grid-template: 'news' auto 'list' minmax(0, 1fr) 'undo' auto / minmax(0, 1fr);
+        column-gap: 1.5rem;
       }
 
       .menu--open {
-        grid-template-columns: minmax(0, 1fr) 21rem;
+        grid-template: 'news panel' auto 'list panel' minmax(0, 1fr) 'undo panel' auto / minmax(0, 1fr) 21rem;
       }
 
       .menu__panel {
@@ -254,11 +278,11 @@ interface MenuPanel {
       }
     }
 
-    /* The shell is as high as the screen here, so the list and the form scroll by themselves (board 32). */
+    /* The shell is as high as the screen here, so the list and the form scroll by themselves (board 32),
+       and the strip has a row of its own below the list. */
     @media (min-width: 64rem) and (min-height: 40rem) {
       .menu {
         min-block-size: 0;
-        grid-template-rows: minmax(0, 1fr);
       }
 
       .menu__list,
@@ -270,10 +294,6 @@ interface MenuPanel {
       .menu__list {
         margin: -0.5rem -0.75rem 0;
         padding: 0.5rem 0.75rem 0;
-      }
-
-      .dishes > li {
-        scroll-margin-block: 1rem 7rem;
       }
     }
   `,
@@ -290,7 +310,7 @@ export class MenuPage {
 
   private readonly params = toSignal(inject(ActivatedRoute).paramMap, { requireSync: true });
   /** The connection is lost: the last menu stays, and nothing can be pressed (D31). */
-  protected readonly off = computed(() => this.orders.staleSince() !== null);
+  protected readonly stale = computed(() => this.orders.staleSince() !== null);
 
   /** The person closed the form of an empty menu. */
   private readonly dismissed = linkedSignal({ source: this.kitchens.activeId, computation: () => false });
@@ -299,11 +319,11 @@ export class MenuPage {
     const dishes = this.store.dishes();
     if (!dishes) return null;
     const address = this.params().get('dish');
-    const fresh = { key: 'new', title: 'New dish', dish: null, gone: false };
+    const fresh = { key: 'new', title: 'New dish', dish: null };
     if (address === 'new') return { ...fresh, besideOnly: false };
     if (address === null) return dishes.length === 0 && !this.dismissed() ? { ...fresh, besideOnly: true } : null;
-    const dish = dishes.find((entry) => String(entry.id) === address) ?? null;
-    return { key: address, title: dish?.name ?? 'Menu', dish, gone: dish === null, besideOnly: false };
+    const dish = dishes.find((entry) => String(entry.id) === address);
+    return dish ? { key: address, title: dish.name, dish, besideOnly: false } : null;
   });
 
   protected readonly groups = computed(() => {
@@ -325,7 +345,24 @@ export class MenuPage {
   private returnTo: number | null = null;
 
   constructor() {
-    this.destroyRef.onDestroy(() => this.head.clear());
+    this.destroyRef.onDestroy(() => {
+      this.head.clear();
+      this.store.forgetMessages();
+    });
+
+    // On every visit, and for another kitchen.
+    effect(() => {
+      this.kitchens.activeId();
+      untracked(() => this.store.read());
+    });
+
+    // The dish of the address was deleted, here or by somebody else. An old menu may not know a new dish yet.
+    effect(() => {
+      const address = this.params().get('dish');
+      if (address === null || address === 'new' || this.panel() || !this.store.dishes() || this.store.reading()) return;
+      this.store.missing(Number(address));
+      void this.router.navigateByUrl('/menu', { replaceUrl: true });
+    });
 
     effect(() => {
       const panel = this.panel();
@@ -349,15 +386,18 @@ export class MenuPage {
       });
     });
 
-    // "Undo" leaves with its strip. If it had the keyboard focus, the switch of its dish takes it.
+    // "Undo" leaves with its strip, and the dish moves to its group. What had the keyboard focus gets it back.
     const offerId = computed(() => this.store.undo()?.dishId ?? null);
     let offeredBefore: number | null = null;
     effect(() => {
       const id = offerId();
       const before = offeredBefore;
       offeredBefore = id;
-      if (before !== null && this.find('[data-undo]')?.contains(document.activeElement)) {
-        this.afterRender(() => this.find(`#dish-${before} [role="switch"]`)?.focus({ preventScroll: true }));
+      const focused = document.activeElement;
+      if (before !== null && focused && this.find(`#dish-${before}`)?.contains(focused)) {
+        this.refocus(`#dish-${before} ${focused.tagName}`);
+      } else if (before !== null && this.find('[data-undo]')?.contains(focused)) {
+        this.refocus(`#dish-${before} [role="switch"]`);
       }
       // The strip takes some room, and must not come between the finger and the dish it just switched.
       if (id !== null) this.afterRender(() => this.find(`#dish-${id}`)?.scrollIntoView?.({ block: 'nearest' }));
@@ -376,18 +416,18 @@ export class MenuPage {
   /** Back to the list, and to this dish. */
   protected close(dishId: number | null): void {
     this.returnTo = dishId;
+    // The form of an empty menu doesn't open again by itself.
+    this.dismissed.set(true);
     if (this.params().has('dish')) {
       void this.router.navigateByUrl('/menu');
     } else {
-      // The form of an empty menu, closed or just filled in.
-      this.dismissed.set(true);
       this.returnTo = null;
       this.focusDish(dishId);
     }
   }
 
   protected retry(): void {
-    this.store.reload();
+    this.store.read();
     this.focusDish(null);
   }
 
@@ -406,6 +446,10 @@ export class MenuPage {
       if (activeElement && activeElement !== body) return;
       (this.find(`#dish-${dishId} a`) ?? this.find('h1'))?.focus();
     });
+  }
+
+  private refocus(selector: string): void {
+    this.afterRender(() => this.find(selector)?.focus({ preventScroll: true }));
   }
 
   private find(selector: string): HTMLElement | null {

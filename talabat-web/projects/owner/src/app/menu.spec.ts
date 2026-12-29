@@ -157,6 +157,26 @@ describe('The menu', () => {
       expect(page(app)).toContain('Chicken Shawarma');
       expect(switchOf(app, 'Hummus').disabled).toBe(true);
     });
+
+    it('sends nothing from a form or an undo while the connection is lost', async () => {
+      vi.useFakeTimers();
+      const app = await openMenu({ orders: reads([], offline) }, '/menu/5');
+      await pass(app, 5);
+      await flip(app, 'Lentil Soup');
+      await pass(app, 5);
+
+      for (const name of ['Save changes', 'Delete this dish', 'Undo']) expect(app.findButton(name)?.disabled, name).toBe(true);
+    });
+
+    it('reads the menu again on every visit, and keeps the last one when that fails', async () => {
+      const answers = [() => of(MENU), offline];
+      const app = await openMenu({ products: () => (answers.shift() ?? offline)() });
+      await app.goTo('/orders');
+      await app.goTo('/menu');
+
+      expect(app.productsApi.getProducts).toHaveBeenCalledTimes(2);
+      expect(groups(app)['On the menu, 3']).toContain('Hummus');
+    });
   });
 
   describe('the switch', () => {
@@ -255,7 +275,8 @@ describe('The menu', () => {
     });
 
     it('keeps the strip when an undo fails, so it can be tried again', async () => {
-      const app = await openWithClock({ turnOn: offline });
+      const answers = [MENU, [SHAWARMA, { ...HUMMUS, isAvailable: false }, SOUP, GRILL]];
+      const app = await openWithClock({ products: () => of(answers.shift() ?? []), turnOn: offline });
       await flip(app, 'Hummus');
       await pass(app, 8);
       await app.press('Undo');
@@ -272,6 +293,66 @@ describe('The menu', () => {
 
       expect(text(app.root.querySelector('main [role="alert"]'))).toBe('Hummus isn’t on the menu any more.');
       expect(groups(app)).toEqual({ 'On the menu, 1': ['Chicken Shawarma'] });
+    });
+
+    it('does not bring that dish back when another switch is confirmed before the new menu', async () => {
+      const slow = new Subject<ProductResponse[]>();
+      const answers = [() => of(MENU), () => slow, () => of([SHAWARMA, { ...SOUP, isAvailable: false }])];
+      let turns = 0;
+      const app = await openMenu({
+        products: () => (answers.shift() ?? offline)(),
+        turnOff: () => (turns++ === 0 ? refused('ProductNotFound')() : of({})),
+      });
+      await flip(app, 'Hummus');
+      expect(row(app, 'Hummus')).toBeUndefined();
+      await flip(app, 'Lentil Soup');
+
+      expect(app.productsApi.getProducts).toHaveBeenCalledTimes(3);
+      expect(groups(app)).toEqual({ 'On the menu, 2': ['Chicken Shawarma', 'Lentil Soup'] });
+      expect(isOn(app, 'Lentil Soup')).toBe(false);
+    });
+
+    it('shows what the server has when an answer was lost on the way', async () => {
+      const answers = [MENU, [SHAWARMA, { ...HUMMUS, isAvailable: false }, SOUP, GRILL]];
+      const app = await openMenu({ products: () => of(answers.shift() ?? []), turnOff: offline });
+      await flip(app, 'Hummus');
+
+      expect(isOn(app, 'Hummus')).toBe(false);
+      expect(row(app, 'Hummus')?.querySelector('[role="alert"]')).toBeNull();
+    });
+
+    it('keeps the undo, and what went wrong, for when the person comes back', async () => {
+      const answer = new Subject<unknown>();
+      const switched = [SHAWARMA, HUMMUS, SOUP, { ...GRILL, isAvailable: true }];
+      const answers = [MENU, switched, switched];
+      const app = await openWithClock({ products: () => of(answers.shift() ?? []), turnOff: () => answer });
+      await flip(app, 'Mixed Grill Plate');
+      switchOf(app, 'Hummus').click();
+      await app.goTo('/orders');
+      answer.error(failure('Unknown', true));
+      await pass(app, 3);
+      await app.goTo('/menu');
+
+      expect(text(undo(app))).toContain('0:07');
+      expect(text(row(app, 'Hummus')?.querySelector('[role="alert"]'))).toBe('That didn’t go through. Try again.');
+    });
+
+    it('keeps the keyboard focus on the switch when its dish moves to the top', async () => {
+      const app = await openWithClock();
+      switchOf(app, 'Lentil Soup').focus();
+      await flip(app, 'Lentil Soup');
+      await pass(app, 10);
+
+      expect(document.activeElement).toBe(switchOf(app, 'Lentil Soup'));
+    });
+
+    it('gives the keyboard focus from Undo back to the switch', async () => {
+      const app = await openWithClock();
+      await flip(app, 'Lentil Soup');
+      undo(app)?.focus();
+      await app.press('Undo');
+
+      expect(document.activeElement).toBe(switchOf(app, 'Lentil Soup'));
     });
 
     it('forgets the strip of a kitchen that is no longer the one of this device', async () => {
@@ -359,6 +440,16 @@ describe('The menu', () => {
       expect(field(app, 'Name').value).toBe('Fattoush');
       expect(app.findButton('Add to the menu')?.disabled).toBe(false);
     });
+
+    it('shows a dish whose answer was lost, so its name is not a riddle', async () => {
+      const answers = [MENU, [...MENU, dish(12, 'Vine Leaves')]];
+      const app = await openMenu({ products: () => of(answers.shift() ?? []), addDish: offline }, '/menu/new');
+      await write(app, { Name: 'Vine Leaves', 'What’s in it': 'Rice', Price: '90' });
+      await app.press('Add to the menu');
+
+      expect(groups(app)['On the menu, 4']).toContain('Vine Leaves');
+      expect(field(app, 'Name').value).toBe('Vine Leaves');
+    });
   });
 
   describe('changing a dish', () => {
@@ -385,6 +476,22 @@ describe('The menu', () => {
       });
       expect(app.router.url).toBe('/menu');
       expect(text(row(app, 'Chicken Shawarma'))).toContain('EGP 105');
+    });
+
+    it('needs all three fields, and says when the name is taken', async () => {
+      const app = await openMenu({ changeDish: refused('DuplicateProduct') }, '/menu/2');
+      await write(app, { Name: '', 'What’s in it': ' ', Price: '' });
+      await app.press('Save changes');
+      expect([problemOf(app, 'Name'), problemOf(app, 'What’s in it'), problemOf(app, 'Price')]).toEqual([
+        'Write a name.',
+        'Write what’s in it.',
+        'Write a price.',
+      ]);
+      expect(app.productsApi.updateProduct).not.toHaveBeenCalled();
+
+      await write(app, { Name: 'Hummus', 'What’s in it': 'Chickpeas', Price: '45' });
+      await app.press('Save changes');
+      expect(problemOf(app, 'Name')).toBe('You already have a dish called Hummus.');
     });
 
     it('shows each dish its own values when another one is opened beside it', async () => {
@@ -441,13 +548,36 @@ describe('The menu', () => {
       expect(text(row(app, 'Chicken Shawarma'))).toContain('EGP 105');
     });
 
-    it('explains an address of a dish that is gone', async () => {
+    it('goes to the menu from the address of a dish that is gone, and says so', async () => {
       const app = await openMenu({}, '/menu/77');
 
-      expect(page(app)).toContain('This dish isn’t on the menu any more');
-      expect(form(app)).toBeNull();
-      await app.press('Back to the menu');
       expect(app.router.url).toBe('/menu');
+      expect(text(app.root.querySelector('main [role="alert"]'))).toBe('That dish isn’t on the menu any more.');
+      expect(form(app)).toBeNull();
+    });
+
+    it('goes back to the menu when somebody else deleted the dish before it was saved', async () => {
+      const answers = [MENU, [SHAWARMA]];
+      const app = await openMenu({ products: () => of(answers.shift() ?? []), changeDish: refused('ProductNotFound') }, '/menu/5');
+      await app.press('Save changes');
+
+      expect(app.router.url).toBe('/menu');
+      expect(text(app.root.querySelector('main [role="alert"]'))).toBe('Hummus isn’t on the menu any more.');
+    });
+
+    it('says nothing in one kitchen about a dish of another', async () => {
+      localStorage.setItem('talabat.owner.kitchen', '1');
+      const answer = new Subject<ProductResponse>();
+      const app = await openMenu({ restaurants: () => of([CAIRO_GRILL, DOKKI]), changeDish: () => answer }, '/menu/2');
+      app.findButton('Save changes')?.click();
+      await app.settle();
+      await app.press('Your account');
+      await app.press('Cairo Grill, Dokki');
+      answer.error(failure('Unknown', true));
+      await app.settle();
+
+      expect(app.router.url).toBe('/menu');
+      expect(page(app)).not.toContain('wasn’t saved');
     });
 
     it.each(['/menu/soup', '/menu/2/more'])('has no page at %s', async (url) => {
@@ -469,6 +599,7 @@ describe('The menu', () => {
       await vi.waitFor(() => expect(app.dialog()).toBeNull());
       await app.settle();
       expect(app.router.url).toBe('/menu');
+      expect(app.root.querySelector('main [role="alert"]')).toBeNull();
       expect(groups(app)['On the menu, 2']).toEqual(['Chicken Shawarma', 'Lentil Soup']);
     });
 
@@ -533,8 +664,8 @@ describe('The menu', () => {
       expect(form(app)).toBeNull();
     });
 
-    it('closes the form, and opens it again from "New dish"', async () => {
-      const app = await openMenu({ products: () => of([]) });
+    it.each(['/menu', '/menu/new'])('closes the form at %s, and opens it again from "New dish"', async (url) => {
+      const app = await openMenu({ products: () => of([]) }, url);
       await app.press('Back to the menu');
       expect(form(app)).toBeNull();
 
