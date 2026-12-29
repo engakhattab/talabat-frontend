@@ -2,6 +2,7 @@ import { Injectable, computed, inject } from '@angular/core';
 
 import { createTickingNow } from '../time/ticking-now';
 import { ActiveOrdersStore } from './active-orders.store';
+import { isUrgent } from './is-urgent';
 import { waitingTime } from './waiting-time';
 
 /**
@@ -22,5 +23,5 @@ export class WaitingOrders {
     return oldest && waitingTime(oldest, this.now());
   });
   /** The last three minutes, and after the deadline. */
-  readonly urgent = computed(() => (this.time()?.state ?? 'waiting') !== 'waiting');
+  readonly urgent = computed(() => isUrgent(this.time()));
 }

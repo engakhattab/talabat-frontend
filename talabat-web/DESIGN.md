@@ -327,6 +327,9 @@ behaviour is in [`specs/009-restaurant-owner-app/design.md`](../specs/009-restau
 - **By width:** from 1024px the rail and three columns; from 768px the rail and one column with a switcher, tickets two by
   two; under 768px one column with tabs at the bottom.
 - The order bar is `aubergine`, and `hibiscus` for the last three minutes and when late.
+- **"Show" points at the order** (board [46](../docs/design/otlob-2026-12/46-owner-show-points-at-the-order.webp)): a 5px
+  line, 4px away from the ticket, for two seconds, then it fades. It has the colour of the order bar. It covers no button
+  and moves nothing, and a second tap starts it again.
 - **Strips** sit under the order bar, one at a time: a lost connection (`saffron`), then paused (`night`), then sound off
   (`saffron`).
 - The account button is an icon. Identity sends no name to take a letter from.
@@ -360,8 +363,9 @@ Motion only says that something real changed. Board [56](../docs/design/otlob-20
 | The scooter takes the third segment | 600ms along the rim |
 | Delivered, the ring closes | 700ms, once |
 | The ticket tears off | 320ms, then "Order this again" |
+| "Show" points at an order (Owner) | The line is there at once, stays 2s, then fades in 400ms |
 
-With reduced motion, segments just change colour.
+With reduced motion, segments just change colour, and the line goes away without a fade.
 
 ## 10. Pictures and words
 

@@ -347,6 +347,17 @@ Approved on 28 December 2026.
   still those of board 34.
 - **Page not found keeps the rail or the tabs,** because the kitchen is open.
 
+#### "Show" points at the order
+
+![A line around order 43 after a tap on Show, how it fades, and a red one around a late
+order](otlob-2026-12/46-owner-show-points-at-the-order.webp)
+
+Approved on 29 December 2026.
+
+- **Without it, "Show" can look broken.** When the order is already on the screen, nothing visible happens.
+- **A line, not a blink or a jump.** No button moves away from the cook's finger, and "Accept" works while it shows.
+- **Red in the last three minutes and when late,** like the order bar.
+
 ### Later, when the backend can support it
 
 ![Kitchen board with cooking times, notes and the agent's distance](otlob-2026-12/35-owner-later-kitchen.webp)
@@ -572,7 +583,7 @@ settled in the phase that builds its screen, listed under Design coverage in `RO
 
 - Boards: [`otlob-2026-12/`](otlob-2026-12/)
 - Editable source: [`otlob-2026-12/source/`](otlob-2026-12/source/). Open `page.html?b=c1` in a browser; `c1` to `c9`
-  are customer boards, `a1`–`a2` agent, `f1`–`f9` the first version (60 to 68), `o1`–`o5` and `o9`–`o11` owner on day one (30 to 34, 38, 39 and 45),
+  are customer boards, `a1`–`a2` agent, `f1`–`f9` the first version (60 to 68), `o1`–`o5` and `o9`–`o12` owner on day one (30 to 34, 38, 39, 45 and 46),
   `o6`–`o8` owner later, `d1`–`d5` admin, `b0`–`b8` brand. It needs an internet connection for the fonts and some photos.
 - Illustrations, maps, skylines and banknotes were drawn in code for this report. The banknotes are simplified.
 
